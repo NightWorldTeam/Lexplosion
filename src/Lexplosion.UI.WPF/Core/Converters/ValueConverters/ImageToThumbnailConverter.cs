@@ -24,6 +24,21 @@ namespace Lexplosion.UI.WPF.Core.Converters
                 new Dictionary<int, BitmapSource>();
         }
 
+        /// <summary>
+        /// Prepares byte-array thumbnails on a worker thread before binding the gallery.
+        /// Uses the same cache as the converter.
+        /// </summary>
+        public static void PrepareThumbnails(System.Collections.IEnumerable images)
+        {
+            var converter = new ImageToThumbnailConverter();
+            var sizes = new double[] { 200, 110 };
+            foreach (var image in images)
+            {
+                if (image is byte[])
+                    converter.Convert(image, typeof(BitmapSource), sizes, CultureInfo.InvariantCulture);
+            }
+        }
+
         public override object Convert(object value, Type targetType, object parameter, CultureInfo culture)
         {
             if (value == null)

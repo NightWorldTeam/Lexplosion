@@ -2,6 +2,7 @@
 using Lexplosion.UI.WPF.Commands;
 using Lexplosion.UI.WPF.Core;
 using Lexplosion.UI.WPF.Core.ViewModel;
+using Lexplosion.UI.WPF.Core.Converters;
 using Lexplosion.UI.WPF.Mvvm.Models.Mvvm.InstanceModel;
 using System;
 using System.Threading.Tasks;
@@ -46,6 +47,9 @@ namespace Lexplosion.UI.WPF.Mvvm.ViewModels.MainContent.InstanceProfile
             try
             {
                 var data = await InstanceModel.GetFullInfoAsync();
+                if (data?.Images != null)
+                    await Task.Run(() => ImageToThumbnailConverter.PrepareThumbnails(data.Images));
+
                 _additionalData = data;
                 OnPropertyChanged(nameof(AdditionalData));
                 return data;
@@ -75,8 +79,7 @@ namespace Lexplosion.UI.WPF.Mvvm.ViewModels.MainContent.InstanceProfile
             if (data?.Images == null)
                 return;
 
-            _appCore.GalleryManager.ChangeContext(data.Images);
-            _appCore.GalleryManager.SelectImage(value);
+            _appCore.GalleryManager.ChangeContext(data.Images, value);
         }
     }
 

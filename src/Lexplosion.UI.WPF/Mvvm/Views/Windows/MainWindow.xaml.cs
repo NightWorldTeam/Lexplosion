@@ -134,33 +134,15 @@ namespace Lexplosion.UI.WPF.Mvvm.Views.Windows
             _gallery.StateChanged += OnGalleryStateChanged;
 
             CloseImage.Click += OnCloseImageClicked;
-            //NextImage.Click += OnNextImageClicked;
-            //PrevImage.Click += OnPrevImageClicked;
-
-            //// Создаем привязку
-            //Binding hasPrevBinding = new Binding("HasPrev")
-            //{
-            //    Source = _gallery, // Источник данных
-            //    Mode = BindingMode.OneWay, // Режим привязки (двусторонний)
-            //    UpdateSourceTrigger = UpdateSourceTrigger.PropertyChanged // Обновление источника при изменении текста
-            //};
-
-            //// Создаем привязку
-            //Binding hasNextBinding = new Binding("HasNext")
-            //{
-            //    Source = _gallery, // Источник данных
-            //    Mode = BindingMode.OneWay, // Режим привязки (двусторонний)
-            //    UpdateSourceTrigger = UpdateSourceTrigger.PropertyChanged // Обновление источника при изменении текста
-            //};
-
-            //// Устанавливаем привязку для свойства Text
-            //PrevImage.SetBinding(FrameworkElement.IsEnabledProperty, hasPrevBinding);
-            //NextImage.SetBinding(FrameworkElement.IsEnabledProperty, hasNextBinding);
+            NextImage.Click += OnNextImageClicked;
+            PrevImage.Click += OnPrevImageClicked;
         }
 
         private void OnGalleryStateChanged()
         {
             ImageViewer.Visibility = _gallery.HasSelectedImage ? Visibility.Visible : Visibility.Collapsed;
+            PrevImage.IsEnabled = _gallery.HasPrev;
+            NextImage.IsEnabled = _gallery.HasNext;
             var selectedImage = _gallery.SelectedImageSource;
             Image.ImageSource = null;
 
@@ -201,12 +183,12 @@ namespace Lexplosion.UI.WPF.Mvvm.Views.Windows
 
         private void OnPrevImageClicked(object sender, RoutedEventArgs e)
         {
-            throw new NotImplementedException();
+            _gallery.Prev();
         }
 
         private void OnNextImageClicked(object sender, RoutedEventArgs e)
         {
-            throw new NotImplementedException();
+            _gallery.Next();
         }
 
         private void OnCloseImageClicked(object sender, RoutedEventArgs e)

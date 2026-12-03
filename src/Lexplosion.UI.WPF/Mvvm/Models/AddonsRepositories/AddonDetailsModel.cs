@@ -177,8 +177,7 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.AddonsRepositories
 
         public void OpenImage(object image)
         {
-            _gallery.ChangeContext(PageData.Images);
-            _gallery.SelectImage(image);
+            _gallery.ChangeContext(PageData.Images, image);
         }
 
         public void InstallSelectedVersion()

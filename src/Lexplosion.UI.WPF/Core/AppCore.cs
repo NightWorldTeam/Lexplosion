@@ -4,112 +4,12 @@ using Lexplosion.UI.WPF.Commands;
 using Lexplosion.UI.WPF.Controls.Message.Core;
 using Lexplosion.UI.WPF.Core.Notifications;
 using Lexplosion.UI.WPF.Core.Services;
-using Lexplosion.UI.WPF.Core.ViewModel;
 using Lexplosion.UI.WPF.Stores;
 using System;
-using System.Collections.Generic;
-using System.Linq;
 using System.Windows.Input;
 
 namespace Lexplosion.UI.WPF.Core
 {
-    public class Gallery : ObservableObject
-    {
-        public event Action StateChanged;
-
-
-        private int _imageSourceIndex;
-
-        /// <summary>
-        /// ImageSources требуется для возможности листать избражения.
-        /// Image Sources не будет иметь возможно изменяться из вне в обход метода ChangeContext.
-        /// </summary>
-        private List<object> _imageSources = [];
-        public IReadOnlyCollection<object> ImageSources { get => _imageSources; }
-
-        public object SelectedImageSource { get; private set; }
-        /// <summary>
-        /// Наличие следующего изображения.
-        /// </summary>
-        public bool HasNext { get => _imageSourceIndex < _imageSources.Count - 1; }
-        /// <summary>
-        /// Наличие предыдущего изображения.
-        /// </summary>
-        public bool HasPrev { get => _imageSourceIndex > 0; }
-        /// <summary>
-        /// Наличие выбранного изображения
-        /// </summary>
-        public bool HasSelectedImage { get => SelectedImageSource != null; }
-
-
-        public Gallery()
-        {
-            
-        }
-
-        /// <summary>
-        /// Закрывает изображение и очищает ImageSources
-        /// </summary>
-        public void CloseImage() 
-        {
-            _imageSources.Clear();
-            SelectedImageSource = null;
-            UpdateState();
-        }
-        
-        /// <summary>
-        /// Заменяет контекст
-        /// </summary>
-        public void ChangeContext(IEnumerable<object> imageSources) 
-        {
-            _imageSources.Clear();
-            _imageSources = new(imageSources);
-            OnPropertyChanged(null);
-        }
-
-        /// <summary>
-        /// Пытается найти изображение в ресурсах заданных при контексте. Сохраняет индекс.
-        /// Если изображение не найдено в ресурсах, отрисовывает изображение.
-        /// </summary>
-        public void SelectImage(object imageSource) 
-        {
-            _imageSourceIndex = -1;
-
-            if (imageSource is string) 
-            {
-                _imageSourceIndex = _imageSources.FindIndex(i => i == imageSource);
-            }
-            else
-            {
-                if (imageSource is IEnumerable<byte> bytes) 
-                {
-                    _imageSourceIndex = _imageSources.FindIndex(i => i is IEnumerable<byte> && (i as IEnumerable<byte>).SequenceEqual(bytes));
-                }
-            }
-
-
-            SelectedImageSource = imageSource;
-
-            UpdateState();
-        }
-
-        public void Next() 
-        {
-            throw new NotImplementedException();
-        }
-
-        public void Prev()
-        {
-            throw new NotImplementedException();
-        }
-
-        private void UpdateState() 
-        {
-            OnPropertyChanged(null);
-            StateChanged?.Invoke();
-        }
-    }
-
     public sealed class AppCore
     {
         public event Action<GlobalLoadingArgs> GlobalLoadingStarted;
