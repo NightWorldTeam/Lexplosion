@@ -190,6 +190,45 @@ namespace Lexplosion.Tests
             }
         }
 
+        [Test]
+        public void HiddenPageDoesNotStartDeferredLoadingUntilVisibleAgain()
+        {
+            var model = new PendingPage();
+            var view = new Border();
+            AsyncLoadOnVisible.SetEnabled(view, true);
+            var window = new Window
+            {
+                Width = 320,
+                Height = 200,
+                ShowActivated = false,
+                ShowInTaskbar = false,
+                Content = view
+            };
+
+            try
+            {
+                window.Show();
+                window.UpdateLayout();
+
+                view.DataContext = model;
+                view.Visibility = Visibility.Collapsed;
+                Dispatcher.CurrentDispatcher.Invoke(new Action(() => { }), DispatcherPriority.ApplicationIdle);
+
+                Assert.That(model.Started, Is.False);
+
+                view.Visibility = Visibility.Visible;
+                Dispatcher.CurrentDispatcher.Invoke(new Action(() => { }), DispatcherPriority.ApplicationIdle);
+
+                Assert.That(model.Started, Is.True);
+                Assert.That(model.Completion.Task.IsCompleted, Is.False);
+            }
+            finally
+            {
+                model.Completion.TrySetResult(true);
+                window.Close();
+            }
+        }
+
         private sealed class PendingPage : IAsyncLoadable
         {
             public TaskCompletionSource<bool> Completion { get; } = new();

@@ -9,7 +9,6 @@ using Lexplosion.UI.WPF.Core;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.Wpf;
 using System;
-using System.Collections.Generic;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
@@ -19,6 +18,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Threading;
 
 namespace Lexplosion.UI.WPF.Mvvm.Views.Pages.AddonDetails
 {
@@ -29,54 +29,104 @@ namespace Lexplosion.UI.WPF.Mvvm.Views.Pages.AddonDetails
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
             "Lexplosion", "Cache", "AddonDetailsWebView2");
 
-        private WebView2 _browser;
-        private Task _initializationTask;
-        private readonly List<string> _temporaryDocuments = new List<string>();
+        private WebView2? _browser;
+        private string? _documentPath;
+        private bool _descriptionStarted;
         private ulong _currentNavigationId;
         private int _pendingDocumentGeneration = -1;
         private int _generation;
-        private AddonDetailsModel _model;
+        private AddonDetailsModel? _model;
+
+        private bool IsDescriptionVisible => IsLoaded && DescriptionHost.IsLoaded &&
+            DescriptionHost.IsVisible && _model?.SelectedTabIndex == 0;
 
         private void OnLoaded(object sender, RoutedEventArgs e)
         {
-            _model = (DataContext as AddonDetailsViewModel)?.Model;
-            if (_model == null)
-            {
-                return;
-            }
-
-            _model.PropertyChanged += OnModelPropertyChanged;
-            _ = RenderAddonAsync(_model, ++_generation);
+            SetModel((DataContext as AddonDetailsViewModel)?.Model);
         }
 
         private void OnUnloaded(object sender, RoutedEventArgs e)
         {
+            SetModel(null);
+        }
+
+        private void OnDataContextChanged(object sender, DependencyPropertyChangedEventArgs e)
+        {
+            if (IsLoaded)
+                SetModel((e.NewValue as AddonDetailsViewModel)?.Model);
+        }
+
+        /// <summary>
+        /// Invalidates pending work when the page is unloaded or its model is replaced.
+        /// </summary>
+        private void SetModel(AddonDetailsModel? model)
+        {
+            if (ReferenceEquals(_model, model))
+                return;
+
             _generation++;
+            _descriptionStarted = false;
+
             if (_model != null)
-            {
                 _model.PropertyChanged -= OnModelPropertyChanged;
-                _model = null;
+
+            _model = model;
+            CleanupBrowser();
+
+            if (model == null)
+            {
+                LoadingBar.IsActive = false;
+                return;
             }
 
-            CleanupBrowser();
+            model.PropertyChanged += OnModelPropertyChanged;
+            ShowLoading();
+            TryRenderDescription();
+        }
+
+        private void OnDescriptionLoaded(object sender, RoutedEventArgs e)
+        {
+            TryRenderDescription();
+        }
+
+        private void OnDescriptionVisibilityChanged(object sender, DependencyPropertyChangedEventArgs e)
+        {
+            UpdateBrowserVisibility();
+            TryRenderDescription();
         }
 
         private void OnModelPropertyChanged(object sender, PropertyChangedEventArgs e)
         {
             if (e.PropertyName == nameof(AddonDetailsModel.IsInformationOpen) || e.PropertyName == nameof(AddonDetailsModel.SelectedTabIndex))
             {
-                UpdateBrowserHitTesting();
+                UpdateBrowserVisibility();
+                TryRenderDescription();
             }
         }
 
-        private void UpdateBrowserHitTesting()
+        /// <summary>
+        /// Starts rendering once per activation, only for the displayed description tab.
+        /// </summary>
+        private void TryRenderDescription()
+        {
+            if (_descriptionStarted || _model == null || !IsDescriptionVisible)
+                return;
+
+            _descriptionStarted = true;
+            _ = RenderAddonAsync(_model, _generation);
+        }
+
+        private bool IsCurrentModel(AddonDetailsModel model, int generation)
+        {
+            return generation == _generation && IsLoaded && ReferenceEquals(model, _model);
+        }
+
+        private void UpdateBrowserVisibility()
         {
             if (_browser == null)
-            {
                 return;
-            }
 
-            _browser.Visibility = _model != null && !_model.IsInformationOpen && _model.SelectedTabIndex == 0 &&
+            _browser.Visibility = IsDescriptionVisible && _model?.IsInformationOpen == false &&
                 LoadingOverlay.Visibility == Visibility.Collapsed ? Visibility.Visible : Visibility.Hidden;
         }
 
@@ -88,30 +138,59 @@ namespace Lexplosion.UI.WPF.Mvvm.Views.Pages.AddonDetails
 
         private void CleanupBrowser()
         {
-            if (_browser != null)
+            var browser = _browser;
+            _browser = null;
+            _pendingDocumentGeneration = -1;
+            _currentNavigationId = 0;
+
+            if (browser != null)
             {
                 try
                 {
-                    if (_browser.CoreWebView2 != null)
+                    if (browser.CoreWebView2 != null)
                     {
-                        _browser.CoreWebView2.NavigationStarting -= OnNavigationStarting;
-                        _browser.CoreWebView2.NavigationCompleted -= OnNavigationCompleted;
-                        _browser.CoreWebView2.DOMContentLoaded -= OnDomContentLoaded;
-                        _browser.CoreWebView2.NewWindowRequested -= OnNewWindowRequested;
-                        _browser.CoreWebView2.WebMessageReceived -= OnWebMessageReceived;
+                        browser.CoreWebView2.NavigationStarting -= OnNavigationStarting;
+                        browser.CoreWebView2.NavigationCompleted -= OnNavigationCompleted;
+                        browser.CoreWebView2.DOMContentLoaded -= OnDomContentLoaded;
+                        browser.CoreWebView2.NewWindowRequested -= OnNewWindowRequested;
+                        browser.CoreWebView2.WebMessageReceived -= OnWebMessageReceived;
                     }
-                    BrowserHost.Children.Remove(_browser);
-                    _browser.Dispose();
                 }
-                catch (Exception) { /* The browser may already be shutting down. */ }
-                _browser = null;
-                _initializationTask = null;
+                catch (Exception error)
+                {
+                    Runtime.DebugWrite("Addon browser event cleanup failed: " + error.GetType().Name);
+                }
+
+                BrowserHost.Children.Remove(browser);
+                try
+                {
+                    browser.Dispose();
+                }
+                catch (Exception error)
+                {
+                    Runtime.DebugWrite("Addon browser disposal failed: " + error.GetType().Name);
+                }
             }
-            foreach (string file in _temporaryDocuments)
+
+            DeleteDocument(_documentPath);
+            _documentPath = null;
+        }
+
+        private static void DeleteDocument(string? path)
+        {
+            if (path == null)
+                return;
+
+            try
             {
-                try { File.Delete(file); } catch (IOException) { } catch (UnauthorizedAccessException) { }
+                File.Delete(path);
             }
-            _temporaryDocuments.Clear();
+            catch (IOException)
+            {
+            }
+            catch (UnauthorizedAccessException)
+            {
+            }
         }
 
         private void ShowLoading()
@@ -128,13 +207,6 @@ namespace Lexplosion.UI.WPF.Mvvm.Views.Pages.AddonDetails
             LoadingBar.IsActive = false;
             LoadingOverlay.Visibility = Visibility.Visible;
             if (_browser != null) _browser.Visibility = Visibility.Hidden;
-        }
-
-        private Task EnsureBrowserAsync()
-        {
-            if (_initializationTask == null)
-                _initializationTask = InitializeBrowserAsync();
-            return _initializationTask;
         }
 
         private async Task InitializeBrowserAsync()
@@ -174,12 +246,28 @@ namespace Lexplosion.UI.WPF.Mvvm.Views.Pages.AddonDetails
 
         private async Task RenderAddonAsync(AddonDetailsModel model, int generation)
         {
-            ShowLoading();
+            string? pendingDocument = null;
+
             try
             {
-                await Task.WhenAll(model.LoadPageAsync(), EnsureBrowserAsync());
-                if (generation != _generation || !IsLoaded || !ReferenceEquals(model, _model))
+                // Let navigation render the page before starting browser work.
+                await Dispatcher.Yield(DispatcherPriority.Background);
+                if (!IsCurrentModel(model, generation))
+                    return;
+
+                if (!IsDescriptionVisible)
                 {
+                    _descriptionStarted = false;
+                    return;
+                }
+
+                await model.LoadPageAsync();
+                if (!IsCurrentModel(model, generation))
+                    return;
+
+                if (!IsDescriptionVisible)
+                {
+                    _descriptionStarted = false;
                     return;
                 }
 
@@ -188,8 +276,12 @@ namespace Lexplosion.UI.WPF.Mvvm.Views.Pages.AddonDetails
                 string noDescription = ResourceText("AddonDetailsNoDescription");
                 string filename = "addon-" + Guid.NewGuid().ToString("N") + ".html";
                 string fullPath = Path.Combine(HtmlFolder, filename);
-                await Task.Run(() =>
+                pendingDocument = fullPath;
+
+                var browserTask = InitializeBrowserAsync();
+                var documentTask = Task.Run(() =>
                 {
+                    Directory.CreateDirectory(HtmlFolder);
 #if DEBUG
                     using var trace = UiDebugTrace.Measure("addon.html.build-write", 5);
 #endif
@@ -197,25 +289,30 @@ namespace Lexplosion.UI.WPF.Mvvm.Views.Pages.AddonDetails
                     File.WriteAllText(fullPath, document, new UTF8Encoding(false));
                 });
 
-                if (generation != _generation || !IsLoaded || !ReferenceEquals(model, _model))
-                {
-                    try { File.Delete(fullPath); } catch (IOException) { } catch (UnauthorizedAccessException) { }
+                await Task.WhenAll(browserTask, documentTask);
+                if (!IsCurrentModel(model, generation))
                     return;
-                }
 
-                _temporaryDocuments.Add(fullPath);
+                _documentPath = fullPath;
+                pendingDocument = null;
                 _pendingDocumentGeneration = generation;
 #if DEBUG
                 using (UiDebugTrace.Measure("addon.webview.navigate", 5))
 #endif
-                    _browser.CoreWebView2.Navigate("https://" + VirtualHost + "/" + filename);
+                    _browser!.CoreWebView2.Navigate("https://" + VirtualHost + "/" + filename);
             }
             catch (Exception ex)
             {
-                if (generation == _generation && IsLoaded && ReferenceEquals(model, _model))
+                if (IsCurrentModel(model, generation))
                 {
+                    CleanupBrowser();
                     ShowError(string.Format(ResourceText("AddonDetailsDescriptionError"), ex.Message));
                 }
+            }
+            finally
+            {
+                // A failed or superseded render must not leave a temporary HTML file.
+                DeleteDocument(pendingDocument);
             }
         }
 
@@ -246,7 +343,7 @@ namespace Lexplosion.UI.WPF.Mvvm.Views.Pages.AddonDetails
 
             LoadingBar.IsActive = false;
             LoadingOverlay.Visibility = Visibility.Collapsed;
-            UpdateBrowserHitTesting();
+            UpdateBrowserVisibility();
         }
 
         private void OnNavigationCompleted(object sender, CoreWebView2NavigationCompletedEventArgs e)

@@ -9,7 +9,9 @@
              xmlns:details="clr-namespace:Lexplosion.UI.WPF.Mvvm.Views.Pages.AddonDetails"
              xmlns:addonModels="clr-namespace:Lexplosion.UI.WPF.Mvvm.Models.AddonsRepositories"
              Background="{DynamicResource PageSolidColorBrush}" ClipToBounds="True"
-             Loaded="OnLoaded" Unloaded="OnUnloaded">
+             xmlns:lifecycle="clr-namespace:Lexplosion.UI.WPF.Core.Lifecycle"
+             lifecycle:AsyncLoadOnVisible.Enabled="True"
+             Loaded="OnLoaded" Unloaded="OnUnloaded" DataContextChanged="OnDataContextChanged">
 
     <UserControl.Resources>
         <converters:AddonDetailsBreakpointConverter x:Key="Breakpoint" />
@@ -259,7 +261,8 @@
                         TabPanelPadding="{Binding ActualWidth, ElementName=AddonDetailsRoot, Converter={StaticResource ContentInset}}"
                         SelectedIndex="{Binding Model.SelectedTabIndex, Mode=TwoWay}">
                 <TabItem Header="AddonDetailsDescription">
-                    <Grid x:Name="DescriptionHost" Background="{DynamicResource PageSolidColorBrush}" ClipToBounds="True">
+                    <Grid x:Name="DescriptionHost" Background="{DynamicResource PageSolidColorBrush}" ClipToBounds="True"
+                          Loaded="OnDescriptionLoaded" IsVisibleChanged="OnDescriptionVisibilityChanged">
                         <Grid x:Name="BrowserHost" Background="{DynamicResource PageSolidColorBrush}"
                               Margin="{Binding ActualWidth, RelativeSource={RelativeSource AncestorType={x:Type details:AddonDetailsView}}, Converter={StaticResource ContentInset}, ConverterParameter=Browser}" />
                         <Grid x:Name="LoadingOverlay" Background="{DynamicResource PageSolidColorBrush}" IsHitTestVisible="False">
