@@ -145,7 +145,7 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.MainContent
             var categories = FilterPanel.SelectedCategories.Count == 0
                 ? new IProjectCategory[] { AllCategory }
                 : FilterPanel.SelectedCategories.Cast<IProjectCategory>().ToArray();
-            int sortBy = FilterPanel.SelectedSortByParam?.Value ?? 0;
+            int sortBy = FilterPanel.SelectedSortByParam.Value;
             var gameVersion = FilterPanel.SelectedVersion;
 
             if (_loadCancellation != null)

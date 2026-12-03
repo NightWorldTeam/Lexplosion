@@ -53,7 +53,8 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.MainContent.MainMenu.FIlterPanel
         {
             get => _selectedSortByParam; set
             {
-                if (value == null || ReferenceEquals(_selectedSortByParam, value))
+                if (string.IsNullOrEmpty(value.TranslateKey) ||
+                    (_selectedSortByParam.Value == value.Value && _selectedSortByParam.TranslateKey == value.TranslateKey))
                     return;
 
                 _selectedSortByParam = value;
