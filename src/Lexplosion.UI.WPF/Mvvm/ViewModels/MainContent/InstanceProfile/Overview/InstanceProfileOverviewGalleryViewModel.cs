@@ -5,7 +5,6 @@ using System.Windows.Threading;
 using Lexplosion.UI.WPF.Commands;
 using Lexplosion.UI.WPF.Core;
 using Lexplosion.UI.WPF.Core.ViewModel;
-using Lexplosion.UI.WPF.Core.Converters;
 using Lexplosion.UI.WPF.Mvvm.Models.Mvvm.InstanceModel;
 using System.Threading.Tasks;
 using System.Windows.Input;
@@ -32,6 +31,7 @@ namespace Lexplosion.UI.WPF.Mvvm.ViewModels.MainContent.InstanceProfile
         private InstanceData _additionalData;
 
         public InstanceData AdditionalData => _additionalData;
+        public bool HasLoadError { get; private set; }
 
         public Task EnsureLoadedAsync(CancellationToken cancellationToken)
         {
@@ -45,18 +45,29 @@ namespace Lexplosion.UI.WPF.Mvvm.ViewModels.MainContent.InstanceProfile
         private async Task LoadAdditionalDataAsync(CancellationToken cancellationToken)
         {
             IsLoading = true;
+            HasLoadError = false;
+            OnPropertyChanged(nameof(HasLoadError));
             try
             {
                 var data = await InstanceModel.GetFullInfoAsync();
                 cancellationToken.ThrowIfCancellationRequested();
 
-                if (data?.Images != null)
-                    await Task.Run(() => ImageToThumbnailConverter.PrepareThumbnails(data.Images), cancellationToken);
-
                 await Dispatcher.Yield(DispatcherPriority.Background);
                 cancellationToken.ThrowIfCancellationRequested();
                 _additionalData = data;
                 OnPropertyChanged(nameof(AdditionalData));
+                HasLoadError = data == null;
+                OnPropertyChanged(nameof(HasLoadError));
+            }
+            catch (System.OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                throw;
+            }
+            catch (System.Exception error)
+            {
+                HasLoadError = true;
+                OnPropertyChanged(nameof(HasLoadError));
+                Runtime.DebugWrite("Instance gallery load failed: " + error.GetType().Name);
             }
             finally
             {

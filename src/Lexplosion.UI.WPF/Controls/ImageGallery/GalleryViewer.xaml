@@ -1,0 +1,43 @@
+<UserControl
+    x:Class="Lexplosion.UI.WPF.Controls.GalleryViewer"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="clr-namespace:Lexplosion.UI.WPF.Controls"
+    Focusable="True" KeyboardNavigation.TabNavigation="Cycle"
+    PreviewKeyDown="OnPreviewKeyDown">
+    <Grid>
+        <Border Background="#D9000000" MouseLeftButtonDown="OnBackdropClicked" />
+        <Grid Margin="24">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+            <local:AdvancedButton HorizontalAlignment="Right" Width="32" Height="32"
+                                  IconData="{DynamicResource PDClose}" Style="{StaticResource sm-button-icon}"
+                                  ToolTip="{DynamicResource Close}" Click="OnCloseClicked" />
+            <local:GalleryImage x:Name="Preview" Grid.Row="1" Margin="0,8"
+                                ImageData="{Binding SelectedImageSource}" />
+            <Border Grid.Row="2" Padding="12,6" HorizontalAlignment="Center"
+                    Background="{DynamicResource PrimarySolidColorBrush}"
+                    BorderBrush="{DynamicResource SeparateSolidColorBrush}" BorderThickness="1" CornerRadius="8">
+                <StackPanel Orientation="Horizontal">
+                    <local:AdvancedButton Width="32" Height="32" IconData="{DynamicResource PDLeftBackArrow}"
+                                          Style="{StaticResource sm-button-icon}" IsEnabled="{Binding HasPrev}"
+                                          ToolTip="{DynamicResource PaginatorPrevious}" Click="OnPrevClicked" />
+                    <TextBlock MinWidth="72" Margin="12,0" VerticalAlignment="Center" TextAlignment="Center"
+                               Foreground="{DynamicResource PrimaryForegroundSolidColorBrush}">
+                        <Run Text="{Binding SelectedImageNumber, Mode=OneWay}" /><Run Text=" / " /><Run Text="{Binding ImageCount, Mode=OneWay}" />
+                    </TextBlock>
+                    <local:AdvancedButton Width="32" Height="32" IconData="{DynamicResource PDLeftBackArrow}"
+                                          RenderTransformOrigin="0.5,0.5" Style="{StaticResource sm-button-icon}"
+                                          IsEnabled="{Binding HasNext}" ToolTip="{DynamicResource PaginatorNext}" Click="OnNextClicked">
+                        <local:AdvancedButton.RenderTransform>
+                            <RotateTransform Angle="180" />
+                        </local:AdvancedButton.RenderTransform>
+                    </local:AdvancedButton>
+                </StackPanel>
+            </Border>
+        </Grid>
+    </Grid>
+</UserControl>

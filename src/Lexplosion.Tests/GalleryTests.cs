@@ -45,6 +45,38 @@ namespace Lexplosion.Tests
         }
 
         [Test]
+        public void DuplicateImagesSelectTheExactClickedSource()
+        {
+            var first = new byte[] { 1, 2, 3 };
+            var second = new byte[] { 1, 2, 3 };
+            var gallery = new Gallery();
+
+            gallery.ChangeContext(new object[] { first, second }, second);
+
+            Assert.That(gallery.SelectedImageSource, Is.SameAs(second));
+            Assert.That(gallery.SelectedImageNumber, Is.EqualTo(2));
+            Assert.That(gallery.ImageCount, Is.EqualTo(2));
+            Assert.That(gallery.HasNext, Is.False);
+        }
+
+        [Test]
+        public void ClosingGalleryResetsPositionAndReleasesSources()
+        {
+            var gallery = new Gallery();
+            gallery.ChangeContext(new object[] { null, "first", "second" }, "first");
+
+            Assert.That(gallery.ImageCount, Is.EqualTo(2));
+            gallery.Next();
+            Assert.That(gallery.SelectedImageNumber, Is.EqualTo(2));
+
+            gallery.CloseImage();
+
+            Assert.That(gallery.SelectedImageNumber, Is.Zero);
+            Assert.That(gallery.ImageCount, Is.Zero);
+            Assert.That(gallery.ImageSources, Is.Empty);
+        }
+
+        [Test]
         public void EquivalentByteArraysSelectTheOriginalImage()
         {
             var original = new byte[] { 1, 2, 3 };

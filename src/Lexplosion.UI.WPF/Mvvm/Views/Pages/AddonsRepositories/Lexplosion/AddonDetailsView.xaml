@@ -273,40 +273,11 @@
                     </Grid>
                 </TabItem>
                 <TabItem Header="AddonDetailsGallery">
-                    <Grid>
-                        <controls:ImageGallery Margin="{Binding ActualWidth, RelativeSource={RelativeSource AncestorType={x:Type details:AddonDetailsView}}, Converter={StaticResource ContentInset}, ConverterParameter=Gallery}"
-                                               ItemsSource="{Binding Model.PageData.Images}" OpenImageCommand="{Binding OpenImageCommand}"
-                                               Visibility="{Binding Model.HasGallery, Converter={converters:BooleanToVisibilityConverter}}" />
-                        <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center"
-                                    Visibility="{Binding Model.HasGallery, Converter={converters:NegativeBooleanToVisibilityConverter}}">
-                            <controls:CircleLoader Width="36" Height="36" Background="Transparent">
-                                <controls:CircleLoader.Style>
-                                    <Style TargetType="{x:Type controls:CircleLoader}" BasedOn="{StaticResource {x:Type controls:CircleLoader}}">
-                                        <Style.Triggers>
-                                            <DataTrigger Binding="{Binding Model.IsPageLoaded}" Value="False">
-                                                <Setter Property="IsActive" Value="True" />
-                                            </DataTrigger>
-                                        </Style.Triggers>
-                                    </Style>
-                                </controls:CircleLoader.Style>
-                            </controls:CircleLoader>
-                            <TextBlock Margin="0,14" TextAlignment="Center" Foreground="{DynamicResource SecondaryForegroundSolidColorBrush}">
-                                <TextBlock.Style>
-                                    <Style TargetType="TextBlock">
-                                        <Setter Property="Text" Value="{DynamicResource AddonDetailsGalleryLoading}" />
-                                        <Style.Triggers>
-                                            <DataTrigger Binding="{Binding Model.IsPageLoaded}" Value="True">
-                                                <Setter Property="Text" Value="{DynamicResource AddonDetailsGalleryEmpty}" />
-                                            </DataTrigger>
-                                            <DataTrigger Binding="{Binding Model.IsPageLoadFailed}" Value="True">
-                                                <Setter Property="Text" Value="{DynamicResource AddonDetailsGalleryError}" />
-                                            </DataTrigger>
-                                        </Style.Triggers>
-                                    </Style>
-                                </TextBlock.Style>
-                            </TextBlock>
-                        </StackPanel>
-                    </Grid>
+                    <controls:ImageGallery Margin="{Binding ActualWidth, RelativeSource={RelativeSource AncestorType={x:Type details:AddonDetailsView}}, Converter={StaticResource ContentInset}, ConverterParameter=Gallery}"
+                                           ItemsSource="{Binding Model.PageData.Images}"
+                                           OpenImageCommand="{Binding OpenImageCommand}"
+                                           IsLoading="{Binding Model.IsPageLoaded, Converter={converters:NegativeBooleanValueConverter}}"
+                                           HasLoadError="{Binding Model.IsPageLoadFailed}" />
                 </TabItem>
                 <TabItem Header="AddonDetailsVersions">
                     <Grid Margin="{Binding ActualWidth, RelativeSource={RelativeSource AncestorType={x:Type details:AddonDetailsView}}, Converter={StaticResource ContentInset}, ConverterParameter=Versions}">

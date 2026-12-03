@@ -1,0 +1,126 @@
+using System;
+using System.IO;
+using System.Threading;
+using System.Threading.Tasks;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using System.Windows.Threading;
+using Lexplosion.UI.WPF.Controls;
+using Lexplosion.UI.WPF.Core.Tools;
+using NUnit.Framework;
+
+namespace Lexplosion.Tests
+{
+    [TestFixture]
+    [Apartment(ApartmentState.STA)]
+    public sealed class GalleryImageTests
+    {
+        [TestCase(200, true)]
+        [TestCase(0, false)]
+        public async Task OnlyThumbnailsAreCached(int decodeWidth, bool cached)
+        {
+            var bytes = CreateImage(400);
+            var first = await GalleryImageLoader.LoadAsync(bytes, decodeWidth, CancellationToken.None);
+            var second = await GalleryImageLoader.LoadAsync(bytes, decodeWidth, CancellationToken.None);
+
+            Assert.That(first.IsFrozen, Is.True);
+            Assert.That(first.PixelWidth, Is.EqualTo(decodeWidth == 0 ? 400 : decodeWidth));
+            Assert.That(ReferenceEquals(first, second), Is.EqualTo(cached));
+        }
+
+        [Test]
+        public void CancelledRequestDoesNotReturnCachedImage()
+        {
+            var bytes = CreateImage(400);
+            GalleryImageLoader.LoadAsync(bytes, 200, CancellationToken.None).GetAwaiter().GetResult();
+
+            using (var cancellation = new CancellationTokenSource())
+            {
+                cancellation.Cancel();
+                Assert.CatchAsync<OperationCanceledException>(async () =>
+                    await GalleryImageLoader.LoadAsync(bytes, 200, cancellation.Token));
+            }
+        }
+
+        [TestCase("https://example.com/image.png", true)]
+        [TestCase("http://example.com/image.png", true)]
+        [TestCase("file:///C:/image.png", false)]
+        [TestCase("https://user:password@example.com/image.png", false)]
+        [TestCase("not a URL", false)]
+        public void OnlySupportedRemoteUrlsAreAccepted(string url, bool accepted)
+        {
+            Assert.That(GalleryImageLoader.IsSupportedUrl(url), Is.EqualTo(accepted));
+        }
+
+        [Test]
+        public void RecycledImagePublishesOnlyTheLatestSourceAndReleasesItWhenHidden()
+        {
+            var control = new GalleryImage();
+            var window = new Window
+            {
+                Content = control,
+                Width = 320,
+                Height = 200,
+                ShowActivated = false,
+                ShowInTaskbar = false
+            };
+
+            try
+            {
+                window.Show();
+                window.UpdateLayout();
+                var image = (Image)control.FindName("PreviewImage");
+
+                control.ImageData = CreateImage(100);
+                control.ImageData = CreateImage(300);
+
+                var frame = new DispatcherFrame();
+                var deadline = DateTime.UtcNow.AddSeconds(5);
+                var timer = new DispatcherTimer(DispatcherPriority.Background)
+                {
+                    Interval = TimeSpan.FromMilliseconds(10)
+                };
+                timer.Tick += (sender, args) =>
+                {
+                    if (image.Source != null || DateTime.UtcNow >= deadline)
+                        frame.Continue = false;
+                };
+
+                try
+                {
+                    timer.Start();
+                    Dispatcher.PushFrame(frame);
+                }
+                finally
+                {
+                    timer.Stop();
+                }
+
+                Assert.That(image.Source, Is.InstanceOf<BitmapSource>());
+                Assert.That(((BitmapSource)image.Source).PixelWidth, Is.EqualTo(300));
+
+                control.Visibility = Visibility.Collapsed;
+                Assert.That(image.Source, Is.Null);
+            }
+            finally
+            {
+                window.Close();
+            }
+        }
+
+        private static byte[] CreateImage(int width)
+        {
+            var bitmap = BitmapSource.Create(width, 1, 96, 96, PixelFormats.Bgra32, null, new byte[width * 4], width * 4);
+            var encoder = new PngBitmapEncoder();
+            encoder.Frames.Add(BitmapFrame.Create(bitmap));
+
+            using (var stream = new MemoryStream())
+            {
+                encoder.Save(stream);
+                return stream.ToArray();
+            }
+        }
+    }
+}

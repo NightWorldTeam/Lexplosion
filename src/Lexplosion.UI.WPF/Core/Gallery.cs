@@ -17,6 +17,8 @@ namespace Lexplosion.UI.WPF.Core
         public bool HasNext => _imageSourceIndex >= 0 && _imageSourceIndex < _imageSources.Count - 1;
         public bool HasPrev => _imageSourceIndex > 0;
         public bool HasSelectedImage => SelectedImageSource != null;
+        public int ImageCount => _imageSourceIndex >= 0 || !HasSelectedImage ? _imageSources.Count : 1;
+        public int SelectedImageNumber => _imageSourceIndex >= 0 ? _imageSourceIndex + 1 : HasSelectedImage ? 1 : 0;
 
         public void CloseImage()
         {
@@ -25,7 +27,7 @@ namespace Lexplosion.UI.WPF.Core
 
         public void ChangeContext(IEnumerable<object> imageSources)
         {
-            _imageSources = new List<object>(imageSources);
+            _imageSources = imageSources?.Where(source => source != null).ToList() ?? new List<object>();
             _imageSourceIndex = -1;
             SelectedImageSource = null;
             UpdateState();
@@ -42,7 +44,9 @@ namespace Lexplosion.UI.WPF.Core
 
         public void SelectImage(object imageSource)
         {
-            _imageSourceIndex = _imageSources.FindIndex(source => ImagesEqual(source, imageSource));
+            _imageSourceIndex = _imageSources.FindIndex(source => ReferenceEquals(source, imageSource));
+            if (_imageSourceIndex < 0)
+                _imageSourceIndex = _imageSources.FindIndex(source => ImagesEqual(source, imageSource));
             SelectedImageSource = _imageSourceIndex >= 0 ? _imageSources[_imageSourceIndex] : imageSource;
             UpdateState();
         }

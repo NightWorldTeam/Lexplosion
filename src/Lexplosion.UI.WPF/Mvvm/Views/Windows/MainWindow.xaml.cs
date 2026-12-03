@@ -1,7 +1,6 @@
 ﻿using Lexplosion.Global;
 using Lexplosion.UI.WPF.Core;
 using Lexplosion.UI.WPF.Core.Services;
-using Lexplosion.UI.WPF.Core.Tools;
 using Lexplosion.UI.WPF.WindowComponents.Header;
 using System;
 using System.Windows;
@@ -28,7 +27,6 @@ namespace Lexplosion.UI.WPF.Mvvm.Views.Windows
 
 
         private readonly AppCore _appCore;
-        private Gallery _gallery;
         private ScalingService _scalingService;
 
         public MainWindow(AppCore appCore)
@@ -48,8 +46,7 @@ namespace Lexplosion.UI.WPF.Mvvm.Views.Windows
                 HeaderContainer.DataContext = new WindowHeaderArgs(_appCore.Settings.ThemeService.SelectedAppHeaderTemplateName, Close, Maximized, Minimized);
             };
 
-            _gallery = appCore.GalleryManager;
-            InitGallery();
+            ImageViewer.DataContext = appCore.GalleryManager;
 
             Loaded += MainWindow_Loaded;
         }
@@ -119,79 +116,6 @@ namespace Lexplosion.UI.WPF.Mvvm.Views.Windows
                 CircleReveal.BeginAnimation(EllipseGeometry.RadiusYProperty, welcomePageChangeThemeAnimation);
             };
         }
-
-        private void InitGallery()
-        {
-            ImageViewer.Visibility = _gallery.HasSelectedImage ? Visibility.Visible : Visibility.Collapsed;
-
-            _gallery.StateChanged += OnGalleryStateChanged;
-
-            CloseImage.Click += OnCloseImageClicked;
-            NextImage.Click += OnNextImageClicked;
-            PrevImage.Click += OnPrevImageClicked;
-        }
-
-        private void OnGalleryStateChanged()
-        {
-            ImageViewer.Visibility = _gallery.HasSelectedImage ? Visibility.Visible : Visibility.Collapsed;
-            PrevImage.IsEnabled = _gallery.HasPrev;
-            NextImage.IsEnabled = _gallery.HasNext;
-            var selectedImage = _gallery.SelectedImageSource;
-            Image.ImageSource = null;
-
-            if (selectedImage is string url)
-            {
-                if (Uri.TryCreate(url, UriKind.Absolute, out var uri))
-                {
-                    try
-                    {
-                        Image.ImageSource = new BitmapImage(uri);
-                    }
-                    catch (Exception error)
-                    {
-                        Runtime.DebugWrite("Gallery image load failed: " + error.GetType().Name);
-                    }
-                }
-                return;
-            }
-
-            if (selectedImage is byte[] bytes)
-            {
-                Runtime.TaskRun(() =>
-                {
-                    var image = ImageTools.ToImage(bytes);
-                    App.Current.Dispatcher.Invoke(() =>
-                    {
-                        if (ReferenceEquals(_gallery.SelectedImageSource, selectedImage))
-                        {
-                            Image.ImageSource = image;
-                        }
-                    });
-                });
-            }
-        }
-
-        #region Image Viewer
-
-
-        private void OnPrevImageClicked(object sender, RoutedEventArgs e)
-        {
-            _gallery.Prev();
-        }
-
-        private void OnNextImageClicked(object sender, RoutedEventArgs e)
-        {
-            _gallery.Next();
-        }
-
-        private void OnCloseImageClicked(object sender, RoutedEventArgs e)
-        {
-            _gallery.CloseImage();
-        }
-
-
-        #endregion ImageViewer
-
 
         private void OmWindowClosing(object sender, System.ComponentModel.CancelEventArgs e)
         {

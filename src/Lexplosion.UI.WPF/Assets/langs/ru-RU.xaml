@@ -1112,4 +1112,5 @@
     <s:String x:Key="IsCenterWindowAutoDescription">Центрировать окно по центру после масштабирования</s:String>
     <s:String x:Key="IsScalingAnimationEnabled">Анимации при масштабировании</s:String>
     <s:String x:Key="IsScalingAnimationEnabledDescription">Вкл/Выкл анимации при масштабировании</s:String>
+    <s:String x:Key="GalleryImageError">Не удалось загрузить изображение</s:String>
 </ResourceDictionary>
