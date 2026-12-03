@@ -2,6 +2,7 @@ using Lexplosion.Logic.Lifecycle;
 using System;
 using System.Threading;
 using System.Windows;
+using System.Windows.Threading;
 
 namespace Lexplosion.UI.WPF.Core.Lifecycle
 {
@@ -67,6 +68,14 @@ namespace Lexplosion.UI.WPF.Core.Lifecycle
 
             try
             {
+                // Render the page and its initial loading state before starting
+                // work that may complete synchronously or update bound collections.
+                await Dispatcher.Yield(DispatcherPriority.Background);
+
+                if (!GetEnabled(element) || !element.IsLoaded || !element.IsVisible ||
+                    !ReferenceEquals(element.DataContext, loadable))
+                    return;
+
                 // EnsureLoadedAsync shares an in-flight request, including if
                 // Loaded/IsVisibleChanged/DataContextChanged fire together.
                 await loadable.EnsureLoadedAsync(CancellationToken.None);

@@ -22,7 +22,7 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.Profile.Friends
         private bool _loaded;
         private Account _loadingAccount;
         private Account _loadedAccount;
-        private bool _isLoading;
+        private bool _isLoading = true;
         private bool _hasLoadError;
         private string _searchBoxText;
 

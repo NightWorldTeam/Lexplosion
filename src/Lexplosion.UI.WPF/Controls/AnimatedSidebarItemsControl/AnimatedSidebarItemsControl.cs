@@ -6,7 +6,6 @@ using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Threading;
 using Lexplosion.UI.WPF.Core;
-using Lexplosion.UI.WPF.Core.Animations;
 #if DEBUG
 using Lexplosion.QA;
 #endif
@@ -144,7 +143,6 @@ namespace Lexplosion.UI.WPF.Controls
             }
 
             _caret.Visibility = Visibility.Visible;
-            var coordinator = NavigationTransitionCoordinator.GetCurrent(this);
 
             var current = _position.Y;
             var destination = (double)_position.GetAnimationBaseValue(TranslateTransform.YProperty);
@@ -161,8 +159,6 @@ namespace Lexplosion.UI.WPF.Controls
                 CancelMotion();
                 _position.Y = target;
                 _positionInitialized = true;
-                if (animate)
-                    coordinator?.DeferPublication(TimeSpan.Zero);
 
                 return;
             }
@@ -183,9 +179,6 @@ namespace Lexplosion.UI.WPF.Controls
             };
 #endif
             _position.BeginAnimation(TranslateTransform.YProperty, motion, HandoffBehavior.SnapshotAndReplace);
-
-            if (motion.Duration.HasTimeSpan)
-                coordinator?.DeferPublication(motion.Duration.TimeSpan);
         }
 
         private void CancelMotion()

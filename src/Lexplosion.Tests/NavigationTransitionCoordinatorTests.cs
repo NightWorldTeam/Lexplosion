@@ -63,80 +63,70 @@ namespace Lexplosion.Tests
         }
 
         [Test]
-        public void DeferredPublicationPreservesLatestDestinationWithoutAnimationCompletion()
+        public void PublicationRunsAfterPendingRenderAndDoesNotWaitForAnimation()
         {
             var published = new List<object>();
-            var coordinator = new NavigationTransitionCoordinator(Dispatcher.CurrentDispatcher, published.Add);
+            var dispatcher = Dispatcher.CurrentDispatcher;
+            var coordinator = new NavigationTransitionCoordinator(dispatcher, published.Add);
             coordinator.Resume();
             coordinator.Request("catalog");
-            coordinator.DeferPublication(TimeSpan.FromMilliseconds(20));
-            coordinator.Request("library");
 
-            var frame = new DispatcherFrame();
-            var timeout = new DispatcherTimer(DispatcherPriority.ApplicationIdle)
+            dispatcher.BeginInvoke(new Action(() =>
             {
-                Interval = TimeSpan.FromSeconds(1)
-            };
-            timeout.Tick += (sender, args) => frame.Continue = false;
-            timeout.Start();
-            try
-            {
-                Dispatcher.PushFrame(frame);
-            }
-            finally
-            {
-                timeout.Stop();
-                coordinator.Suspend();
-            }
+                published.Add("render");
+                coordinator.Request("library");
+            }), DispatcherPriority.Render);
 
-            Assert.That(published, Is.EqualTo(new[] { "library" }));
+            DrainDispatcher();
+
+            Assert.That(published, Is.EqualTo(new[] { "render", "library" }));
         }
 
         [Test]
-        public void ImmediateNavigationClearsSelectionDelay()
+        public void RequestDuringPublicationIsNotLost()
         {
             var published = new List<object>();
-            var coordinator = new NavigationTransitionCoordinator(Dispatcher.CurrentDispatcher, published.Add);
+            NavigationTransitionCoordinator coordinator = null;
+            coordinator = new NavigationTransitionCoordinator(Dispatcher.CurrentDispatcher, content =>
+            {
+                published.Add(content);
+                if (Equals(content, "catalog"))
+                    coordinator.Request("library");
+            });
             coordinator.Resume();
-            coordinator.DeferPublication(TimeSpan.FromSeconds(10));
             coordinator.Request("catalog");
-            DrainDispatcher();
-            Assert.That(published, Is.Empty);
 
-            coordinator.ShowImmediately("library");
-            coordinator.Request("settings");
             DrainDispatcher();
 
-            Assert.That(published, Is.EqualTo(new[] { "library", "settings" }));
+            Assert.That(published, Is.EqualTo(new[] { "catalog", "library" }));
         }
 
         [Test]
-        public void CancellingDelayBeforeRenderDoesNotBlockLaterNavigation()
+        public void RepeatedDestinationIsNotPublishedAgain()
         {
             var published = new List<object>();
             var coordinator = new NavigationTransitionCoordinator(Dispatcher.CurrentDispatcher, published.Add);
             coordinator.Resume();
-            coordinator.DeferPublication(TimeSpan.FromSeconds(10));
-            coordinator.Request("catalog");
-            coordinator.Suspend();
-
-            coordinator.Request("library");
-            coordinator.Resume();
+            var content = new object();
+            coordinator.Request(content);
             DrainDispatcher();
 
-            Assert.That(published, Is.EqualTo(new[] { "library" }));
+            coordinator.Request(content);
+            DrainDispatcher();
+
+            Assert.That(published, Has.Count.EqualTo(1));
         }
 
         [Test]
-        public void ImmediatePublicationCancelsDelayBeforeItStarts()
+        public void NewRequestAfterImmediatePublicationUsesLatestDestination()
         {
             var published = new List<object>();
             var coordinator = new NavigationTransitionCoordinator(Dispatcher.CurrentDispatcher, published.Add);
             coordinator.Resume();
-            coordinator.DeferPublication(TimeSpan.FromSeconds(10));
             coordinator.Request("catalog");
             coordinator.ShowImmediately("library");
             coordinator.Request("settings");
+
             DrainDispatcher();
 
             Assert.That(published, Is.EqualTo(new[] { "library", "settings" }));

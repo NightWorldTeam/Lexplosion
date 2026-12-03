@@ -29,7 +29,7 @@ namespace Lexplosion.UI.WPF.Mvvm.ViewModels.MainContent.MainMenu
         private int _loadVersion;
         private Task _loadTask;
         private bool _loaded;
-        private bool _isLoading;
+        private bool _isLoading = true;
         private bool _hasLoadError;
 
         private readonly BulkObservableCollection<MinecraftServerInstance> _servers =

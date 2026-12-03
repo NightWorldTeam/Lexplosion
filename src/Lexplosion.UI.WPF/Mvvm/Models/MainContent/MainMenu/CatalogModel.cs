@@ -87,7 +87,7 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.MainContent
             }
         }
 
-        private bool _isLoading;
+        private bool _isLoading = true;
         public bool IsLoading 
         {
             get => _isLoading; set 

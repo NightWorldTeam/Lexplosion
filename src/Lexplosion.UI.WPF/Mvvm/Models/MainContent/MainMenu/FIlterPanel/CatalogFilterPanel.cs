@@ -130,7 +130,7 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.MainContent.MainMenu.FIlterPanel
         }
 
 
-        private bool _isCategoryLoading;
+        private bool _isCategoryLoading = true;
         public bool IsCategoryLoading
         {
             get => _isCategoryLoading; set
