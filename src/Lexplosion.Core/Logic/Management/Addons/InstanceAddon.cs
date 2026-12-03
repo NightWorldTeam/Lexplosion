@@ -258,6 +258,17 @@ namespace Lexplosion.Logic.Management.Addons
 			return _addonPrototype?.GetFullDescription() ?? string.Empty;
 		}
 
+		/// <summary>
+		/// Loads the full description without blocking the calling thread.
+		/// </summary>
+		public Task<string> GetFullDescriptionAsync()
+		{
+			if (_addonPrototype is CurseforgeAddon addon)
+				return addon.GetFullDescriptionAsync();
+
+			return Task.FromResult(string.Empty);
+		}
+
 		public void Delete()
 		{
 			string instanceId = _modpackInfo.LocalId;

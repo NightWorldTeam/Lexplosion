@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Threading.Tasks;
 using NightWorld.Collections.Concurrent;
 using Lexplosion.Logic.Network.Web;
 using Lexplosion.Logic.Objects.Curseforge;
@@ -316,6 +317,11 @@ namespace Lexplosion.Logic.Management.Addons
 		public string GetFullDescription()
 		{
 			return _services.CfApi.GetProjectDescription(_addonInfo?.id);
+		}
+
+		internal Task<string> GetFullDescriptionAsync()
+		{
+			return _services.CfApi.GetProjectDescriptionAsync(_projectId);
 		}
 
 		public void SetAcceptableModloaders(IEnumerable<Modloader> modloaders)

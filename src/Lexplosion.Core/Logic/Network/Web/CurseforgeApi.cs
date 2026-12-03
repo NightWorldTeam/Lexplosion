@@ -389,6 +389,30 @@ namespace Lexplosion.Logic.Network.Web
 			}
 		}
 
+		/// <summary>
+		/// Fetches a project description asynchronously, returning an empty
+		/// description when the project is unavailable.
+		/// </summary>
+		public async Task<string> GetProjectDescriptionAsync(string projectId)
+		{
+			if (string.IsNullOrWhiteSpace(projectId))
+				return string.Empty;
+
+			try
+			{
+				var response = await _toServer.HttpGetAsync($"{API_URL_BASE}v1/mods/{Uri.EscapeDataString(projectId)}/description", Headers).ConfigureAwait(false);
+				if (!response.IsSucces || string.IsNullOrEmpty(response.Content))
+					return string.Empty;
+
+				var data = JsonConvert.DeserializeObject<DataContainer<string>>(response.Content);
+				return data?.Data ?? string.Empty;
+			}
+			catch (JsonException)
+			{
+				return string.Empty;
+			}
+		}
+
 		public List<CurseforgeCategory> GetCategories(CfProjectType type)
 		{
 			List<CurseforgeCategory> categories = GetApiData<List<CurseforgeCategory>>("v1/categories?gameId=432&classId=" + (int)type);

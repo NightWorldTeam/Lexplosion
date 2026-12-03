@@ -22,7 +22,7 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.AddonsRepositories
     {
         private readonly Action<object> _installVersion;
         private readonly Gallery _gallery;
-        private readonly Task _pageDataTask;
+        private Task _pageDataTask;
         private IReadOnlyList<object> _versions = Array.Empty<object>();
         private object _selectedVersion;
         private string _versionsError;
@@ -115,12 +115,15 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.AddonsRepositories
             _installVersion = installVersion;
             _gallery = gallery;
             PageData = AddonPageData.FromAddon(addon);
-            _pageDataTask = LoadPageCoreAsync();
         }
 
+        /// <summary>
+        /// Starts loading on first use and shares the result for this addon page.
+        /// Called by the view on the UI thread.
+        /// </summary>
         public Task LoadPageAsync()
         {
-            return _pageDataTask;
+            return _pageDataTask ??= LoadPageCoreAsync();
         }
 
         private async Task LoadPageCoreAsync()

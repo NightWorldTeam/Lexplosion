@@ -48,7 +48,7 @@ namespace Lexplosion.UI.WPF.Services.Addons
             }
             else if (addon.Source == ProjectSource.Curseforge)
             {
-                string fullDescription = await Task.Run(addon.GetFullDescription).ConfigureAwait(false);
+                string fullDescription = await addon.GetFullDescriptionAsync().ConfigureAwait(false);
                 if (!string.IsNullOrWhiteSpace(fullDescription))
                 {
                     description = fullDescription;
