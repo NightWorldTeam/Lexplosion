@@ -67,10 +67,11 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.InstanceControllers
 
         public InstanceModelBase? Add(InstanceClient instanceClient, [CallerMemberName] string member = "")
         {
-            InstanceModelBase? instanceModelBase = _getInstanceModelByInstanceClient(instanceClient);
+            InstanceModelBase? instanceModelBase = null;
 
             _appCore.UiDispatcher.Invoke(() =>
             {
+                instanceModelBase = _getInstanceModelByInstanceClient(instanceClient);
                 if (instanceModelBase == null) 
                 {
                     var args = new InstanceModelArgs(_appCore, instanceClient, _exportFunc, _setRunningGame, group: null, instanceLocation: InstanceLocation.Catalog);

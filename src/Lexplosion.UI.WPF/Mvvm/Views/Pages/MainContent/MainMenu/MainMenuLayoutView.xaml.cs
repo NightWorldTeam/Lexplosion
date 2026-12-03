@@ -19,6 +19,9 @@ namespace Lexplosion.UI.WPF.Mvvm.Views.Pages.MainContent.MainMenu
 
         private readonly NavigationTransitionCoordinator _transitionCoordinator;
         private MainMenuLayoutViewModel _observedModel;
+        private const double HomeEnterContentWidth = 1080;
+        private const double HomeExitContentWidth = 1020;
+        private object _selectedContent;
 
         public object DisplayedContent
         {
@@ -34,6 +37,7 @@ namespace Lexplosion.UI.WPF.Mvvm.Views.Pages.MainContent.MainMenu
             Loaded += OnLoaded;
             Unloaded += OnUnloaded;
             DataContextChanged += OnDataContextChanged;
+            SizeChanged += OnSizeChanged;
         }
 
         private void OnLoaded(object sender, RoutedEventArgs e)
@@ -82,25 +86,34 @@ namespace Lexplosion.UI.WPF.Mvvm.Views.Pages.MainContent.MainMenu
 
         private void PublishContent(object content)
         {
-            DisplayedContent = content;
-            // Expose the committed page to UI automation; radio selection
-            // alone cannot prove that the corresponding view was displayed.
-            AutomationProperties.SetName(MainContent, content?.GetType().Name ?? string.Empty);
+            _selectedContent = content;
+            UpdateResponsiveContent();
         }
 
-        private void Grid_MouseDown(object sender, System.Windows.Input.MouseButtonEventArgs e)
+        private void OnSizeChanged(object sender, SizeChangedEventArgs e)
         {
-            var actualHeight = ((Grid)sender).ActualHeight;
-            var actualWidth = ((Grid)sender).ActualWidth;
-
-            var grid = (Grid)sender;
-
-
-            foreach (var i in grid.ColumnDefinitions)
-            {
-                Runtime.DebugWrite(i.ActualWidth);
-            }
+            if (IsLoaded)
+                UpdateResponsiveContent();
         }
 
+        /// <summary>
+        /// Switches the catalog presentation at the content-width breakpoint.
+        /// The selected section and its data model do not change.
+        /// </summary>
+        private void UpdateResponsiveContent()
+        {
+            var content = _selectedContent;
+            if (content is CatalogViewModel && _observedModel != null)
+            {
+                var threshold = DisplayedContent is HomeViewModel ? HomeExitContentWidth : HomeEnterContentWidth;
+                if (ActualWidth - LeftPanelColumn.ActualWidth >= threshold)
+                    content = _observedModel.Home;
+            }
+
+            if (!ReferenceEquals(DisplayedContent, content))
+                DisplayedContent = content;
+
+            AutomationProperties.SetName(MainContent, _selectedContent?.GetType().Name ?? string.Empty);
+        }
     }
 }
