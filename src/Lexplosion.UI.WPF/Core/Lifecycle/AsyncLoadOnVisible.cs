@@ -16,6 +16,10 @@ namespace Lexplosion.UI.WPF.Core.Lifecycle
             DependencyProperty.RegisterAttached("Enabled", typeof(bool),
                 typeof(AsyncLoadOnVisible), new PropertyMetadata(false, OnEnabledChanged));
 
+        private static readonly DependencyProperty ActivationPendingProperty =
+            DependencyProperty.RegisterAttached("ActivationPending", typeof(bool),
+                typeof(AsyncLoadOnVisible), new PropertyMetadata(false));
+
         public static bool GetEnabled(DependencyObject element)
         {
             return (bool)element.GetValue(EnabledProperty);
@@ -62,22 +66,24 @@ namespace Lexplosion.UI.WPF.Core.Lifecycle
 
         private static async void TryLoad(FrameworkElement element)
         {
-            if (!element.IsLoaded || !element.IsVisible ||
-                !(element.DataContext is IAsyncLoadable loadable))
+            if (!GetEnabled(element) || !element.IsLoaded || !element.IsVisible ||
+                !(element.DataContext is IAsyncLoadable) || (bool)element.GetValue(ActivationPendingProperty))
                 return;
 
+            element.SetValue(ActivationPendingProperty, true);
             try
             {
                 // Render the page and its initial loading state before starting
                 // work that may complete synchronously or update bound collections.
                 await Dispatcher.Yield(DispatcherPriority.Background);
 
+                element.ClearValue(ActivationPendingProperty);
                 if (!GetEnabled(element) || !element.IsLoaded || !element.IsVisible ||
-                    !ReferenceEquals(element.DataContext, loadable))
+                    !(element.DataContext is IAsyncLoadable loadable))
                     return;
 
-                // EnsureLoadedAsync shares an in-flight request, including if
-                // Loaded/IsVisibleChanged/DataContextChanged fire together.
+                // Read the current context after yielding. A replacement context
+                // does not need to schedule another identical activation.
                 await loadable.EnsureLoadedAsync(CancellationToken.None);
             }
             catch (Exception exception)

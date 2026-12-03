@@ -53,6 +53,9 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.MainContent.MainMenu.FIlterPanel
         {
             get => _selectedSortByParam; set
             {
+                if (value == null || ReferenceEquals(_selectedSortByParam, value))
+                    return;
+
                 _selectedSortByParam = value;
                 FilterChangedExecuteEvent();
                 OnPropertyChanged();
@@ -71,6 +74,9 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.MainContent.MainMenu.FIlterPanel
         {
             get => _selectedVersion; set
             {
+                if (value == null || ReferenceEquals(_selectedVersion, value))
+                    return;
+
                 _selectedVersion = value;
                 FilterChangedExecuteEvent();
                 OnPropertyChanged();
@@ -83,6 +89,9 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.MainContent.MainMenu.FIlterPanel
         {
             get => _selectedSource; set
             {
+                if (value == null || _selectedSource?.Value == value.Value)
+                    return;
+
                 _selectedSource = value;
 
                 if (_isInitialized) 
