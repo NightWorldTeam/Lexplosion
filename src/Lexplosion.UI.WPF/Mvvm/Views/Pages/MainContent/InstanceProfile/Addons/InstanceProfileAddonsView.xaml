@@ -11,6 +11,8 @@
     xmlns:lexplosion="clr-namespace:Lexplosion;assembly=Lexplosion.Core"
     xmlns:local="clr-namespace:Lexplosion.UI.WPF.Mvvm.Views.Pages.MainContent.InstanceProfile"
     xmlns:logicInstances="clr-namespace:Lexplosion.Logic.Management.Addons;assembly=Lexplosion.Core"
+    xmlns:lifecycle="clr-namespace:Lexplosion.UI.WPF.Core.Lifecycle"
+    lifecycle:AsyncLoadOnVisible.Enabled="True"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:valueconverters="clr-namespace:Lexplosion.UI.WPF.Core.Converters"
     d:DataContext="{d:DesignInstance Type=instanceprofile:InstanceAddonsContainerViewModel}"

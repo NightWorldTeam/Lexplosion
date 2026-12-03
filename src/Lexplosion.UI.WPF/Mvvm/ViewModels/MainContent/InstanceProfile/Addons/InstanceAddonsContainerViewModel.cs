@@ -1,4 +1,7 @@
 ﻿using Lexplosion.Logic.Management.Addons;
+using Lexplosion.Logic.Lifecycle;
+using System.Threading;
+using System.Threading.Tasks;
 using Lexplosion.UI.WPF.Commands;
 using Lexplosion.UI.WPF.Core;
 using Lexplosion.UI.WPF.Mvvm.Models.MainContent.InstanceProfile;
@@ -18,7 +21,7 @@ namespace Lexplosion.UI.WPF.Mvvm.ViewModels.MainContent.InstanceProfile
         public void Reload();
     }
 
-    public sealed class InstanceAddonsContainerViewModel : ViewModelBase, IVisualFormat<VisualFormat>, IInstanceAddonContainerActions
+    public sealed class InstanceAddonsContainerViewModel : ViewModelBase, IVisualFormat<VisualFormat>, IInstanceAddonContainerActions, IAsyncLoadable
     {
         private readonly AppCore _appCore;
         private readonly INavigationStore _navigationStore;
@@ -84,6 +87,11 @@ namespace Lexplosion.UI.WPF.Mvvm.ViewModels.MainContent.InstanceProfile
 
         #region Public Methods
 
+
+        public Task EnsureLoadedAsync(CancellationToken cancellationToken = default)
+        {
+            return Model.EnsureLoadedAsync(cancellationToken);
+        }
 
         public void ChangeVisualFormat(VisualFormat format)
         {

@@ -4,10 +4,12 @@ using Lexplosion.UI.WPF.Core;
 using Lexplosion.UI.WPF.Mvvm.Models.Mvvm.InstanceModel;
 using System;
 using System.Collections.Generic;
-using System.Collections.ObjectModel;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using System.Windows.Threading;
 using System.Windows.Data;
 
 namespace Lexplosion.UI.WPF.Mvvm.Models.MainContent.InstanceProfile
@@ -22,7 +24,8 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.MainContent.InstanceProfile
 
         private BaseInstanceData _baseInstanceData;
         private readonly InstanceModelBase _instanceModelBase;
-        private ObservableCollection<InstanceAddon> _addonsList = new();
+        private readonly BulkObservableCollection<InstanceAddon> _addonsList = new();
+        private Task _loadTask;
 
         private readonly Func<string> GetDirectoryPath;
         private readonly string _directoryPath;
@@ -70,6 +73,7 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.MainContent.InstanceProfile
             {
                 _isAddonsLoaded = value;
                 OnPropertyChanged();
+                OnPropertyChanged(nameof(IsEmptyAddonsList));
             }
         }
 
@@ -160,45 +164,88 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.MainContent.InstanceProfile
 
             _directoryPath = $"{getDirectoryPath()}\\{folderName}";
 
-            Runtime.TaskRun(() =>
+            ImportAction = ImportAsync;
+            _addonsList.CollectionChanged += (sender, args) =>
             {
-                _baseInstanceData = instanceModelBase.BaseData;
-                var instanceAddons = AddonsManager.GetManager(_baseInstanceData, Runtime.ServicesContainer).GetInstalledAddons(type);
-
-                App.Current.Dispatcher.Invoke(() =>
-                {
-                    _addonsList = new ObservableCollection<InstanceAddon>(instanceAddons);
-                    InstanceAddonCollectionViewSource.Source = _addonsList;
-                    OnPropertyChanged(nameof(AddonsList));
-                    IsAddonsLoading = false;
-                    OnPropertyChanged(nameof(AddonsCount));
-
-                    AddonsManager.GetManager(_baseInstanceData, Runtime.ServicesContainer).StartWathingDirecoty();
-                    AddonsManager.GetManager(_baseInstanceData, Runtime.ServicesContainer).AddonAdded += InstanceAddon_AddonAdded;
-                    AddonsManager.GetManager(_baseInstanceData, Runtime.ServicesContainer).AddonRemoved += InstanceAddon_AddonRemoved;
-                });
-            });
-
-            ImportAction = (files) =>
-            {
-                Runtime.TaskRun(() =>
-                {
-                    if (files.Count() > 10)
-                        IsAddonsLoading = true;
-
-                    AddonsManager.GetManager(_baseInstanceData, Runtime.ServicesContainer).AddAddons(files, type, out var addons);
-
-                    if (addons == null)
-                        return;
-
-                    App.Current.Dispatcher?.Invoke(() =>
-                    {
-                        _addonsList = new ObservableCollection<InstanceAddon>(addons);
-                        OnPropertyChanged(nameof(AddonsList));
-                        IsAddonsLoading = false;
-                    });
-                });
+                OnPropertyChanged(nameof(AddonsCount));
+                OnPropertyChanged(nameof(IsEmptyAddonsList));
             };
+        }
+
+        /// <summary>
+        /// Reads installed add-ons only when their tab is opened.
+        /// Reuses the initial load for import and reload commands.
+        /// </summary>
+        public Task EnsureLoadedAsync(CancellationToken cancellationToken = default)
+        {
+            if (_loadTask == null || _loadTask.IsFaulted || _loadTask.IsCanceled)
+                _loadTask = LoadAsync(cancellationToken);
+
+            return _loadTask;
+        }
+
+        private async Task LoadAsync(CancellationToken cancellationToken)
+        {
+            IsAddonsLoading = true;
+
+            try
+            {
+                _baseInstanceData = _instanceModelBase.BaseData;
+                var result = await Task.Run(() =>
+                {
+                    var manager = AddonsManager.GetManager(_baseInstanceData, Runtime.ServicesContainer);
+                    var addons = manager.GetInstalledAddons(Type).ToArray();
+                    manager.StartWathingDirecoty();
+                    return (Manager: manager, Addons: addons);
+                }, cancellationToken);
+
+                await Dispatcher.Yield(DispatcherPriority.Background);
+                cancellationToken.ThrowIfCancellationRequested();
+
+                _addonsList.ReplaceAll(result.Addons);
+                InstanceAddonCollectionViewSource.Source = _addonsList;
+                OnSearchBoxTextChanged(_searchBoxText);
+                OnPropertyChanged(nameof(AddonsList));
+
+                result.Manager.AddonAdded += InstanceAddon_AddonAdded;
+                result.Manager.AddonRemoved += InstanceAddon_AddonRemoved;
+            }
+            finally
+            {
+                IsAddonsLoading = false;
+            }
+        }
+
+        private async void ImportAsync(IEnumerable<string> files)
+        {
+            if (IsAddonsLoading && _loadTask?.IsCompleted == true)
+                return;
+
+            try
+            {
+                await EnsureLoadedAsync();
+                var paths = files.ToArray();
+                if (paths.Length > 10)
+                    IsAddonsLoading = true;
+
+                var addons = await Task.Run(() =>
+                {
+                    AddonsManager.GetManager(_baseInstanceData, Runtime.ServicesContainer).AddAddons(paths, Type, out var result);
+                    return result;
+                });
+
+                await Dispatcher.Yield(DispatcherPriority.Background);
+                if (addons != null)
+                    _addonsList.ReplaceAll(addons);
+            }
+            catch (Exception error)
+            {
+                Runtime.DebugWrite("Addon import failed: " + error.GetType().Name);
+            }
+            finally
+            {
+                IsAddonsLoading = false;
+            }
         }
 
 
@@ -247,11 +294,15 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.MainContent.InstanceProfile
             App.Current.Dispatcher?.Invoke(() =>
             {
                 if (isClearCollection)
-                    _addonsList.Clear();
-
-                foreach (var addon in addons)
                 {
-                    _addonsList.Add(addon);
+                    _addonsList.ReplaceAll(addons);
+                }
+                else
+                {
+                    foreach (var addon in addons)
+                    {
+                        _addonsList.Add(addon);
+                    }
                 }
 
                 if (isDisableLoading)
@@ -262,15 +313,29 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.MainContent.InstanceProfile
         /// <summary>
         /// Перезагружает данные для AddonsList.
         /// </summary>
-        public void Reload()
+        public async void Reload()
         {
-            IsAddonsLoading = true;
-            Runtime.TaskRun(() =>
+            if (IsAddonsLoading)
+                return;
+
+            try
             {
-                var installedAddons = AddonsManager.GetManager(_baseInstanceData, Runtime.ServicesContainer).GetInstalledAddonsWithoutCache(Type);
-                //IsAddonsLoaded = !false;
-                SetAddons(installedAddons, true, true);
-            });
+                await EnsureLoadedAsync();
+                IsAddonsLoading = true;
+                var installedAddons = await Task.Run(() =>
+                    AddonsManager.GetManager(_baseInstanceData, Runtime.ServicesContainer).GetInstalledAddonsWithoutCache(Type).ToArray());
+
+                await Dispatcher.Yield(DispatcherPriority.Background);
+                _addonsList.ReplaceAll(installedAddons);
+            }
+            catch (Exception error)
+            {
+                Runtime.DebugWrite("Addon reload failed: " + error.GetType().Name);
+            }
+            finally
+            {
+                IsAddonsLoading = false;
+            }
         }
 
         /// <summary>
@@ -349,10 +414,7 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.MainContent.InstanceProfile
 
         private void InstanceAddon_AddonRemoved(InstanceAddon obj)
         {
-            App.Current.Dispatcher.Invoke(() =>
-            {
-                _addonsList.Remove(obj);
-            });
+            App.Current.Dispatcher.BeginInvoke(new Action(() => _addonsList.Remove(obj)), DispatcherPriority.Background);
         }
 
         private void InstanceAddon_AddonAdded(InstanceAddon obj)
@@ -362,10 +424,11 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.MainContent.InstanceProfile
                 return;
             }
 
-            App.Current.Dispatcher.Invoke(() =>
+            App.Current.Dispatcher.BeginInvoke(new Action(() =>
             {
-                _addonsList.Add(obj);
-            });
+                if (!_addonsList.Contains(obj))
+                    _addonsList.Add(obj);
+            }), DispatcherPriority.Background);
         }
 
 
