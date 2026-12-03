@@ -3,10 +3,12 @@ using Lexplosion.Logic.Lifecycle;
 using Lexplosion.Logic.Objects;
 using Lexplosion.UI.WPF.Commands;
 using Lexplosion.UI.WPF.Core;
+using Lexplosion.UI.WPF.Core.Tools;
 using Lexplosion.UI.WPF.Mvvm.Models.InstanceControllers;
 using Lexplosion.UI.WPF.Mvvm.Models.Mvvm.InstanceModel;
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Windows.Input;
 using System.Threading;
 using System.Threading.Tasks;
@@ -124,6 +126,7 @@ public sealed class HomeViewModel : ViewModelBase, IAsyncLoadable
 		{
 			var search = new CurseforgeSearchParams(string.Empty, string.Empty, DefaultSearchParams.EmptyCategoriesList, 4, 0, CfSortField.Popularity);
 			var result = await Runtime.ClientsManager.GetOutsideInstancesAsync(InstanceSource.Curseforge, search, cancellationToken);
+			await ImageTools.PrepareImagesAsync(result.Select(client => client.Logo), cancellationToken);
 			await Dispatcher.Yield(DispatcherPriority.Background);
 			cancellationToken.ThrowIfCancellationRequested();
 

@@ -7,6 +7,7 @@ using Lexplosion.UI.WPF.Core;
 using Lexplosion.UI.Core.Threading;
 using Lexplosion.UI.WPF.Core.Notifications;
 using Lexplosion.UI.WPF.Core.Objects;
+using Lexplosion.UI.WPF.Core.Tools;
 using Lexplosion.UI.WPF.Extensions;
 using Lexplosion.UI.WPF.Mvvm.ViewModels.Modal;
 using System;
@@ -967,15 +968,25 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.Mvvm.InstanceModel
 
         private void OnLogoChanged()
         {
+            var logo = _instanceClient.Logo;
             if (!_appCore.UiDispatcher.CheckAccess())
             {
-                // Image download/resize completes on a worker; WPF bindings
-                // must receive model notifications on the UI Dispatcher.
-                _appCore.UiDispatcher.Post(OnLogoChanged, UiDispatchPriority.Background);
+                // Decode before posting the result. Only the latest logo may
+                // be published if several downloads finish close together.
+                ImageTools.ToImage(logo);
+                _appCore.UiDispatcher.Post(() => PublishLogo(logo), UiDispatchPriority.Background);
                 return;
             }
 
-            Logo = _instanceClient.Logo;
+            PublishLogo(logo);
+        }
+
+        private void PublishLogo(byte[] logo)
+        {
+            if (!ReferenceEquals(logo, _instanceClient.Logo))
+                return;
+
+            Logo = logo;
             OnPropertyChanged(nameof(Logo));
             LogoChanged?.Invoke();
             DataChanged?.Invoke();

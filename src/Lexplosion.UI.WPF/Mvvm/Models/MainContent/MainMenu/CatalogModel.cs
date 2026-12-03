@@ -3,6 +3,7 @@ using Lexplosion.Logic.Lifecycle;
 using Lexplosion.Logic.Management.Instances;
 using Lexplosion.Logic.Objects;
 using Lexplosion.UI.WPF.Core;
+using Lexplosion.UI.WPF.Core.Tools;
 using Lexplosion.UI.WPF.Mvvm.Models.InstanceControllers;
 using Lexplosion.UI.WPF.Mvvm.Models.MainContent.MainMenu.FIlterPanel;
 using Lexplosion.UI.WPF.Mvvm.Models.Mvvm.InstanceModel;
@@ -185,6 +186,7 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.MainContent
                     _loadLock.Release();
                 }
 
+                await ImageTools.PrepareImagesAsync(result.Select(client => client.Logo), token);
                 await Dispatcher.Yield(DispatcherPriority.Background);
                 token.ThrowIfCancellationRequested();
                 if (version != Volatile.Read(ref _requestVersion))
