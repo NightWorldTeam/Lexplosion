@@ -1,5 +1,4 @@
 using System;
-using System.Diagnostics;
 using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
@@ -18,7 +17,6 @@ namespace Lexplosion.UI.WPF.Core.Animations
         private FrameworkElement _owner;
         private Action _completed;
         private bool _renderingSubscribed;
-        private long _completionDeadline;
 
         public void Add(DependencyObject target, DependencyProperty property, DoubleAnimation animation)
         {
@@ -57,19 +55,10 @@ namespace Lexplosion.UI.WPF.Core.Animations
             storyboard.Completed += OnCompleted;
             storyboard.Begin(owner, true);
 
-            // WPF can drop Completed when a control/template is replaced during
-            // rapid navigation. Do not leave the next destination queued forever.
-            TimeSpan duration = TimeSpan.Zero;
-            foreach (Timeline track in storyboard.Children)
+            // Keep the terminal values until the owner commits the new visual state.
+            // Rendering is only a fallback for a missed clock notification.
+            if (ReferenceEquals(_running, storyboard) && _completed != null)
             {
-                if (track.Duration.HasTimeSpan && track.Duration.TimeSpan > duration)
-                    duration = track.Duration.TimeSpan;
-            }
-
-            if (ReferenceEquals(_running, storyboard) && duration > TimeSpan.Zero)
-            {
-                _completionDeadline = Stopwatch.GetTimestamp() +
-                    (long)(duration.TotalSeconds * Stopwatch.Frequency);
                 CompositionTarget.Rendering += OnRendering;
                 _renderingSubscribed = true;
             }
@@ -88,28 +77,39 @@ namespace Lexplosion.UI.WPF.Core.Animations
 
         private void OnRendering(object sender, EventArgs e)
         {
-            if (_running != null && Stopwatch.GetTimestamp() >= _completionDeadline)
+            if (_running != null && _running.GetCurrentState(_owner) == ClockState.Filling)
                 CompleteActive();
         }
 
         private void CompleteActive()
         {
-            if (_running == null)
+            if (_running == null || _completed == null)
                 return;
 
             var completed = _completed;
-            StopActive();
-            if (completed != null)
-                completed();
+            _completed = null;
+            UnsubscribeCompletion();
+
+            // Removing the clock here would restore the old positions before
+            // a deferred completion handler can settle the presenters.
+            completed();
         }
 
-        private void StopActive()
+        private void UnsubscribeCompletion()
         {
             if (_renderingSubscribed)
             {
                 CompositionTarget.Rendering -= OnRendering;
                 _renderingSubscribed = false;
             }
+
+            if (_running != null)
+                _running.Completed -= OnCompleted;
+        }
+
+        private void StopActive()
+        {
+            UnsubscribeCompletion();
 
             var running = _running;
             var owner = _owner;
@@ -121,7 +121,6 @@ namespace Lexplosion.UI.WPF.Core.Animations
             if (running == null)
                 return;
 
-            running.Completed -= OnCompleted;
             if (owner != null)
                 running.Remove(owner);
         }

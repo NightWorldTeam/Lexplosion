@@ -11,6 +11,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using System.Windows.Threading;
 
 namespace Lexplosion.UI.WPF.Mvvm.Models.MainContent
 {
@@ -184,6 +185,7 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.MainContent
                     _loadLock.Release();
                 }
 
+                await Dispatcher.Yield(DispatcherPriority.Background);
                 token.ThrowIfCancellationRequested();
                 if (version != Volatile.Read(ref _requestVersion))
                     return;

@@ -10,6 +10,7 @@ using System.Collections.Generic;
 using System.Windows.Input;
 using System.Threading;
 using System.Threading.Tasks;
+using System.Windows.Threading;
 
 namespace Lexplosion.UI.WPF.Mvvm.ViewModels.MainContent.MainMenu;
 
@@ -123,6 +124,7 @@ public sealed class HomeViewModel : ViewModelBase, IAsyncLoadable
 		{
 			var search = new CurseforgeSearchParams(string.Empty, string.Empty, DefaultSearchParams.EmptyCategoriesList, 4, 0, CfSortField.Popularity);
 			var result = await Runtime.ClientsManager.GetOutsideInstancesAsync(InstanceSource.Curseforge, search, cancellationToken);
+			await Dispatcher.Yield(DispatcherPriority.Background);
 			cancellationToken.ThrowIfCancellationRequested();
 
 			if (_featuredController is CatalogController catalogController)

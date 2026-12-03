@@ -8,6 +8,7 @@ using System.Collections.ObjectModel;
 using System.Threading;
 using System.Windows;
 using System.Threading.Tasks;
+using System.Windows.Threading;
 using Lexplosion.Logic.Lifecycle;
 
 namespace Lexplosion.UI.WPF.Mvvm.Models.Profile.Friends
@@ -123,6 +124,7 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.Profile.Friends
                     friends = await Runtime.ServicesContainer.NwApi.GetFriendsAsync(
                         account.UUID, account.SessionToken, account.Login, cancellationToken);
 
+                await Dispatcher.Yield(DispatcherPriority.Background);
                 cancellationToken.ThrowIfCancellationRequested();
                 if (version != Volatile.Read(ref _requestVersion) ||
                     !ReferenceEquals(account, Account.ActiveAccount)) return;

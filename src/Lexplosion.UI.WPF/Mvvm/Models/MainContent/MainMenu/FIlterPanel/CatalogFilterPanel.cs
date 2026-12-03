@@ -11,6 +11,7 @@ using System.Linq;
 using System.Runtime.CompilerServices;
 using System.Threading;
 using System.Threading.Tasks;
+using System.Windows.Threading;
 using System.Windows.Data;
 
 namespace Lexplosion.UI.WPF.Mvvm.Models.MainContent.MainMenu.FIlterPanel
@@ -58,7 +59,8 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.MainContent.MainMenu.FIlterPanel
             }
         }
 
-        public IList<CategoryBase> AvailableCategories { get; } = new ObservableCollection<CategoryBase>();
+        private readonly BulkObservableCollection<CategoryBase> _availableCategories = new();
+        public IList<CategoryBase> AvailableCategories => _availableCategories;
         public ISet<CategoryBase> SelectedCategories { get; } = new HashSet<CategoryBase>();
         public IList<ITranslatableObject<InstanceSource>> Sources { get; } = new ObservableCollection<ITranslatableObject<InstanceSource>>();
         public CollectionViewSource VersionCollectionViewSource { get; } = new();
@@ -229,15 +231,13 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.MainContent.MainMenu.FIlterPanel
                 var categories = await Runtime.ServicesContainer.CategoriesService.GetModpackCategoriesAsync(
                     EnumManager.InstanceSourceToProjectSource(instanceSource), token);
 
+                await Dispatcher.Yield(DispatcherPriority.Background);
                 token.ThrowIfCancellationRequested();
                 if (version != Volatile.Read(ref _categoryRequestVersion) || SelectedSource.Value != instanceSource)
                     return;
 
                 if (categories != null)
-                {
-                    foreach (var category in categories.Where(item => item.Id != "-1"))
-                        AvailableCategories.Add(category);
-                }
+                    _availableCategories.ReplaceAll(categories.Where(item => item.Id != "-1"));
 
                 _loadedCategorySource = instanceSource;
             }

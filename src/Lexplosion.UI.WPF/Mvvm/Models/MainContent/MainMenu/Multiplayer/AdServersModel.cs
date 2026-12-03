@@ -10,6 +10,7 @@ using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Threading;
 using System.Threading.Tasks;
+using System.Windows.Threading;
 using Lexplosion.Logic.Lifecycle;
 using System.Windows;
 using System.Windows.Input;
@@ -105,6 +106,7 @@ namespace Lexplosion.UI.WPF.Mvvm.ViewModels.MainContent.MainMenu
                     servers = await Runtime.ServicesContainer.MinecraftService
                         .GetMinecraftServersListAsync(cancellationToken);
 
+                await Dispatcher.Yield(DispatcherPriority.Background);
                 cancellationToken.ThrowIfCancellationRequested();
                 if (version != Volatile.Read(ref _loadVersion)) return;
 

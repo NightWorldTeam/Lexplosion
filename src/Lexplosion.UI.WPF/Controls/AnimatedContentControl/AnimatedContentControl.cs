@@ -80,8 +80,18 @@ namespace Lexplosion.UI.WPF.Controls
         {
             Unloaded += (sender, args) =>
             {
+                // No incoming visual tree is needed while the host is unloaded.
+                _hasQueuedContent = false;
+                _queuedContent = null;
                 FinishTransition();
-                Reset(_current);
+
+                if (_current != null)
+                    Reset(_current);
+            };
+            Loaded += (sender, args) =>
+            {
+                if (_current != null && _next != null)
+                    ShowContent(Content);
             };
         }
 
@@ -283,7 +293,6 @@ namespace Lexplosion.UI.WPF.Controls
 
         private void FinishTransition()
         {
-            _motionTimeline.Cancel();
 #if DEBUG
             using var trace = UiDebugTrace.Measure("page.finish-transition", 3);
 #endif
@@ -291,10 +300,15 @@ namespace Lexplosion.UI.WPF.Controls
             ++_transitionVersion;
             if (_current == null || _next == null || !_transitionPending)
             {
+                _motionTimeline.Cancel();
                 SetValue(IsTransitioningPropertyKey, false);
                 return;
             }
 
+            // Hide the outgoing page and establish the final state in the same
+            // Dispatcher operation that releases the animation clocks.
+            _current.Visibility = Visibility.Collapsed;
+            _motionTimeline.Cancel();
             _transitionPending = false;
             SetValue(IsTransitioningPropertyKey, false);
             var previous = _current;
