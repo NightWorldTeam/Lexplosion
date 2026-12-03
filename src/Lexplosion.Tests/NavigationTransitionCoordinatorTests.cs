@@ -62,6 +62,54 @@ namespace Lexplosion.Tests
             Assert.That(published, Is.EqualTo(new[] { "library" }));
         }
 
+        [Test]
+        public void DeferredPublicationPreservesLatestDestinationWithoutAnimationCompletion()
+        {
+            var published = new List<object>();
+            var coordinator = new NavigationTransitionCoordinator(Dispatcher.CurrentDispatcher, published.Add);
+            coordinator.Resume();
+            coordinator.Request("catalog");
+            coordinator.DeferPublication(TimeSpan.FromMilliseconds(20));
+            coordinator.Request("library");
+
+            var frame = new DispatcherFrame();
+            var timeout = new DispatcherTimer(DispatcherPriority.ApplicationIdle)
+            {
+                Interval = TimeSpan.FromSeconds(1)
+            };
+            timeout.Tick += (sender, args) => frame.Continue = false;
+            timeout.Start();
+            try
+            {
+                Dispatcher.PushFrame(frame);
+            }
+            finally
+            {
+                timeout.Stop();
+                coordinator.Suspend();
+            }
+
+            Assert.That(published, Is.EqualTo(new[] { "library" }));
+        }
+
+        [Test]
+        public void ImmediateNavigationClearsSelectionDelay()
+        {
+            var published = new List<object>();
+            var coordinator = new NavigationTransitionCoordinator(Dispatcher.CurrentDispatcher, published.Add);
+            coordinator.Resume();
+            coordinator.DeferPublication(TimeSpan.FromSeconds(10));
+            coordinator.Request("catalog");
+            DrainDispatcher();
+            Assert.That(published, Is.Empty);
+
+            coordinator.ShowImmediately("library");
+            coordinator.Request("settings");
+            DrainDispatcher();
+
+            Assert.That(published, Is.EqualTo(new[] { "library", "settings" }));
+        }
+
         private static void DrainDispatcher()
         {
             var frame = new DispatcherFrame();

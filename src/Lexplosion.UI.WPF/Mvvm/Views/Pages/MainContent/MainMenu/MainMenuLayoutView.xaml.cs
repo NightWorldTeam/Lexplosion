@@ -33,6 +33,7 @@ namespace Lexplosion.UI.WPF.Mvvm.Views.Pages.MainContent.MainMenu
         {
             InitializeComponent();
             _transitionCoordinator = new NavigationTransitionCoordinator(Dispatcher, PublishContent);
+            NavigationTransitionCoordinator.SetCurrent(this, _transitionCoordinator);
 
             Loaded += OnLoaded;
             Unloaded += OnUnloaded;

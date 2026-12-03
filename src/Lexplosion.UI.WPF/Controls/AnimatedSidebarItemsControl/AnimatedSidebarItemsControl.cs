@@ -36,6 +36,12 @@ namespace Lexplosion.UI.WPF.Controls
         {
             AddHandler(ToggleButton.CheckedEvent, new RoutedEventHandler(OnItemChecked));
             Loaded += (sender, args) => QueuePositionUpdate();
+            SizeChanged += (sender, args) => QueuePositionUpdate();
+            IsVisibleChanged += (sender, args) =>
+            {
+                if (IsVisible)
+                    QueuePositionUpdate();
+            };
             Unloaded += OnUnloaded;
             ItemContainerGenerator.StatusChanged += (sender, args) =>
             {
@@ -46,12 +52,13 @@ namespace Lexplosion.UI.WPF.Controls
 
         private void OnUnloaded(object sender, RoutedEventArgs e)
         {
-            _caretMotion.Cancel();
+            CancelMotion();
+            _positionInitialized = false;
         }
 
         public override void OnApplyTemplate()
         {
-            _caretMotion.Cancel();
+            CancelMotion();
             base.OnApplyTemplate();
             _caret = GetTemplateChild("PART_SelectionCaret") as Border;
             _position = _caret?.RenderTransform as TranslateTransform;
@@ -62,7 +69,6 @@ namespace Lexplosion.UI.WPF.Controls
                 _caret.RenderTransform = _position;
             }
             _positionInitialized = false;
-            ++_animationVersion;
             QueuePositionUpdate();
         }
 
@@ -98,10 +104,12 @@ namespace Lexplosion.UI.WPF.Controls
                     var selected = FindSelectedItem(container);
                     if (selected == null) continue;
 
-                    MoveCaret(selected, false);
+                    if (selected.ActualHeight > 0)
+                        MoveCaret(selected, false);
                     return;
                 }
 
+                CancelMotion();
                 if (_caret != null)
                     _caret.Visibility = Visibility.Collapsed;
                 _positionInitialized = false;
@@ -125,9 +133,8 @@ namespace Lexplosion.UI.WPF.Controls
         private void MoveCaret(DefaultMainMenuTabItem selected, bool animate)
         {
 #if DEBUG
-            using (UiDebugTrace.Measure("sidebar.caret", 3))
+            using var trace = UiDebugTrace.Measure("sidebar.caret", 3);
 #endif
-            {
             if (_caret == null || _position == null || !IsLoaded)
                 return;
 
@@ -138,69 +145,68 @@ namespace Lexplosion.UI.WPF.Controls
             }
             catch (InvalidOperationException)
             {
-                QueuePositionUpdate();
                 return;
             }
 
             _caret.Visibility = Visibility.Visible;
+            var coordinator = NavigationTransitionCoordinator.GetCurrent(this);
 
-            // No motion on first render, layout refreshes or when disabled.
-            if (!_positionInitialized || !animate || !AnimationPreferences.Enabled)
+            // A layout refresh must not interrupt an animation to the same item.
+            if (!animate && _positionInitialized && _pendingCaretTransform != null &&
+                Math.Abs(_pendingCaretTarget - target) < 0.5 && AnimationPreferences.Enabled)
+                return;
+
+            var current = _position.Y;
+            CancelMotion();
+
+            var animation = Template.Resources["SelectionMotion"] as DoubleAnimation;
+            if (!_positionInitialized || !animate || !AnimationPreferences.Enabled ||
+                animation == null || Math.Abs(current - target) < 0.5)
             {
-                _caretMotion.Cancel();
-                ++_animationVersion;
-                _position.BeginAnimation(TranslateTransform.YProperty, null);
                 _position.Y = target;
                 _positionInitialized = true;
+                if (animate)
+                    coordinator?.DeferPublication(TimeSpan.Zero);
 
                 return;
             }
 
-            double current = _position.Y;
-            _caretMotion.Cancel();
-            _position.BeginAnimation(TranslateTransform.YProperty, null);
             _position.Y = current;
-            if (Math.Abs(current - target) < 0.5)
-            {
-
-                return;
-            }
-
-            // Duration/easing are defined by the external ControlTemplate in XAML.
-            var animation = Template.Resources["SelectionMotion"] as DoubleAnimation;
-            if (animation == null)
-            {
-                _position.Y = target;
-
-                return;
-            }
-
             var motion = (DoubleAnimation)animation.Clone();
+            motion.From = current;
             motion.To = target;
+
+            // Page construction can occupy the UI thread for multiple frames.
+            // Defer only visual publication, with a bounded dispatcher deadline.
+            if (motion.Duration.HasTimeSpan)
+                coordinator?.DeferPublication(motion.Duration.TimeSpan);
+
             _pendingCaretTransform = _position;
             _pendingCaretTarget = target;
-
-            _pendingCaretVersion = ++_animationVersion;
+            _pendingCaretVersion = _animationVersion;
             _caretMotion.Add(_position, TranslateTransform.YProperty, motion);
             _caretMotion.Begin(this, OnCaretMotionCompleted);
-            }
+        }
+
+        private void CancelMotion()
+        {
+            ++_animationVersion;
+            _caretMotion.Cancel();
+            _pendingCaretTransform = null;
         }
 
         private void OnCaretMotionCompleted()
         {
-            // Cancelled animations don't get to override newer selections.
             if (_position == null || !ReferenceEquals(_position, _pendingCaretTransform) ||
                 _pendingCaretVersion != _animationVersion)
                 return;
 
-            _position.BeginAnimation(TranslateTransform.YProperty, null);
             _position.Y = _pendingCaretTarget;
+            _pendingCaretTransform = null;
 #if DEBUG
             if (PerformanceTelemetry.Enabled)
                 PerformanceTelemetry.Record("navigation.sidebar.motion.completed", 0);
 #endif
-
         }
-
     }
 }

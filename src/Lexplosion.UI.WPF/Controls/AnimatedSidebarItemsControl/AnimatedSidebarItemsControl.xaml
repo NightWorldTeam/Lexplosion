@@ -16,12 +16,11 @@
                         </DoubleAnimation>
                     </ControlTemplate.Resources>
                     <Grid>
-                        <ItemsPresenter />
+                        <ItemsPresenter Margin="{TemplateBinding Padding}" />
                         <Border
                             x:Name="PART_SelectionCaret"
                             Width="5"
                             Height="40"
-                            Margin="-16,0,0,0"
                             HorizontalAlignment="Left"
                             VerticalAlignment="Top"
                             Background="{DynamicResource ActivitySolidColorBrush}"
