@@ -1,6 +1,6 @@
 using System;
 using System.Windows;
-using System.Windows.Media;
+using System.Windows.Threading;
 using System.Windows.Media.Animation;
 
 namespace Lexplosion.UI.WPF.Core.Animations
@@ -16,7 +16,8 @@ namespace Lexplosion.UI.WPF.Core.Animations
         private Storyboard _running;
         private FrameworkElement _owner;
         private Action _completed;
-        private bool _renderingSubscribed;
+        private DispatcherTimer _completionFallback;
+        private EventHandler _completionHandler;
 
         public void Add(DependencyObject target, DependencyProperty property, DoubleAnimation animation)
         {
@@ -52,15 +53,31 @@ namespace Lexplosion.UI.WPF.Core.Animations
             _owner = owner;
             _completed = completed;
             _running = storyboard;
-            storyboard.Completed += OnCompleted;
+            _completionHandler = (sender, args) =>
+            {
+                if (ReferenceEquals(_running, storyboard))
+                    CompleteActive();
+            };
+            storyboard.Completed += _completionHandler;
             storyboard.Begin(owner, true);
 
-            // Keep the terminal values until the owner commits the new visual state.
-            // Rendering is only a fallback for a missed clock notification.
+            // A missed clock notification must not leave the host transitioning.
+            // This watchdog is cancelled on normal completion.
             if (ReferenceEquals(_running, storyboard) && _completed != null)
             {
-                CompositionTarget.Rendering += OnRendering;
-                _renderingSubscribed = true;
+                var duration = TimeSpan.Zero;
+                foreach (Timeline track in storyboard.Children)
+                {
+                    if (track.Duration.HasTimeSpan && track.Duration.TimeSpan > duration)
+                        duration = track.Duration.TimeSpan;
+                }
+
+                _completionFallback = new DispatcherTimer(DispatcherPriority.Background, owner.Dispatcher)
+                {
+                    Interval = duration + TimeSpan.FromMilliseconds(50)
+                };
+                _completionFallback.Tick += OnCompletionFallback;
+                _completionFallback.Start();
             }
         }
 
@@ -70,14 +87,9 @@ namespace Lexplosion.UI.WPF.Core.Animations
             _pending.Children.Clear();
         }
 
-        private void OnCompleted(object sender, EventArgs e)
+        private void OnCompletionFallback(object sender, EventArgs e)
         {
-            CompleteActive();
-        }
-
-        private void OnRendering(object sender, EventArgs e)
-        {
-            if (_running != null && _running.GetCurrentState(_owner) == ClockState.Filling)
+            if (ReferenceEquals(sender, _completionFallback))
                 CompleteActive();
         }
 
@@ -97,14 +109,17 @@ namespace Lexplosion.UI.WPF.Core.Animations
 
         private void UnsubscribeCompletion()
         {
-            if (_renderingSubscribed)
+            if (_completionFallback != null)
             {
-                CompositionTarget.Rendering -= OnRendering;
-                _renderingSubscribed = false;
+                _completionFallback.Stop();
+                _completionFallback.Tick -= OnCompletionFallback;
+                _completionFallback = null;
             }
 
-            if (_running != null)
-                _running.Completed -= OnCompleted;
+            if (_running != null && _completionHandler != null)
+                _running.Completed -= _completionHandler;
+
+            _completionHandler = null;
         }
 
         private void StopActive()

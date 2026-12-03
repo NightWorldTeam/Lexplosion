@@ -35,8 +35,6 @@ namespace Lexplosion.UI.WPF.Controls
         private ContentPresenter _next;
         private bool _transitionPending;
         private int _transitionVersion;
-        private bool _hasQueuedContent;
-        private object _queuedContent;
 #if DEBUG
         private long _preparationStartedTick;
 #endif
@@ -81,8 +79,6 @@ namespace Lexplosion.UI.WPF.Controls
             Unloaded += (sender, args) =>
             {
                 // No incoming visual tree is needed while the host is unloaded.
-                _hasQueuedContent = false;
-                _queuedContent = null;
                 FinishTransition();
 
                 if (_current != null)
@@ -108,8 +104,6 @@ namespace Lexplosion.UI.WPF.Controls
             _current = GetTemplateChild("PART_FirstContent") as ContentPresenter;
             _next = GetTemplateChild("PART_SecondContent") as ContentPresenter;
             _transitionPending = false;
-            _hasQueuedContent = false;
-            _queuedContent = null;
             SetValue(IsTransitioningPropertyKey, false);
 
             if (_current == null || _next == null)
@@ -132,12 +126,10 @@ namespace Lexplosion.UI.WPF.Controls
             if (_current == null || _next == null)
                 return;
 
-            // Do not interrupt a running animation. Only the latest requested
-            // destination is kept; intermediate navigation requests are discarded.
+            // A new selection supersedes an unfinished visual transition.
             if (_transitionPending)
             {
-                _queuedContent = newContent;
-                _hasQueuedContent = true;
+                ShowImmediately(newContent);
                 return;
             }
 
@@ -310,7 +302,6 @@ namespace Lexplosion.UI.WPF.Controls
             _current.Visibility = Visibility.Collapsed;
             _motionTimeline.Cancel();
             _transitionPending = false;
-            SetValue(IsTransitioningPropertyKey, false);
             var previous = _current;
             _current = _next;
             _next = previous;
@@ -325,13 +316,7 @@ namespace Lexplosion.UI.WPF.Controls
             _next.IsHitTestVisible = false;
             _next.Content = null;
 
-            if (_hasQueuedContent)
-            {
-                var queuedContent = _queuedContent;
-                _hasQueuedContent = false;
-                _queuedContent = null;
-                ShowContent(queuedContent);
-            }
+            SetValue(IsTransitioningPropertyKey, false);
         }
 
         private void ShowImmediately(object content)
@@ -343,15 +328,18 @@ namespace Lexplosion.UI.WPF.Controls
 #endif
             RestoreScrollbars();
             ++_transitionVersion;
-            SetValue(IsTransitioningPropertyKey, false);
-            _current.Content = content;
-            _current.Visibility = Visibility.Visible;
-            _current.IsHitTestVisible = true;
-            Reset(_current);
-            _next.Content = null;
+            _transitionPending = false;
+
             _next.Visibility = Visibility.Collapsed;
             _next.IsHitTestVisible = false;
+            _next.Content = null;
             Reset(_next);
+
+            _current.Content = content;
+            Reset(_current);
+            _current.Visibility = Visibility.Visible;
+            _current.IsHitTestVisible = true;
+            SetValue(IsTransitioningPropertyKey, false);
         }
 
         private static bool HasNativeWindow(DependencyObject root)

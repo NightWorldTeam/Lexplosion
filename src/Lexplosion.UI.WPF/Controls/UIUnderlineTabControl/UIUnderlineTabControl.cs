@@ -22,10 +22,7 @@ namespace Lexplosion.UI.WPF.Controls
         private Border _line;
         private Border _header;
         private TranslateTransform _linePosition;
-        private object _requestedContent;
-        private bool _contentPending;
-        private int _selectionVersion;
-        private int _scheduledContentVersion = -1;
+        private bool _contentUpdatePending;
         private ScaleTransform _lineScale;
         private bool _lineInitialized;
 
@@ -115,8 +112,7 @@ namespace Lexplosion.UI.WPF.Controls
             {
                 // A preselected item may have received its content after
                 // OnApplyTemplate without raising another selection event.
-                if (DisplayedContent == null)
-                    SetValue(DisplayedContentPropertyKey, SelectedContent);
+                QueueContentNavigation();
                 QueueUnderlineUpdate();
             };
             ItemContainerGenerator.StatusChanged += (sender, e) =>
@@ -175,8 +171,7 @@ namespace Lexplosion.UI.WPF.Controls
                 _header.Padding = TabPanelPadding;
 
             // TabItem widths become valid after the template's initial layout pass.
-            if (DisplayedContent == null)
-                SetValue(DisplayedContentPropertyKey, SelectedContent);
+            QueueContentNavigation();
             QueueUnderlineUpdate();
         }
 
@@ -247,62 +242,28 @@ namespace Lexplosion.UI.WPF.Controls
 
         private void QueueContentNavigation()
         {
-            var requested = SelectedContent;
-
-            if (ReferenceEquals(DisplayedContent, requested))
+            if (!IsLoaded || DisplayedContent == null)
             {
-                // Cancel a queued destination when the user returns to what
-                // is already visible, without unnecessarily rebuilding a page.
-                if (_contentPending)
-                    ++_selectionVersion;
-                _contentPending = false;
-                _requestedContent = requested;
+                ApplyDisplayedContent(SelectedContent);
                 return;
             }
 
-            // OnPropertyChanged(SelectedContent) and OnSelectionChanged often
-            // report the same selection. Only the first may schedule a commit.
-            if (_contentPending && ReferenceEquals(_requestedContent, requested))
+            if (_contentUpdatePending || ReferenceEquals(DisplayedContent, SelectedContent))
                 return;
 
-            _requestedContent = requested;
-            ++_selectionVersion;
-            _contentPending = true;
-            CommitContentNavigation(IsLoaded && DisplayedContent != null);
-        }
-
-        private void CommitContentNavigation(bool afterAnimation)
-        {
-            if (!_contentPending) return;
-
-            int version = _selectionVersion;
-            var content = _requestedContent;
-
-            if (!afterAnimation)
-            {
-                _contentPending = false;
-                ApplyDisplayedContent(content);
-                return;
-            }
-
-            // Keep the request pending until it actually reaches the display.
-            // A superseded Dispatcher callback must not silently consume it.
-            if (_scheduledContentVersion == version) return;
-            _scheduledContentVersion = version;
+            _contentUpdatePending = true;
             Dispatcher.BeginInvoke(new Action(() =>
             {
-                if (_scheduledContentVersion == version)
-                    _scheduledContentVersion = -1;
-                if (version != _selectionVersion || !_contentPending)
-                    return;
-
-                _contentPending = false;
-                ApplyDisplayedContent(content);
+                _contentUpdatePending = false;
+                ApplyDisplayedContent(SelectedContent);
             }), DispatcherPriority.Background);
         }
 
         private void ApplyDisplayedContent(object content)
         {
+            if (ReferenceEquals(DisplayedContent, content))
+                return;
+
 #if DEBUG
             UiDebugTrace.Navigate(content);
             if (PerformanceTelemetry.Enabled && content != null)
@@ -347,7 +308,6 @@ namespace Lexplosion.UI.WPF.Controls
             // ContainerFromIndex(-1) can throw inside WPF's RealizedItemBlock.ContainerAt.
             if (SelectedIndex < 0 || SelectedIndex >= Items.Count)
             {
-                CommitContentNavigation(false);
                 return;
             }
 
@@ -355,7 +315,6 @@ namespace Lexplosion.UI.WPF.Controls
                                ?? SelectedItem as TabItem;
             if (_selectedTabItem == null || _line == null)
             {
-                CommitContentNavigation(false);
                 return;
             }
 
