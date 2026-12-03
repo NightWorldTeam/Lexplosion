@@ -265,8 +265,15 @@ namespace Lexplosion.UI.WPF.Controls
 
         private void OnMotionCompleted()
         {
-            if (_transitionPending)
-                FinishTransition();
+            if (!_transitionPending)
+                return;
+
+            int version = _transitionVersion;
+            Dispatcher.BeginInvoke(new Action(() =>
+            {
+                if (_transitionPending && version == _transitionVersion)
+                    FinishTransition();
+            }), DispatcherPriority.Background);
         }
 
         private static DoubleAnimation Motion(double from, double to, Duration duration, IEasingFunction easing)
@@ -309,11 +316,7 @@ namespace Lexplosion.UI.WPF.Controls
                 var queuedContent = _queuedContent;
                 _hasQueuedContent = false;
                 _queuedContent = null;
-                Dispatcher.BeginInvoke(new Action(() =>
-                {
-                    if (IsLoaded && !_transitionPending && ReferenceEquals(Content, queuedContent))
-                        ShowContent(queuedContent);
-                }), DispatcherPriority.Background);
+                ShowContent(queuedContent);
             }
         }
 
