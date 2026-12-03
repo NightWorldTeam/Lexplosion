@@ -24,7 +24,7 @@ public sealed class HomeViewModel : ViewModelBase, IAsyncLoadable
 {
 	private readonly IInstanceController _featuredController;
 	private bool _featuredLoaded;
-	private bool _isFeaturedLoading;
+	private bool _isFeaturedLoading = true;
 	private Task _featuredTask;
 
 	#region Properties

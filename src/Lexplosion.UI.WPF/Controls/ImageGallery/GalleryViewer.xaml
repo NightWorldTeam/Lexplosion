@@ -7,18 +7,12 @@
     PreviewKeyDown="OnPreviewKeyDown">
     <Grid>
         <Border Background="#D9000000" MouseLeftButtonDown="OnBackdropClicked" />
-        <Grid Margin="24">
-            <Grid.RowDefinitions>
-                <RowDefinition Height="Auto" />
-                <RowDefinition Height="*" />
-                <RowDefinition Height="Auto" />
-            </Grid.RowDefinitions>
-            <local:AdvancedButton HorizontalAlignment="Right" Width="32" Height="32"
+        <local:GalleryImage x:Name="Preview" ImageData="{Binding SelectedImageSource}" />
+        <Grid Background="{x:Null}">
+            <local:AdvancedButton HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,48,16,0" Width="32" Height="32"
                                   IconData="{DynamicResource PDClose}" Style="{StaticResource sm-button-icon}"
                                   AutomationProperties.AutomationId="gallery.close" ToolTip="{DynamicResource Close}" Click="OnCloseClicked" />
-            <local:GalleryImage x:Name="Preview" Grid.Row="1" Margin="0,8"
-                                ImageData="{Binding SelectedImageSource}" />
-            <Border Grid.Row="2" Padding="12,6" HorizontalAlignment="Center"
+            <Border Padding="12,6" Margin="0,0,0,16" HorizontalAlignment="Center" VerticalAlignment="Bottom"
                     Background="{DynamicResource PrimarySolidColorBrush}"
                     BorderBrush="{DynamicResource SeparateSolidColorBrush}" BorderThickness="1" CornerRadius="8">
                 <StackPanel Orientation="Horizontal">

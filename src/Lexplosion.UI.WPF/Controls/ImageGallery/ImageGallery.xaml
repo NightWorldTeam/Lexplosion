@@ -19,18 +19,13 @@
                             CommandParameter="{Binding}">
                         <Button.Template>
                             <ControlTemplate TargetType="{x:Type Button}">
-                                <Border x:Name="Thumbnail" Margin="0,8,8,0"
-                                        Background="{DynamicResource SecondarySolidColorBrush}"
-                                        BorderBrush="{DynamicResource SeparateSolidColorBrush}"
-                                        BorderThickness="1" CornerRadius="5" ClipToBounds="True">
-                                    <local:GalleryImage ImageData="{Binding}" DecodeWidth="200" ImageStretch="UniformToFill" />
-                                </Border>
+                                <Grid Margin="0,8,8,0" Background="{DynamicResource SecondarySolidColorBrush}">
+                                    <local:GalleryImage ImageData="{Binding}" DecodeWidth="400" ImageStretch="UniformToFill" />
+                                    <Border x:Name="HoverOverlay" Background="#20FFFFFF" Opacity="0" IsHitTestVisible="False" />
+                                </Grid>
                                 <ControlTemplate.Triggers>
                                     <Trigger Property="IsMouseOver" Value="True">
-                                        <Setter TargetName="Thumbnail" Property="BorderBrush" Value="{DynamicResource ActivitySolidColorBrush}" />
-                                    </Trigger>
-                                    <Trigger Property="IsKeyboardFocused" Value="True">
-                                        <Setter TargetName="Thumbnail" Property="BorderBrush" Value="{DynamicResource ActivitySolidColorBrush}" />
+                                        <Setter TargetName="HoverOverlay" Property="Opacity" Value="1" />
                                     </Trigger>
                                 </ControlTemplate.Triggers>
                             </ControlTemplate>

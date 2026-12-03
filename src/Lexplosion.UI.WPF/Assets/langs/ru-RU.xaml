@@ -837,6 +837,7 @@
     <s:String x:Key="DescriptionLoading">Загрузка описания...</s:String>
     <s:String x:Key="DownloadingTheInstance">Скачивание сборки</s:String>
     <s:String x:Key="LoadingEllipsis">Загрузка...</s:String>
+    <s:String x:Key="HomeFeaturedUnavailable">Рекомендации недоступны</s:String>
     <s:String x:Key="WeDidNotFindAnythingForThisRequest">Мы ничего не нашли по данному запросу</s:String>
     <s:String x:Key="ThereAreNoIncomingFriendRequests">Входящие заявки в друзья отсутствуют.</s:String>
     <s:String x:Key="ThereAreNoOutgoingFriendRequests">Исходящие заявки в друзья отсутствуют.</s:String>

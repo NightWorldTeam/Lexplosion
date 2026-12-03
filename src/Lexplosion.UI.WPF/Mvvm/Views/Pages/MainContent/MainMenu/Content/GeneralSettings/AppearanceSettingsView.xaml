@@ -211,18 +211,37 @@
     <Grid>
         <ScrollViewer>
             <Border x:Name="MainBorder" Padding="32,32,32,8">
-                <Grid ShowGridLines="False">
+                <StackPanel>
 
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="Auto" />
-                    </Grid.RowDefinitions>
+                    <Border
+                        Margin="0,16,0,0"
+                        Padding="0,0,0,16"
+                        BorderBrush="{DynamicResource PageItemSeparatorSolidColorBrush}"
+                        BorderThickness="0,0,0,0">
+                        <StackPanel Orientation="Vertical">
+
+                            <TextBlock
+                                FontSize="16"
+                                FontWeight="Medium"
+                                Foreground="{DynamicResource PrimaryForegroundSolidColorBrush}"
+                                Text="{DynamicResource InterfaceTheme}" />
+                            <TextBlock
+                                FontSize="14"
+                                FontWeight="Medium"
+                                Foreground="{DynamicResource SecondaryForegroundSolidColorBrush}"
+                                Text="{DynamicResource ChooseTheme}" />
+
+
+                            <ItemsControl
+                                ItemsSource="{Binding Model.Themes}">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <WrapPanel IsItemsHost="True" />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                            </ItemsControl>
+                        </StackPanel>
+                    </Border>
 
                     <Border
                         Padding="0,0,0,0"
@@ -311,7 +330,6 @@
                     </Border>
 
                     <Border
-                        Grid.Row="1"
                         Margin="0,16,0,0"
                         Padding="0,0,0,16"
                         BorderBrush="{DynamicResource PageItemSeparatorSolidColorBrush}"
@@ -345,7 +363,6 @@
                     </Border>
 
                     <Border
-                        Grid.Row="2"
                         Margin="0,16,0,0"
                         Padding="0,0,0,16"
                         BorderBrush="{DynamicResource PageItemSeparatorSolidColorBrush}"
@@ -379,40 +396,7 @@
                         </Grid>
                     </Border>
 
-                    <Border
-                        Grid.Row="3"
-                        Margin="0,16,0,0"
-                        Padding="0,0,0,16"
-                        BorderBrush="{DynamicResource PageItemSeparatorSolidColorBrush}"
-                        BorderThickness="0,0,0,0">
-                        <StackPanel Orientation="Vertical">
-
-                            <TextBlock
-                                FontSize="16"
-                                FontWeight="Medium"
-                                Foreground="{DynamicResource PrimaryForegroundSolidColorBrush}"
-                                Text="{DynamicResource InterfaceTheme}" />
-                            <TextBlock
-                                FontSize="14"
-                                FontWeight="Medium"
-                                Foreground="{DynamicResource SecondaryForegroundSolidColorBrush}"
-                                Text="{DynamicResource ChooseTheme}" />
-
-
-                            <ItemsControl
-                                Grid.Column="1"
-                                Width="{Binding ActualWidth, ElementName=MainBorder}"
-                                ItemsSource="{Binding Model.Themes}">
-                                <ItemsControl.ItemsPanel>
-                                    <ItemsPanelTemplate>
-                                        <WrapPanel IsItemsHost="True" />
-                                    </ItemsPanelTemplate>
-                                </ItemsControl.ItemsPanel>
-                            </ItemsControl>
-                        </StackPanel>
-                    </Border>
-
-                    <StackPanel Grid.Row="3">
+                    <StackPanel>
 
                         <!--  Header  -->
                         <Border
@@ -690,7 +674,7 @@
                             </StackPanel>
                         </StackPanel>
                     </Border>-->
-                </Grid>
+                </StackPanel>
             </Border>
         </ScrollViewer>
     </Grid>

@@ -837,6 +837,7 @@
     <s:String x:Key="DescriptionLoading">Description loading...</s:String>
     <s:String x:Key="DownloadingTheInstance">Instance downloading</s:String>
     <s:String x:Key="LoadingEllipsis">Loading...</s:String>
+    <s:String x:Key="HomeFeaturedUnavailable">Recommendations unavailable</s:String>
     <s:String x:Key="WeDidNotFindAnythingForThisRequest">We did not find anything for this request</s:String>
     <s:String x:Key="ThereAreNoIncomingFriendRequests">There are no incoming friend requests.</s:String>
     <s:String x:Key="ThereAreNoOutgoingFriendRequests">There are no outgoing friend requests.</s:String>

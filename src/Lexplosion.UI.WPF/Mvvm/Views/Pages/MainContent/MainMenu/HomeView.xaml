@@ -262,6 +262,19 @@
             </Style.Triggers>
         </Style>
 
+        <Style x:Key="HomeFeaturedPlaceholderStyle" TargetType="FrameworkElement">
+            <Setter Property="Visibility" Value="Collapsed" />
+            <Style.Triggers>
+                <MultiDataTrigger>
+                    <MultiDataTrigger.Conditions>
+                        <Condition Binding="{Binding FeaturedInstances, Converter={converters:IsCollectionEmptyConverter}}" Value="True" />
+                        <Condition Binding="{Binding ElementName=HomeTabs, Path=SelectedIndex}" Value="0" />
+                    </MultiDataTrigger.Conditions>
+                    <Setter Property="Visibility" Value="Visible" />
+                </MultiDataTrigger>
+            </Style.Triggers>
+        </Style>
+
         <Style x:Key="SideFeatureButton" TargetType="Button">
             <Setter Property="Background" Value="Transparent" />
             <Setter Property="BorderThickness" Value="0" />
@@ -404,6 +417,46 @@
                     VerticalAlignment="Top"
                     IsActive="{Binding Catalog.Model.IsLoading}"
                     Visibility="{Binding Catalog.Model.IsLoading, Converter={converters:BooleanToVisibilityConverter}}" />
+
+                <Grid Grid.Row="1" Height="346" Margin="0,8,0,16"
+                      Style="{StaticResource HomeFeaturedPlaceholderStyle}">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="2.2*" />
+                        <ColumnDefinition Width="0.67*" />
+                        <ColumnDefinition Width="0.67*" />
+                        <ColumnDefinition Width="0.67*" />
+                    </Grid.ColumnDefinitions>
+                    <Border Margin="0,0,10,0" CornerRadius="10" Background="{DynamicResource PrimarySolidColorBrush}">
+                        <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                            <controls:CircleLoader Width="36" Height="36" Background="Transparent"
+                                                   IsActive="{Binding IsFeaturedLoading}"
+                                                   Visibility="{Binding IsFeaturedLoading, Converter={converters:BooleanToVisibilityConverter}}" />
+                            <TextBlock Margin="0,12,0,0" Foreground="{DynamicResource SecondaryForegroundSolidColorBrush}">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="Text" Value="{DynamicResource HomeFeaturedUnavailable}" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsFeaturedLoading}" Value="True">
+                                                <Setter Property="Text" Value="{DynamicResource LoadingEllipsis}" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                        </StackPanel>
+                    </Border>
+                    <Border Grid.Column="1" Margin="0,0,10,0" CornerRadius="10" Background="{DynamicResource PrimarySolidColorBrush}" />
+                    <Border Grid.Column="2" Margin="0,0,10,0" CornerRadius="10" Background="{DynamicResource PrimarySolidColorBrush}" />
+                    <Border Grid.Column="3" CornerRadius="10" Background="{DynamicResource PrimarySolidColorBrush}" />
+                </Grid>
+
+                <UniformGrid Grid.Row="2" Height="190" Columns="4" Rows="1"
+                             Style="{StaticResource HomeFeaturedPlaceholderStyle}">
+                    <Border Margin="0,0,8,0" CornerRadius="8" Background="{DynamicResource PrimarySolidColorBrush}" />
+                    <Border Margin="0,0,8,0" CornerRadius="8" Background="{DynamicResource PrimarySolidColorBrush}" />
+                    <Border Margin="0,0,8,0" CornerRadius="8" Background="{DynamicResource PrimarySolidColorBrush}" />
+                    <Border CornerRadius="8" Background="{DynamicResource PrimarySolidColorBrush}" />
+                </UniformGrid>
 
                 <!-- Rotating popular modpacks cached independently of the catalog page. -->
                 <Grid
