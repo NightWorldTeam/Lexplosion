@@ -245,11 +245,16 @@ namespace Lexplosion.E2E
                     .Select(e => e.Item3).OrderBy(x => x).ToArray();
                 var work = events.Where(e => e.Item2.StartsWith("ui.dispatcher.work.",
                     StringComparison.Ordinal)).Select(e => e.Item3).OrderBy(x => x).ToArray();
+                var frameGaps = events.Where(e => e.Item2.StartsWith("ui.frame.interval.",
+                    StringComparison.Ordinal)).Select(e => e.Item3).OrderBy(x => x).ToArray();
+                bool frameProbeStarted = events.Any(e => e.Item2 == "qa.frame.monitor.start" ||
+                    e.Item2.StartsWith("ui.frame.interval.", StringComparison.Ordinal));
                 var hotspots = events.Where(e =>
                     e.Item2.StartsWith("ui.dispatcher.work.", StringComparison.Ordinal) ||
                     e.Item2.StartsWith("navigation.page.", StringComparison.Ordinal) ||
                     e.Item2.StartsWith("navigation.tabs.", StringComparison.Ordinal) ||
                     e.Item2.StartsWith("navigation.sidebar.", StringComparison.Ordinal) ||
+                    e.Item2.StartsWith("ui.frame.interval.", StringComparison.Ordinal) ||
                     e.Item2.StartsWith("library.", StringComparison.Ordinal) ||
                     e.Item2 == "collection.filter.rebuild")
                     .GroupBy(e => e.Item2)
@@ -284,6 +289,11 @@ namespace Lexplosion.E2E
                     "Long Dispatcher operations >40ms: " + work.Length,
                     "Long Dispatcher operation max ms: " + (work.Length == 0 ? "n/a" :
                         work.Last().ToString("F1", CultureInfo.InvariantCulture)),
+                    "Frame probe status: " + (frameProbeStarted ? "ACTIVE" : "NOT DETECTED"),
+                    "Navigation frame gaps >=75ms: " + frameGaps.Length,
+                    "Navigation frame gap max ms: " + (frameGaps.Length == 0 ? "n/a" :
+                        frameGaps.Last().ToString("F1", CultureInfo.InvariantCulture)),
+                    "Navigation frame gap p95 ms (recorded gaps only): " + Percentile(frameGaps, 0.95),
                     "Page prepare count: " + prepare.Length,
                     "Page prepare p95 ms: " + Percentile(prepare, 0.95),
                     "Input lag is input-priority queue delay; legacy stall is Background timer lateness; neither is GPU frame time."
