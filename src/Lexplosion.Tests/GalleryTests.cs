@@ -77,6 +77,42 @@ namespace Lexplosion.Tests
         }
 
         [Test]
+        public void NavigationSkipsMissingImages()
+        {
+            var gallery = new Gallery();
+            gallery.ChangeContext(new object[] { "first", null, "second", null }, "first");
+
+            Assert.That(gallery.ImageCount, Is.EqualTo(2));
+            Assert.That(gallery.SelectedImageNumber, Is.EqualTo(1));
+
+            gallery.Next();
+
+            Assert.That(gallery.SelectedImageSource, Is.EqualTo("second"));
+            Assert.That(gallery.SelectedImageNumber, Is.EqualTo(2));
+            Assert.That(gallery.HasNext, Is.False);
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void MissingContextResetsTheSelection(bool selectInitialImage)
+        {
+            var gallery = new Gallery();
+            gallery.ChangeContext(new object[] { "first" }, "first");
+
+            if (selectInitialImage)
+                gallery.ChangeContext(null, null);
+            else
+                gallery.ChangeContext(null);
+
+            Assert.That(gallery.ImageSources, Is.Empty);
+            Assert.That(gallery.SelectedImageSource, Is.Null);
+            Assert.That(gallery.ImageCount, Is.Zero);
+            Assert.That(gallery.SelectedImageNumber, Is.Zero);
+            Assert.That(gallery.HasNext, Is.False);
+            Assert.That(gallery.HasPrev, Is.False);
+        }
+
+        [Test]
         public void EquivalentByteArraysSelectTheOriginalImage()
         {
             var original = new byte[] { 1, 2, 3 };

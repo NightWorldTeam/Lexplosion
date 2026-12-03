@@ -27,10 +27,7 @@ namespace Lexplosion.UI.WPF.Core
 
         public void ChangeContext(IEnumerable<object> imageSources)
         {
-            _imageSources = imageSources?.Where(source => source != null).ToList() ?? new List<object>();
-            _imageSourceIndex = -1;
-            SelectedImageSource = null;
-            UpdateState();
+            ChangeContext(imageSources, null);
         }
 
         /// <summary>
@@ -38,7 +35,7 @@ namespace Lexplosion.UI.WPF.Core
         /// </summary>
         public void ChangeContext(IEnumerable<object> imageSources, object initialImage)
         {
-            _imageSources = new List<object>(imageSources);
+            _imageSources = imageSources?.Where(source => source != null).ToList() ?? new List<object>();
             SelectImage(initialImage);
         }
 
