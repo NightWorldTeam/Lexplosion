@@ -14,6 +14,7 @@ namespace Lexplosion.UI.WPF.Mvvm.ViewModels.AddonsRepositories
     public sealed class LexplosionAddonsRepositoryViewModel : ViewModelBase
     {
         private readonly INavigationStore _navigationStore;
+        private readonly Gallery _gallery;
 
 
         public LexplosionAddonsRepositoryModel Model { get; private set; }
@@ -22,33 +23,48 @@ namespace Lexplosion.UI.WPF.Mvvm.ViewModels.AddonsRepositories
 
         public bool IsLoading { get; private set; }
 
-        // The details screen reuses the same catalog InstanceAddon and install commands.
-        private InstanceAddon _selectedAddon;
-        public InstanceAddon SelectedAddon
+        private AddonDetailsViewModel _selectedAddonDetails;
+        public AddonDetailsViewModel SelectedAddonDetails
         {
-            get => _selectedAddon;
+            get => _selectedAddonDetails;
             private set
             {
-                if (ReferenceEquals(_selectedAddon, value)) return;
-                _selectedAddon = value;
+                if (ReferenceEquals(_selectedAddonDetails, value))
+                {
+                    return;
+                }
+
+                _selectedAddonDetails = value;
                 OnPropertyChanged();
                 OnPropertyChanged(nameof(IsAddonDetailsOpen));
+                OnPropertyChanged(nameof(SelectedAddon));
             }
         }
 
-        public bool IsAddonDetailsOpen => SelectedAddon != null;
+        public InstanceAddon SelectedAddon => SelectedAddonDetails?.Model.Addon;
+        public bool IsAddonDetailsOpen => SelectedAddonDetails != null;
 
         public void OpenAddonDetails(InstanceAddon addon)
         {
-            if (addon != null) SelectedAddon = addon;
+            if (addon == null)
+            {
+                return;
+            }
+
+            SelectedAddonDetails = new AddonDetailsViewModel(addon, InstallSelectedAddonVersion, InstallAddonCommand, UninstallAddonCommand, OpenExternalResourceCommand, CloseAddonDetailsCommand, _gallery);
         }
 
-        public void CloseAddonDetails() => SelectedAddon = null;
+        public void CloseAddonDetails()
+        {
+            SelectedAddonDetails = null;
+        }
 
         public void InstallSelectedAddonVersion(object version)
         {
             if (SelectedAddon != null && version != null && Model != null)
+            {
                 Model.InstallAddon(SelectedAddon, version);
+            }
         }
 
 
@@ -200,6 +216,7 @@ namespace Lexplosion.UI.WPF.Mvvm.ViewModels.AddonsRepositories
                 backCommand.Execute(null);
             });
             _navigationStore = navigationStore;
+            _gallery = appCore.GalleryManager;
 
             ProjectSources = [ProjectSource.Modrinth, ProjectSource.Curseforge];
 
