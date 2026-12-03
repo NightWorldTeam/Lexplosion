@@ -1,4 +1,7 @@
 ﻿using Lexplosion.UI.WPF.Core.ViewModel;
+#if DEBUG
+using Lexplosion.QA;
+#endif
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -18,7 +21,7 @@ namespace Lexplosion.UI.WPF.Core
         #region Properties
 
 
-        private readonly ObservableCollection<object> _filteredCollection = new ObservableCollection<object>();
+        private readonly BulkObservableCollection<object> _filteredCollection = new BulkObservableCollection<object>();
         public ICollection Filtered { get => _filteredCollection; }
 
 
@@ -65,27 +68,30 @@ namespace Lexplosion.UI.WPF.Core
             // TODO: Перевести на делегат, чтобы можно было использовать в любом MVVM проекте (пригодиться в avalonia)
             App.Current.Dispatcher.Invoke(() =>
             {
-                _filteredCollection.Clear();
-
-                foreach (var newItem in Source)
+#if DEBUG
+                using (UiDebugTrace.Measure("collection.filter.rebuild", 3))
+#endif
                 {
-                    if (Filter == null)
+                    var matches = new List<object>();
+                    if (Source != null)
                     {
-                        _filteredCollection.Add(newItem);
-                        continue;
+                        foreach (var item in Source)
+                        {
+                            if (Filter == null || Filter(item))
+                                matches.Add(item);
+                        }
                     }
 
-                    if (Filter(newItem))
-                    {
-                        _filteredCollection.Add(newItem);
-                    }
+                    // WPF sees one Reset, rather than Clear + N incremental
+                    // changes (and the parent collection's own Reset).
+                    _filteredCollection.ReplaceAll(matches);
+                    CollectionChanged?.Invoke(
+                        this,
+                        new NotifyCollectionChangedEventArgs(NotifyCollectionChangedAction.Reset)
+                    );
+
+                    OnPropertyChanged(nameof(Count));
                 }
-                CollectionChanged?.Invoke(
-                    this,
-                    new NotifyCollectionChangedEventArgs(NotifyCollectionChangedAction.Reset)
-                );
-
-                OnPropertyChanged(nameof(Count));
             });
         }
 

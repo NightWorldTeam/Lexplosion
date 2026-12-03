@@ -1,6 +1,7 @@
 ﻿using Newtonsoft.Json;
 using System;
 using System.Collections.Generic;
+using System.Threading;
 using System.Net;
 using System.Threading.Tasks;
 using Newtonsoft.Json.Linq;
@@ -164,30 +165,59 @@ namespace Lexplosion.Logic.Network.Services
 			return count;
 		}
 
+		[Obsolete("Use GetMinecraftServersListAsync for UI data loading.")]
 		public List<MinecraftServerInstance> GetMinecraftServersList()
 		{
-			string result = _toServer.HttpGet(LaunсherSettings.URL.Base + "api/minecraftServers/list");
+			TryGetMinecraftServersList(out var servers);
+			return servers;
+		}
 
-			if (result == null) return new List<MinecraftServerInstance>();
-
+		/// <summary>
+		/// False means the request failed; true with an empty list means the
+		/// server replied successfully but provided no valid entries.
+		/// Retained the original list-returning method for existing callers.
+		/// </summary>
+		public bool TryGetMinecraftServersList(out List<MinecraftServerInstance> servers)
+		{
+			servers = new List<MinecraftServerInstance>();
 			try
 			{
+				string result = _toServer.HttpGet(LaunсherSettings.URL.Base + "api/minecraftServers/list");
+				if (result == null)
+					return false;
+
 				var data = JsonConvert.DeserializeObject<List<MinecraftServerInstance>>(result);
+				if (data == null)
+					return false;
 
-				for (int i = 0; i < data.Count; i++)
-				{
-					MinecraftServerInstance element = data[i];
-					if (!element.IsValid()) data.Remove(element);
-				}
-
-				Random rand = new Random();
-				rand.Shuffle(data);
-				return data;
+				// The old forward Remove loop skipped adjacent invalid entries.
+				data.RemoveAll(server => server == null || !server.IsValid());
+				new Random().Shuffle(data);
+				servers = data;
+				return true;
 			}
-			catch
+			catch (Exception ex)
 			{
-				return new List<MinecraftServerInstance>();
+				Runtime.DebugWrite("[MinecraftServers] List request failed: " + ex.GetType().Name);
+				return false;
 			}
+		}
+
+		public async Task<List<MinecraftServerInstance>> GetMinecraftServersListAsync(CancellationToken cancellationToken = default(CancellationToken))
+		{
+			var response = await _toServer.HttpGetAsync(LaunсherSettings.URL.Base + "api/minecraftServers/list", cancellationToken).ConfigureAwait(false);
+			cancellationToken.ThrowIfCancellationRequested();
+
+			if (response.Content == null)
+				throw new InvalidOperationException("Minecraft servers endpoint returned no data.");
+
+			var data = JsonConvert.DeserializeObject<List<MinecraftServerInstance>>(response.Content);
+			if (data == null)
+				throw new InvalidOperationException("Minecraft servers endpoint returned null.");
+
+			data.RemoveAll(server => server == null || !server.IsValid());
+			new Random().Shuffle(data);
+			return data;
 		}
 
 		public List<string> GetOptifineVersions(string gameVersion)

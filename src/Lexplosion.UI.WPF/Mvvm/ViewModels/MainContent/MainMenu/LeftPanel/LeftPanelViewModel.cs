@@ -31,18 +31,45 @@ namespace Lexplosion.UI.WPF.Mvvm.ViewModels.MainContent.MainMenu
 
 
         private LeftPanelMenuItem _selectedItem;
+        private LeftPanelMenuItem _publishedItem;
+
         public LeftPanelMenuItem SelectedItem
         {
-            get => _selectedItem; set
+            get => _selectedItem;
+            set
             {
-                if (_selectedItem != null && _selectedItem != value) 
-                {
+                if (ReferenceEquals(_selectedItem, value)) return;
+
+                if (_selectedItem != null)
                     _selectedItem.IsSelected = false;
-                }
+
                 _selectedItem = value;
-                SelectedItemChanged?.Invoke(value.Content);
                 OnPropertyChanged();
+
+                // Selection is application state and must never depend on a WPF
+                // animation clock completing (or on the sidebar being visible).
+                CommitSelection(value);
             }
+        }
+
+        // Kept for existing consumers; the WPF NavigationTransitionCoordinator
+        // now decides when a selected page is materialized in the visual tree.
+        [Obsolete("Visual transition timing belongs to the WPF NavigationTransitionCoordinator.")]
+        public void SetContentNavigationDeferred(bool deferred)
+        {
+            if (!deferred)
+                CommitSelection(_selectedItem);
+        }
+
+        public void CommitSelection(LeftPanelMenuItem item)
+        {
+            // A quick second click supersedes the previous destination.
+            if (item == null || !ReferenceEquals(item, _selectedItem) ||
+                ReferenceEquals(item, _publishedItem))
+                return;
+
+            _publishedItem = item;
+            SelectedItemChanged?.Invoke(item.Content);
         }
 
 

@@ -4,6 +4,8 @@ using System.IO;
 using System.Linq;
 using System.Net;
 using System.Runtime.CompilerServices;
+using System.Threading;
+using System.Threading.Tasks;
 using Lexplosion.Logic.FileSystem;
 using Lexplosion.Logic.FileSystem.Models;
 using Lexplosion.Logic.Objects;
@@ -159,7 +161,8 @@ namespace Lexplosion.Logic.Network.Web
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		private T GetApiData<T>(string url) where T : new() => GetApiData<T>(url, out _);
 
-		public CatalogResult<CurseforgeInstanceInfo> GetInstances(CurseforgeSearchParams searchParams)
+		[Obsolete("Use GetInstancesAsync for asynchronous catalog data loading.")]
+        public CatalogResult<CurseforgeInstanceInfo> GetInstances(CurseforgeSearchParams searchParams)
 		{
 			var queryBuilder = new QueryApiBuilder("v1/mods/search");
 
@@ -185,6 +188,51 @@ namespace Lexplosion.Logic.Network.Web
 			var result = GetApiData<List<CurseforgeInstanceInfo>>(url, out Pagination paginator);
 			return new(result, paginator?.TotalCount ?? 1);
 		}
+
+        public async Task<CatalogResult<CurseforgeInstanceInfo>> GetInstancesAsync(CurseforgeSearchParams searchParams,
+            CancellationToken cancellationToken = default(CancellationToken))
+        {
+            var queryBuilder = new QueryApiBuilder("v1/mods/search");
+            queryBuilder.Add("gameId", "432");
+            queryBuilder.Add("classId", "4471");
+            queryBuilder.Add("sortOrder", "desc");
+            queryBuilder.Add("pageSize", searchParams.PageSize);
+            queryBuilder.Add("index", searchParams.PageSize * searchParams.PageIndex);
+
+            if (!string.IsNullOrWhiteSpace(searchParams.SearchFilter))
+                queryBuilder.Add("searchFilter", WebUtility.UrlEncode(searchParams.SearchFilter));
+
+            if (!string.IsNullOrWhiteSpace(searchParams.GameVersion))
+                queryBuilder.Add("gameVersion", searchParams.GameVersion);
+
+            queryBuilder.Add("categoryIds", BuildCategoriesToQuery(searchParams.Categories));
+            queryBuilder.Add("sortField", (int)searchParams.SortField);
+
+            var url = queryBuilder.Build();
+            Runtime.DebugWrite(url, color: ConsoleColor.Cyan);
+
+            var response = await _toServer.HttpGetAsync((_isMirorModeToMainUrl ? MIRROR_API_URL_BASE : API_URL_BASE) + url,
+                cancellationToken, Headers).ConfigureAwait(false);
+
+            if (!response.IsSucces && !_isMirorModeToMainUrl && response.State == RequestResultState.NetworkError)
+            {
+                response = await _toServer.HttpGetAsync(MIRROR_API_URL_BASE + url,
+                    cancellationToken, Headers).ConfigureAwait(false);
+                if (response.IsSucces)
+                    _isMirorModeToMainUrl = true;
+            }
+
+            cancellationToken.ThrowIfCancellationRequested();
+            if (!response.IsSucces || response.Content == null)
+                throw new InvalidOperationException("Curseforge catalog request failed.");
+
+            var data = JsonConvert.DeserializeObject<DataContainer<List<CurseforgeInstanceInfo>>>(response.Content);
+            if (data == null)
+                throw new InvalidOperationException("Invalid Curseforge catalog response.");
+
+            return new CatalogResult<CurseforgeInstanceInfo>(data.Data ?? new List<CurseforgeInstanceInfo>(),
+                data.Paginator?.TotalCount ?? 1);
+        }
 
 		private string BuildCategoriesToQuery(IEnumerable<IProjectCategory> categories)
 		{
@@ -325,7 +373,7 @@ namespace Lexplosion.Logic.Network.Web
 		{
 			try
 			{
-				string result = _toServer.HttpGet($"v1/mods/{projectId}/description", new Dictionary<string, string>()
+				string result = _toServer.HttpGet($"{API_URL_BASE}v1/mods/{projectId}/description", new Dictionary<string, string>()
 				{
 					["x-api-key"] = TOKEN
 				});
@@ -354,5 +402,48 @@ namespace Lexplosion.Logic.Network.Web
 
 			return categories;
 		}
+        public async Task<List<CurseforgeCategory>> GetCategoriesAsync(CfProjectType type, CancellationToken cancellationToken = default(CancellationToken))
+        {
+            var url = "v1/categories?gameId=432&classId=" + (int)type;
+            var result = new List<CurseforgeCategory>();
+
+            try
+            {
+                var request = await _toServer.HttpGetAsync((_isMirorModeToMainUrl ? MIRROR_API_URL_BASE : API_URL_BASE) + url,
+                    cancellationToken, Headers).ConfigureAwait(false);
+
+                if (!request.IsSucces && !_isMirorModeToMainUrl && request.State == RequestResultState.NetworkError)
+                {
+                    request = await _toServer.HttpGetAsync(MIRROR_API_URL_BASE + url, cancellationToken, Headers).ConfigureAwait(false);
+                    if (request.IsSucces)
+                        _isMirorModeToMainUrl = true;
+                }
+
+                cancellationToken.ThrowIfCancellationRequested();
+                if (!request.IsSucces || request.Content == null)
+                    throw new InvalidOperationException("Curseforge categories request failed.");
+
+                var data = JsonConvert.DeserializeObject<DataContainer<List<CurseforgeCategory>>>(request.Content);
+                result = data?.Data ?? throw new InvalidOperationException("Invalid Curseforge categories response.");
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                throw;
+            }
+            catch (Exception error)
+            {
+                Runtime.DebugWrite("Curseforge categories request failed: " + error.GetType().Name);
+                throw;
+            }
+
+            result.Insert(0, new CurseforgeCategory
+            {
+                Id = "-1",
+                Name = "All",
+                ClassId = ((int)type).ToString(),
+                ParentCategoryId = ((int)type).ToString()
+            });
+            return result;
+        }
 	}
 }

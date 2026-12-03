@@ -179,6 +179,10 @@
 
     <!--  Logo  -->
     <s:String x:Key="More">Більше</s:String>
+    <s:String x:Key="FriendsLoadFailed">Не вдалося завантажити друзів.</s:String>
+    <s:String x:Key="FriendsEmpty">У вас поки немає друзів.</s:String>
+    <s:String x:Key="FriendsRetry">Повторити</s:String>
+    <s:String x:Key="ShowLess">Згорнути</s:String>
 
     <!--  Upper Buttons  -->
     <s:String x:Key="Play">Грати</s:String>
@@ -819,4 +823,9 @@
     <s:String x:Key="UnknownName">Невідома назва</s:String>
     <s:String x:Key="UnknownAuthor">Невідомий автор</s:String>
     <s:String x:Key="LaunchingGame">Запуск гри...</s:String>
+    <s:String x:Key="InterfaceAnimations">Анімації інтерфейсу</s:String>
+    <s:String x:Key="InterfaceAnimationsDescription">Плавні переходи між сторінками та пунктами меню.</s:String>
+    <s:String x:Key="PartnerServersEmpty">Партнерські сервери поки відсутні.</s:String>
+    <s:String x:Key="PartnerServersLoadFailed">Не вдалося завантажити партнерські сервери.</s:String>
+    <s:String x:Key="PartnerServersRetry">Повторити</s:String>
 </ResourceDictionary>

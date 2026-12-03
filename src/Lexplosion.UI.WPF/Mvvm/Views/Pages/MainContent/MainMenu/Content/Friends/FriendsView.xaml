@@ -5,6 +5,7 @@
     xmlns:controls="clr-namespace:Lexplosion.UI.WPF.Controls"
     xmlns:converters="clr-namespace:Lexplosion.UI.WPF.Core.Converters"
     xmlns:core="clr-namespace:Lexplosion.UI.WPF.Core"
+    xmlns:lifecycle="clr-namespace:Lexplosion.UI.WPF.Core.Lifecycle"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:extensions="clr-namespace:Lexplosion.UI.WPF.Extensions"
     xmlns:local="clr-namespace:Lexplosion.UI.WPF.Mvvm.Views.Pages.MainContent.MainMenu"
@@ -13,7 +14,8 @@
     xmlns:userComponents="clr-namespace:Lexplosion.UI.WPF.ViewComponents.Users"
     xmlns:users="clr-namespace:Lexplosion.UI.WPF.Core.Objects.Users"
     d:DataContext="{d:DesignInstance Type=mainmenu:FriendsViewModel}"
-    mc:Ignorable="d">
+    mc:Ignorable="d"
+    lifecycle:AsyncLoadOnVisible.Enabled="True">
 
     <UserControl.Resources>
         <CollectionViewSource
@@ -100,5 +102,22 @@
                 </DataTemplate>
             </ListBox.ItemTemplate>
         </ListBox>
+        <controls:CircleLoader Grid.Row="1" Width="36" Height="36"
+            HorizontalAlignment="Center" VerticalAlignment="Center"
+            IsActive="{Binding Model.IsLoading}" />
+
+        <TextBlock Grid.Row="1" HorizontalAlignment="Center" VerticalAlignment="Center"
+            Foreground="{DynamicResource SecondaryForegroundSolidColorBrush}"
+            Text="{DynamicResource FriendsEmpty}"
+            Visibility="{Binding Model.IsEmpty, Converter={converters:BooleanToVisibilityConverter}}" />
+
+        <StackPanel Grid.Row="1" HorizontalAlignment="Center" VerticalAlignment="Center"
+            Visibility="{Binding Model.HasLoadError, Converter={converters:BooleanToVisibilityConverter}}">
+            <TextBlock Foreground="{DynamicResource SecondaryForegroundSolidColorBrush}"
+                Text="{DynamicResource FriendsLoadFailed}" TextAlignment="Center" />
+            <controls:AdvancedButton Height="32" Margin="0,16,0,0"
+                HorizontalAlignment="Center" Style="{StaticResource sm-default}"
+                Text="{DynamicResource FriendsRetry}" Command="{Binding RefreshCommand}" />
+        </StackPanel>
     </Grid>
 </UserControl>

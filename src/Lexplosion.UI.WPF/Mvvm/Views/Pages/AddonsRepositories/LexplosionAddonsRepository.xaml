@@ -1,4 +1,4 @@
-﻿<UserControl
+<UserControl
     x:Class="Lexplosion.UI.WPF.Mvvm.Views.Pages.AddonsRepositories.LexplosionAddonsRepository"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
@@ -10,7 +10,8 @@
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:extensions="clr-namespace:Lexplosion.UI.WPF.Extensions"
     xmlns:groups="clr-namespace:Lexplosion.UI.WPF.Mvvm.Models.AddonsRepositories.Groups"
-    xmlns:lexplosion="clr-namespace:Lexplosion.UI.WPF.Mvvm.Views.Pages.AddonsRepositories.Lexplosion"
+    xmlns:lexplosion="clr-namespace:Lexplosion.UI.WPF.Mvvm.Views.Pages.AddonCatalog"
+    xmlns:addonDetails="clr-namespace:Lexplosion.UI.WPF.Mvvm.Views.Pages.AddonDetails"
     xmlns:local="clr-namespace:Lexplosion.UI.WPF.Mvvm.Views.Pages.AddonsRepositories"
     xmlns:logicObjects="clr-namespace:Lexplosion.Logic.Objects;assembly=Lexplosion.Core"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
@@ -205,20 +206,19 @@
                         <ColumnDefinition Width="*" />
                     </Grid.ColumnDefinitions>
 
-                    <!--  Logo  -->
+                    <!--  Logo opens details, as in the instance catalog.  -->
                     <Grid
                         Width="90"
                         Height="90"
-                        VerticalAlignment="Top">
+                        VerticalAlignment="Top"
+                        Background="Transparent"
+                        Cursor="Hand"
+                        MouseLeftButtonUp="AddonTitle_MouseLeftButtonUp">
 
                         <Border
                             x:Name="LogoBorder"
-                            Width="90"
-                            Height="90"
                             Background="{Binding Logo, Converter={converters:ImageSourceNullValidateConverter}}"
-                            CornerRadius="5">
-                            <!--  Loader  -->
-                        </Border>
+                            CornerRadius="5" />
 
                         <controls:CircleLoader
                             Width="45"
@@ -228,6 +228,44 @@
                             BlurTarget="{Binding ElementName=LogoBorder}"
                             CornerRadius="5"
                             IsActive="{Binding Logo, Converter={converters:IsValueNullConverter}}" />
+
+                        <Grid IsHitTestVisible="False">
+                            <Border CornerRadius="5">
+                                <Border.Background>
+                                    <SolidColorBrush Color="Black" Opacity="0.5" />
+                                </Border.Background>
+                            </Border>
+                            <TextBlock
+                                HorizontalAlignment="Center"
+                                VerticalAlignment="Center"
+                                FontSize="14"
+                                FontWeight="Bold"
+                                Foreground="{DynamicResource CheckBoxMarkSolidColorBrush}"
+                                Text="{DynamicResource More}" />
+                            <Grid.Style>
+                                <Style TargetType="{x:Type Grid}">
+                                    <Setter Property="Opacity" Value="0" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsMouseOver, RelativeSource={RelativeSource AncestorType={x:Type Grid}}}" Value="True">
+                                            <DataTrigger.EnterActions>
+                                                <BeginStoryboard>
+                                                    <Storyboard>
+                                                        <DoubleAnimation Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.2" />
+                                                    </Storyboard>
+                                                </BeginStoryboard>
+                                            </DataTrigger.EnterActions>
+                                            <DataTrigger.ExitActions>
+                                                <BeginStoryboard>
+                                                    <Storyboard>
+                                                        <DoubleAnimation Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.2" />
+                                                    </Storyboard>
+                                                </BeginStoryboard>
+                                            </DataTrigger.ExitActions>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Grid.Style>
+                        </Grid>
                     </Grid>
 
                     <!--  Content  -->
@@ -255,6 +293,9 @@
                                     FontWeight="Medium"
                                     Foreground="{DynamicResource PrimaryForegroundSolidColorBrush}"
                                     Text="{Binding Name}"
+                                    Cursor="Hand"
+                                    ToolTip="Открыть страницу дополнения"
+                                    MouseLeftButtonUp="AddonTitle_MouseLeftButtonUp"
                                     TextTrimming="CharacterEllipsis" />
 
                                 <TextBlock
@@ -506,12 +547,13 @@
     </UserControl.Resources>
 
     <Grid
+        x:Name="RepositoryRoot"
         Background="{DynamicResource PageSolidColorBrush}"
         Loaded="Grid_Loaded"
         ShowGridLines="False">
 
         <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="250" />
+            <ColumnDefinition x:Name="FiltersColumn" Width="250" />
             <ColumnDefinition Width="*" />
         </Grid.ColumnDefinitions>
 
@@ -520,6 +562,7 @@
         <!--    -->
 
         <Border
+            x:Name="FiltersPanel"
             Background="{DynamicResource LeftPanelSolidColorBrush}"
             BorderBrush="{DynamicResource LeftPanelOutsideBorderSolidColorBrush}"
             BorderThickness="0,0,1,0">
@@ -608,7 +651,7 @@
         <!--    -->
 
         <Grid Grid.Column="1" Margin="0,4,0,0">
-            <TabControl Background="Transparent" BorderThickness="0">
+            <TabControl x:Name="RepositoryTabs" Background="Transparent" BorderThickness="0">
                 <TabItem Margin="16,0,-16,0" Header="{DynamicResource Catalog}">
                     <Grid>
 
@@ -651,10 +694,17 @@
                     <lexplosion:InstalledAddonsRepositoryView DataContext="{Binding _modsViewModel}" />
                 </TabItem>
             </TabControl>
+
+            <!-- Full project details replace the catalog without navigating away from
+                 the repository or recreating its filters / download state. -->
+            <addonDetails:AddonDetailsView
+                Addon="{Binding SelectedAddon}"
+                Visibility="{Binding IsAddonDetailsOpen, Converter={converters:BooleanToVisibilityConverter}}" />
         </Grid>
 
         <!--  Apply Categories  -->
         <controls:AdvancedButton
+            x:Name="ApplyCategoriesButton"
             Margin="16,0,16,16"
             HorizontalAlignment="Stretch"
             VerticalAlignment="Bottom"

@@ -180,6 +180,10 @@
 
     <!--  Logo  -->
     <s:String x:Key="More">Mehr</s:String>
+    <s:String x:Key="FriendsLoadFailed">Freunde konnten nicht geladen werden.</s:String>
+    <s:String x:Key="FriendsEmpty">Du hast noch keine Freunde.</s:String>
+    <s:String x:Key="FriendsRetry">Erneut versuchen</s:String>
+    <s:String x:Key="ShowLess">Weniger anzeigen</s:String>
 
     <!--  Upper Buttons  -->
     <s:String x:Key="Play">Spielen</s:String>
@@ -818,4 +822,9 @@
     <s:String x:Key="UnknownName">Unbekannter Name</s:String>
     <s:String x:Key="UnknownAuthor">Unbekannter Autor</s:String>
     <s:String x:Key="LaunchingGame">Spiel wird gestartet...</s:String>
+    <s:String x:Key="InterfaceAnimations">Oberflächenanimationen</s:String>
+    <s:String x:Key="InterfaceAnimationsDescription">Sanfte Übergänge zwischen Seiten und Menüpunkten.</s:String>
+    <s:String x:Key="PartnerServersEmpty">Derzeit sind keine Partnerserver verfügbar.</s:String>
+    <s:String x:Key="PartnerServersLoadFailed">Partnerserver konnten nicht geladen werden.</s:String>
+    <s:String x:Key="PartnerServersRetry">Erneut versuchen</s:String>
 </ResourceDictionary>

@@ -133,6 +133,7 @@
         <DataTemplate DataType="{x:Type objects:LeftPanelMenuItem}">
             <Border>
                 <controls:DefaultMainMenuTabItem
+                    AutomationProperties.AutomationId="{Binding TextKey, StringFormat='nav.sidebar.{0}'}"
                     IconHeight="{Binding IconHeight}"
                     IconKey="{Binding Icon}"
                     IconWidth="{Binding IconWidth}"
@@ -234,6 +235,7 @@
                     </Grid.ColumnDefinitions>
 
                     <Button
+                        AutomationProperties.AutomationId="nav.back.instance"
                         Command="{Binding BackCommand}"
                         Content="{DynamicResource Back}"
                         IsCancel="True"
@@ -675,7 +677,7 @@
                 </Grid>
 
                 <!--  Tabs  -->
-                <ItemsControl
+                <controls:AnimatedSidebarItemsControl
                     Grid.Row="3"
                     Margin="16,32,0,0"
                     AlternationCount="2"
