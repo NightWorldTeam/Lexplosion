@@ -30,6 +30,7 @@ namespace Lexplosion.UI.WPF.Mvvm.Views.Pages.MainContent.MainMenu
 			DataContextChanged += OnDataContextChanged;
             Loaded += (sender, args) => AttachModel(DataContext as LibraryViewModel);
             Unloaded += (sender, args) => AttachModel(null);
+            IsVisibleChanged += OnVisibilityChanged;
 			InstanceList.Loaded += OnInstanceListLoaded;
 			Runtime.DebugWrite("LibraryView ctor");
 		}
@@ -65,6 +66,18 @@ namespace Lexplosion.UI.WPF.Mvvm.Views.Pages.MainContent.MainMenu
                 _observedInstances.CollectionChanged += OnInstanceListChanged;
         }
 
+        private void OnVisibilityChanged(object sender, DependencyPropertyChangedEventArgs e)
+        {
+            if (!IsLoaded || !IsVisible || _viewModel?.IsScrollToEnd != true)
+                return;
+
+            Dispatcher.BeginInvoke(new Action(() =>
+            {
+                if (IsLoaded && IsVisible && _viewModel?.IsScrollToEnd == true)
+                    OnInstanceListLoaded(InstanceList, null);
+            }), DispatcherPriority.Background);
+        }
+
         private void OnInstanceProfileOpened(InstanceModelBase model)
         {
             posIndex = GetFirstVisibleItemIndex();
@@ -72,7 +85,7 @@ namespace Lexplosion.UI.WPF.Mvvm.Views.Pages.MainContent.MainMenu
 
         private void OnInstanceListChanged(object sender, System.Collections.Specialized.NotifyCollectionChangedEventArgs e)
         {
-			if (e.Action == System.Collections.Specialized.NotifyCollectionChangedAction.Add) 
+			if (IsVisible && e.Action == System.Collections.Specialized.NotifyCollectionChangedAction.Add)
 			{
                 var scrollViewer = InstanceList.FindVisualDescendant<ScrollViewer>();
                 if (scrollViewer != null)

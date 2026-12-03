@@ -255,8 +255,8 @@ namespace Lexplosion.E2E
         {
             var routes = new[]
             {
-                new { Id = "nav.sidebar.Catalog", Page = "CatalogViewModel" },
-                new { Id = "nav.sidebar.Library", Page = "LibraryViewModel" }
+                new { Id = "nav.sidebar.Catalog", Page = "CatalogViewModel", View = "qa.page.catalog" },
+                new { Id = "nav.sidebar.Library", Page = "LibraryViewModel", View = "qa.page.library" }
             };
 
             foreach (var route in routes)
@@ -268,6 +268,7 @@ namespace Lexplosion.E2E
             for (int i = 0; i < 8; i++)
             {
                 var route = routes[i % routes.Length];
+                var other = routes[(i + 1) % routes.Length];
                 var sidebar = FindSidebar(_session.WaitForMainWindow(), route.Id);
                 Assert.That(sidebar, Is.Not.Null);
                 sidebar.AsRadioButton().IsChecked = true;
@@ -280,8 +281,12 @@ namespace Lexplosion.E2E
                 {
                     var content = _session.WaitForMainWindow().FindFirstDescendant(cf =>
                         cf.ByAutomationId("qa.content.main"));
-                    return content != null && string.Equals(content.Name, route.Page,
-                        StringComparison.Ordinal) ? content : null;
+                    if (content == null || !string.Equals(content.Name, route.Page, StringComparison.Ordinal))
+                        return null;
+
+                    var active = content.FindAllDescendants(cf => cf.ByAutomationId(route.View)).Any(Visible);
+                    var inactive = content.FindAllDescendants(cf => cf.ByAutomationId(other.View)).Any(Visible);
+                    return active && !inactive ? content : null;
                 }, timeout: TimeSpan.FromSeconds(8),
                     interval: TimeSpan.FromMilliseconds(100), ignoreException: true).Result;
 

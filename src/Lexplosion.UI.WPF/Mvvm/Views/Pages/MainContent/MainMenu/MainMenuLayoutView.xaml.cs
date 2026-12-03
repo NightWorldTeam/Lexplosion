@@ -1,10 +1,12 @@
-﻿using Lexplosion.UI.WPF.Core.Animations;
+﻿using Lexplosion.UI.WPF.Core;
+using Lexplosion.UI.WPF.Core.Animations;
 using Lexplosion.UI.WPF.Mvvm.ViewModels.MainContent.MainMenu;
 using System;
 using System.ComponentModel;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
+using System.Windows.Media.Animation;
 
 namespace Lexplosion.UI.WPF.Mvvm.Views.Pages.MainContent.MainMenu
 {
@@ -23,6 +25,7 @@ namespace Lexplosion.UI.WPF.Mvvm.Views.Pages.MainContent.MainMenu
         private const double HomeExitContentWidth = 1020;
         private object _selectedContent;
         private object _displayedModel;
+        private Grid _cachedPages;
         private UserControl _catalogView;
         private LibraryView _libraryView;
 
@@ -77,6 +80,8 @@ namespace Lexplosion.UI.WPF.Mvvm.Views.Pages.MainContent.MainMenu
             // Do not carry visual trees across main-menu contexts or profile navigation.
             DisplayedContent = null;
             _displayedModel = null;
+            _selectedContent = null;
+            _cachedPages = null;
             _catalogView = null;
             _libraryView = null;
 
@@ -130,7 +135,8 @@ namespace Lexplosion.UI.WPF.Mvvm.Views.Pages.MainContent.MainMenu
         }
 
         /// <summary>
-        /// Reuses the expensive catalog/library visual trees while this layout is active.
+        /// Keeps catalog and library attached to the same presenter during switches.
+        /// Hidden pages retain their layout but cannot receive input or start visibility-based loading.
         /// Other pages retain their existing DataTemplate lifecycle.
         /// </summary>
         private object GetPageContent(object content)
@@ -138,24 +144,73 @@ namespace Lexplosion.UI.WPF.Mvvm.Views.Pages.MainContent.MainMenu
             if (content is LibraryViewModel library)
             {
                 if (_libraryView == null)
+                {
                     _libraryView = new LibraryView { DataContext = library };
+                    AutomationProperties.SetAutomationId(_libraryView, "qa.page.library");
+                }
 
-                return _libraryView;
+                return ShowCachedPage(_libraryView);
             }
 
             if (content is CatalogViewModel || content is HomeViewModel)
             {
                 if (_catalogView == null || !ReferenceEquals(_catalogView.DataContext, content))
                 {
+                    if (_catalogView != null)
+                        _cachedPages?.Children.Remove(_catalogView);
+
                     _catalogView = content is HomeViewModel
                         ? (UserControl)new HomeView { DataContext = content }
                         : new CatalogView { DataContext = content };
+                    AutomationProperties.SetAutomationId(_catalogView, "qa.page.catalog");
                 }
 
-                return _catalogView;
+                return ShowCachedPage(_catalogView);
             }
 
             return content;
+        }
+
+        private Grid ShowCachedPage(UserControl page)
+        {
+            if (_cachedPages == null)
+                _cachedPages = new Grid();
+
+            bool switchingInPlace = ReferenceEquals(DisplayedContent, _cachedPages);
+#if DEBUG
+            if (switchingInPlace)
+                UiDebugTrace.Navigate(page.DataContext);
+
+            using var trace = UiDebugTrace.Measure("main.cached-page.switch", 3);
+#endif
+            foreach (UIElement child in _cachedPages.Children)
+            {
+                if (ReferenceEquals(child, page))
+                    continue;
+
+                child.BeginAnimation(OpacityProperty, null);
+                child.Visibility = Visibility.Hidden;
+            }
+
+            // Hidden rather than Collapsed: no invalidation of the existing measured
+            // layout just because selection changes. No extra page is preloaded.
+            page.Visibility = Visibility.Visible;
+            if (!_cachedPages.Children.Contains(page))
+                _cachedPages.Children.Add(page);
+
+            _cachedPages.DataContext = page.DataContext;
+
+            if (switchingInPlace && AnimationPreferences.Enabled)
+            {
+                var fade = new DoubleAnimation(0.85, 1, MainContent.TransitionDuration)
+                {
+                    EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut },
+                    FillBehavior = FillBehavior.Stop
+                };
+                page.BeginAnimation(OpacityProperty, fade, HandoffBehavior.SnapshotAndReplace);
+            }
+
+            return _cachedPages;
         }
     }
 }
