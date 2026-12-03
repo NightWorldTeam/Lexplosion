@@ -157,11 +157,10 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.MainContent.Content.GeneralSettings
         {
             _appCore = appCore;
             _scalingFactor = _appCore.Settings.Core.ZoomLevel * 100;
-            IsScalingAnimationEnabled = _appCore.Settings.Core.IsScalingAnimationEnabled;
-            OnPropertyChanged(nameof(ScalingFactor));
-            IsCenterWindowAuto = _appCore.Settings.Core.IsCenterWindowAuto;
+            _isScalingAnimationEnabled = _appCore.Settings.Core.IsScalingAnimationEnabled;
+            _isCenterWindowAuto = _appCore.Settings.Core.IsCenterWindowAuto;
             _themeService = _appCore.Settings.ThemeService;
-            IsSidebarBannerEnabled = GlobalData.GeneralSettings.DisplayPremiumBanner;
+            _isSidebarBannerEnabled = GlobalData.GeneralSettings.DisplayPremiumBanner;
         }
 
 

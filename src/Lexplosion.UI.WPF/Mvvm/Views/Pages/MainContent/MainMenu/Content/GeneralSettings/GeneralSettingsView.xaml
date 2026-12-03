@@ -267,7 +267,6 @@
                                 <ComboBox
                                     ItemsSource="{Binding Model.Resolutions}"
                                     MaxDropDownHeight="{Binding ActualHeight, RelativeSource={RelativeSource AncestorType={x:Type Window}}, Converter={converters:WindowHeightToXProcentHeight}, ConverterParameter=52}"
-                                    SelectedIndex="0"
                                     SelectedValue="{Binding Model.SelectedResolution}"
                                     Style="{StaticResource WindowResolutionComboBox}"
                                     ToolTip="{DynamicResource DisplayResolution}" />
