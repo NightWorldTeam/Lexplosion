@@ -54,6 +54,11 @@ namespace Lexplosion.Logic.Management.Addons.AddonsCatalogParams
 			}
 		}
 
+		public override void SetCatalogMetadata(InstanceAddon addon, ModrinthProjectInfo addonInfo)
+		{
+			addon.SetCatalogMetadata(addonInfo.GameVersions, addonInfo.Loaders, addonInfo.DateCreated);
+		}
+
 		public override string GetLogoUrl(ModrinthProjectInfo addonInfo)
 		{
 			return addonInfo.LogoUrl;

@@ -48,7 +48,7 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.AddonsRepositories
             }
 
             return new AddonPageData(addon.Description, null,
-                string.IsNullOrWhiteSpace(addon.GameVersion) ? null : new[] { addon.GameVersion },
+                addon.GameVersions,
                 addon.DisplayModloaders, addon.Categories?.Select(category => category.Name));
         }
 

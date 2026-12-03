@@ -4,6 +4,7 @@ using Newtonsoft.Json;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 
 namespace Lexplosion.Logic.Objects.Modrinth
 {
@@ -32,6 +33,9 @@ namespace Lexplosion.Logic.Objects.Modrinth
 
 		[JsonProperty("icon_url")]
 		public string LogoUrl;
+
+		[JsonProperty("date_created")]
+		public string DateCreated;
 
 		/// <summary>
 		/// Нужен для аддонов. Пробразует Type в AddonType.
@@ -142,11 +146,16 @@ namespace Lexplosion.Logic.Objects.Modrinth
 			Versions = null;
 			LogoUrl = catalogUnit.LogoUrl;
 			Updated = catalogUnit.Updated;
+			DateCreated = catalogUnit.DateCreated;
 			Author = catalogUnit.Author;
 			Team = null;
 			Images = null;
 			Title = catalogUnit.Title;
-			Loaders = catalogUnit.Loaders;
+			Loaders = catalogUnit.Loaders?.Count > 0 ? catalogUnit.Loaders : catalogUnit.Categories?
+				.Where(category => Enum.TryParse<Modloader>(category, true, out var loader) &&
+					Enum.IsDefined(typeof(Modloader), loader) &&
+					string.Equals(loader.ToString(), category, StringComparison.OrdinalIgnoreCase))
+				.ToList();
 			Type = catalogUnit.Type;
 		}
 	}

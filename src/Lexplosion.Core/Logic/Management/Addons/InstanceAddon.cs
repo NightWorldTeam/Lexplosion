@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Net;
 using System.Threading;
 using System.Threading.Tasks;
@@ -69,9 +70,10 @@ namespace Lexplosion.Logic.Management.Addons
 		/// </summary>
 		public AddonType Type { get; }
 
-		public IEnumerable<string> DisplayModloaders { get; }
-		public string CreatedTime { get; }
-		public string GameVersion { get; }
+		public IEnumerable<string> DisplayModloaders { get; private set; } = Array.Empty<string>();
+		public string CreatedTime { get; private set; } = string.Empty;
+		public IReadOnlyList<string> GameVersions { get; private set; } = Array.Empty<string>();
+		public string GameVersion => GameVersions.FirstOrDefault() ?? string.Empty;
 
 		private string _author = string.Empty;
 		public string Author
@@ -262,6 +264,23 @@ namespace Lexplosion.Logic.Management.Addons
 			return _addonPrototype is ModrinthAddon addon
 				? addon.GetProjectInfoAsync()
 				: Task.FromResult<ModrinthProjectInfo>(null);
+		}
+
+		/// <summary>
+		/// Publishes metadata from the catalog response without requesting project files.
+		/// </summary>
+		internal void SetCatalogMetadata(IEnumerable<string> gameVersions, IEnumerable<string> modloaders, string createdTime)
+		{
+			GameVersions = (gameVersions ?? Enumerable.Empty<string>()).Where(version => !string.IsNullOrWhiteSpace(version))
+				.Distinct(StringComparer.OrdinalIgnoreCase).OrderByDescending(version => version == _gameVersion).ToArray();
+			DisplayModloaders = (modloaders ?? Enumerable.Empty<string>()).Where(loader => !string.IsNullOrWhiteSpace(loader))
+				.Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+			CreatedTime = DateTime.TryParse(createdTime, out var date) ? date.ToString("dd MMM yyyy") : string.Empty;
+
+			OnPropertyChanged(nameof(GameVersions));
+			OnPropertyChanged(nameof(GameVersion));
+			OnPropertyChanged(nameof(DisplayModloaders));
+			OnPropertyChanged(nameof(CreatedTime));
 		}
 
 		public string GetFullDescription()

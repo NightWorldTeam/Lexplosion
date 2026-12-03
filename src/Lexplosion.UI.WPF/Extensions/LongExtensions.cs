@@ -1,47 +1,29 @@
-﻿using System;
+﻿using System.Globalization;
 
 namespace Lexplosion.UI.WPF.Extensions
 {
     public static class LongExtensions
     {
         /// <summary>
-        /// Принимает long и возвращает строку формата 7.77M, где M - миллион
+        /// Formats a count using decimal thousands, millions or billions.
         /// </summary>
-        /// <param name="number"></param>
-        /// <returns></returns>
         public static string LongToString(this long number)
         {
-            if (number == 0)
-                return "0";
+            return number.LongToString(CultureInfo.CurrentCulture);
+        }
 
-            if (number < 10000)
-                return number.ToString();
+        public static string LongToString(this long number, CultureInfo culture)
+        {
+            if (number >= 1_000_000_000)
+                return (number / 1_000_000_000m).ToString("0.##", culture) + "B";
 
-            var size = (long)Math.Log10(number);
+            if (number >= 1_000_000)
+                return (number / 1_000_000m).ToString("0.##", culture) + "M";
 
-            switch (size)
-            {
-                //k
-                case 4:
-                    {
-                        return (number / 1000).ToString("##.###k");
-                    }
-                case 5:
-                    {
-                        return (number / 1000).ToString("###.###k");
-                    }
-                // M
-                case 7:
-                    {
-                        return (number / 1000000).ToString("##.##M");
-                    }
-                case 8:
-                    {
-                        return (number / 100000).ToString("###.##M");
-                    }
-                default:
-                    return (number / Math.Pow(10, size)).ToString("#.##M");
-            }
+            if (number >= 10_000)
+                return (number / 1_000m).ToString("0.##", culture) + "k";
+
+            return number.ToString(culture);
         }
     }
 }

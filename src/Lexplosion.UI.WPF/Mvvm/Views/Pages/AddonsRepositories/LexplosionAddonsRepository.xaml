@@ -530,8 +530,8 @@
                                 <TextBlock
                                     FontSize="14"
                                     Foreground="{DynamicResource SecondaryForegroundSolidColorBrush}"
-                                    Text="{Binding GameVersion}"
-                                    ToolTip="{DynamicResource AddonInfoGameVersionTooltip}" />
+                                    Text="{Binding GameVersions, Converter={converters:StringCollectionToShortString}}"
+                                    ToolTip="{Binding GameVersions, Converter={converters:CollectionToStringWithBreaklineConverter}, ConverterParameter=0}" />
                             </StackPanel>
 
                             <!--  Modloaders  -->
@@ -540,7 +540,7 @@
                                 FontSize="14"
                                 Foreground="{DynamicResource SecondaryForegroundSolidColorBrush}"
                                 Text="{Binding DisplayModloaders, UpdateSourceTrigger=PropertyChanged, Converter={converters:StringCollectionToShortString}}"
-                                ToolTip="{Binding DisplayModloaders, Converter={converters:CollectionToStringWithBreaklineConverter}, ConverterParameter=1}"
+                                ToolTip="{Binding DisplayModloaders, Converter={converters:CollectionToStringWithBreaklineConverter}, ConverterParameter=0}"
                                 ToolTipService.HorizontalOffset="20"
                                 ToolTipService.VerticalOffset="-10" />
                         </WrapPanel>

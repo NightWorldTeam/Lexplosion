@@ -386,6 +386,7 @@ namespace Lexplosion.Logic.Management.Addons
 							});
 						}
 					}
+					catalogParams.SetCatalogMetadata(instanceAddon, addon);
 					_synchronizer.InstallingSemaphore.Release(addonId);
 
 					addons.Add(instanceAddon);

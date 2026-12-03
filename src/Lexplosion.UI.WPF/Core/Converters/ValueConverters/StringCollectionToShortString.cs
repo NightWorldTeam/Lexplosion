@@ -17,7 +17,14 @@ namespace Lexplosion.UI.WPF.Core.Converters
 
             if (value is IEnumerable<string> items) 
             {
-                return $"{items.FirstOrDefault()} + {items.Count() - 1}";
+                var labels = items.Where(item => !string.IsNullOrWhiteSpace(item)).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+                if (labels.Length == 0)
+                    return string.Empty;
+
+                if (labels.Length == 1)
+                    return labels[0];
+
+                return $"{labels[0]} + {labels.Length - 1}";
             }
 
             Runtime.DebugWrite("[Error] Wrong string collection format.", color: ConsoleColor.Red);

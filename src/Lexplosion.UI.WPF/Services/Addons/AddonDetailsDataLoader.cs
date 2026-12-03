@@ -15,7 +15,7 @@ namespace Lexplosion.UI.WPF.Services.Addons
             var summary = AddonPageData.FromAddon(addon);
             string description = summary.Description;
             IEnumerable<string> images = Array.Empty<string>();
-            IEnumerable<string> minecraftVersions = string.IsNullOrWhiteSpace(addon.GameVersion) ? Array.Empty<string>() : new[] { addon.GameVersion };
+            IEnumerable<string> minecraftVersions = addon.GameVersions;
             IEnumerable<string> modloaders = addon.DisplayModloaders;
             IEnumerable<string> categories = addon.Categories?.Select(category => category.Name);
 
