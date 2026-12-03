@@ -4,6 +4,7 @@ using System;
 using System.ComponentModel;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Threading;
 
 namespace Lexplosion.UI.WPF.Mvvm.Views.Pages.MainContent.InstanceProfile
 {
@@ -92,6 +93,12 @@ namespace Lexplosion.UI.WPF.Mvvm.Views.Pages.MainContent.InstanceProfile
 			AttachModel();
 			UpdateScrollbarInset();
 			SetStatus("Инициализация WebView2…");
+			int generation = _generation;
+			await Dispatcher.Yield(DispatcherPriority.Background);
+
+			if (!IsLoaded || generation != _generation)
+				return;
+
 			await EnsureBrowserAsync();
 		}
 

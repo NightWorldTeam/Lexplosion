@@ -256,7 +256,7 @@ namespace Lexplosion.UI.WPF.Controls
             {
                 _contentUpdatePending = false;
                 ApplyDisplayedContent(SelectedContent);
-            }), DispatcherPriority.Background);
+            }), DispatcherPriority.Loaded);
         }
 
         private void ApplyDisplayedContent(object content)

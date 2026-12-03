@@ -1,6 +1,8 @@
 using System;
-using System.Linq;
 using System.Threading;
+using System.Threading.Tasks;
+using Lexplosion.Logic.Lifecycle;
+using Lexplosion.UI.WPF.Core.Lifecycle;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Threading;
@@ -31,6 +33,7 @@ namespace Lexplosion.Tests
                 Assert.That(host.IsLoaded, Is.True);
 
                 host.Content = second;
+                AssertDisplayedContent(host, second);
                 WaitForContent(host, second);
                 host.Content = first;
                 WaitForContent(host, first);
@@ -58,6 +61,7 @@ namespace Lexplosion.Tests
 
                 host.Content = second;
                 host.Content = latest;
+                AssertDisplayedContent(host, latest);
                 WaitForContent(host, latest);
                 host.Content = first;
                 WaitForContent(host, first);
@@ -73,9 +77,7 @@ namespace Lexplosion.Tests
             var grid = new FrameworkElementFactory(typeof(Grid));
             grid.SetValue(UIElement.ClipToBoundsProperty, true);
             var first = new FrameworkElementFactory(typeof(ContentPresenter), "PART_FirstContent");
-            var second = new FrameworkElementFactory(typeof(ContentPresenter), "PART_SecondContent");
             grid.AppendChild(first);
-            grid.AppendChild(second);
 
             return new AnimatedContentControl
             {
@@ -123,16 +125,81 @@ namespace Lexplosion.Tests
                 timer.Stop();
             }
 
-            var presenters = new[]
-            {
-                (ContentPresenter)host.Template.FindName("PART_FirstContent", host),
-                (ContentPresenter)host.Template.FindName("PART_SecondContent", host)
-            };
             Assert.That(host.IsTransitioning, Is.False, "Transition did not settle.");
-            var visible = presenters.Where(p => p.Visibility == Visibility.Visible).ToArray();
-            Assert.That(visible, Has.Length.EqualTo(1));
-            Assert.That(visible[0].Content, Is.SameAs(expected));
-            Assert.That(presenters.Single(p => p.Visibility != Visibility.Visible).Content, Is.Null);
+            AssertDisplayedContent(host, expected);
+        }
+
+        private static void AssertDisplayedContent(AnimatedContentControl host, object expected)
+        {
+            var presenter = (ContentPresenter)host.Template.FindName("PART_FirstContent", host);
+            Assert.That(presenter.Visibility, Is.EqualTo(Visibility.Visible));
+            Assert.That(presenter.Content, Is.SameAs(expected));
+        }
+
+        [Test]
+        public void PageIsVisibleBeforeItsDataLoadCompletes()
+        {
+            var model = new PendingPage();
+            var host = CreateHost(new object(), ContentControlAnimation.SlideToLeft);
+            var window = CreateWindow(host);
+
+            var view = new FrameworkElementFactory(typeof(Border));
+            view.SetValue(AsyncLoadOnVisible.EnabledProperty, true);
+            host.ContentTemplate = new DataTemplate { VisualTree = view };
+
+            try
+            {
+                window.Show();
+                window.UpdateLayout();
+                host.ApplyTemplate();
+
+                host.Content = model;
+                AssertDisplayedContent(host, model);
+                Assert.That(model.Started, Is.False);
+
+                var frame = new DispatcherFrame();
+                var deadline = DateTime.UtcNow.AddSeconds(3);
+                var timer = new DispatcherTimer(DispatcherPriority.Background)
+                {
+                    Interval = TimeSpan.FromMilliseconds(10)
+                };
+                timer.Tick += (sender, args) =>
+                {
+                    if (model.Started || DateTime.UtcNow >= deadline)
+                        frame.Continue = false;
+                };
+
+                try
+                {
+                    timer.Start();
+                    Dispatcher.PushFrame(frame);
+                }
+                finally
+                {
+                    timer.Stop();
+                }
+
+                Assert.That(model.Started, Is.True);
+                Assert.That(model.Completion.Task.IsCompleted, Is.False);
+                AssertDisplayedContent(host, model);
+            }
+            finally
+            {
+                model.Completion.TrySetResult(true);
+                window.Close();
+            }
+        }
+
+        private sealed class PendingPage : IAsyncLoadable
+        {
+            public TaskCompletionSource<bool> Completion { get; } = new();
+            public bool Started { get; private set; }
+
+            public Task EnsureLoadedAsync(CancellationToken cancellationToken = default)
+            {
+                Started = true;
+                return Completion.Task;
+            }
         }
     }
 }

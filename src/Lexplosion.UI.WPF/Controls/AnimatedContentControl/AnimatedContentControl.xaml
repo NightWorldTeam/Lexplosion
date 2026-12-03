@@ -8,22 +8,12 @@
             <Setter.Value>
                 <ControlTemplate TargetType="{x:Type local:AnimatedContentControl}">
                     <Grid ClipToBounds="True">
-                        <!-- The active page stays alive while the next one slides over it. -->
                         <ContentPresenter
                             x:Name="PART_FirstContent"
                             ClipToBounds="True"
                             ContentTemplate="{TemplateBinding ContentTemplate}"
                             ContentTemplateSelector="{TemplateBinding ContentTemplateSelector}"
                             ContentStringFormat="{TemplateBinding ContentStringFormat}" />
-
-                        <ContentPresenter
-                            x:Name="PART_SecondContent"
-                            ClipToBounds="True"
-                            ContentTemplate="{TemplateBinding ContentTemplate}"
-                            ContentTemplateSelector="{TemplateBinding ContentTemplateSelector}"
-                            ContentStringFormat="{TemplateBinding ContentStringFormat}"
-                            IsHitTestVisible="False"
-                            Visibility="Collapsed" />
                     </Grid>
                 </ControlTemplate>
             </Setter.Value>

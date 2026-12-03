@@ -1,4 +1,5 @@
 using Lexplosion.Logic.Management.Instances;
+using Lexplosion.Logic.Lifecycle;
 using Lexplosion.Logic.Objects;
 using Lexplosion.UI.WPF.Core;
 using Lexplosion.UI.WPF.Mvvm.Models.Mvvm.InstanceModel;
@@ -8,6 +9,8 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Threading.Tasks;
+using System.Threading;
+using System.Windows.Threading;
 
 namespace Lexplosion.UI.WPF.Mvvm.ViewModels.MainContent.InstanceProfile
 {
@@ -16,6 +19,7 @@ namespace Lexplosion.UI.WPF.Mvvm.ViewModels.MainContent.InstanceProfile
 	{
 		private readonly Action<bool> _changeLoadingStatus;
 		private InstanceData _fullData;
+		private Task _loadTask;
 		private string _overviewDescription = string.Empty;
 		private bool _isDescriptionReady;
 
@@ -87,18 +91,28 @@ namespace Lexplosion.UI.WPF.Mvvm.ViewModels.MainContent.InstanceProfile
 				SetDescription(SelectDescription(), "local");
 				_changeLoadingStatus?.Invoke(false);
 			}
-			else
-			{
-				_ = LoadDescriptionAsync();
-			}
 		}
 
-		private async Task LoadDescriptionAsync()
+		public Task EnsureLoadedAsync(CancellationToken cancellationToken)
+		{
+			if (IsLocal)
+				return Task.CompletedTask;
+
+			if (_loadTask == null || _loadTask.IsCanceled || _loadTask.IsFaulted)
+				_loadTask = LoadDescriptionAsync(cancellationToken);
+
+			return _loadTask;
+		}
+
+		private async Task LoadDescriptionAsync(CancellationToken cancellationToken)
 		{
 			OverviewDiagnostics.Info("Full data request started via InstanceModel.GetFullInfoAsync");
 			try
 			{
-				_fullData = await InstanceModel.GetFullInfoAsync();
+				var data = await InstanceModel.GetFullInfoAsync();
+				await Dispatcher.Yield(DispatcherPriority.Background);
+				cancellationToken.ThrowIfCancellationRequested();
+				_fullData = data;
 				OverviewDiagnostics.Info("_fullData fetched via InstanceModel.GetFullInfoAsync: null=" +
 					(_fullData == null) + "; Description length=" +
 					(_fullData?.Description?.Length ?? 0) +
@@ -108,6 +122,10 @@ namespace Lexplosion.UI.WPF.Mvvm.ViewModels.MainContent.InstanceProfile
 				OnPropertyChanged(nameof(InstanceData));
 				NotifyMetadataChanged();
 				SetDescription(SelectDescription(), "full-data/fallback");
+			}
+			catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+			{
+				throw;
 			}
 			catch (Exception ex)
 			{
@@ -159,13 +177,18 @@ namespace Lexplosion.UI.WPF.Mvvm.ViewModels.MainContent.InstanceProfile
 		}
 	}
 
-	public sealed class InstanceProfileOverviewViewModel : ViewModelBase
+	public sealed class InstanceProfileOverviewViewModel : ViewModelBase, IAsyncLoadable
 	{
 		public InstanceProfileOverviewModel Model { get; }
 
 		public InstanceProfileOverviewViewModel(InstanceModelBase instanceModel, Action<bool> changeLoadingStatus)
 		{
 			Model = new InstanceProfileOverviewModel(instanceModel, changeLoadingStatus);
+		}
+
+		public Task EnsureLoadedAsync(CancellationToken cancellationToken = default)
+		{
+			return Model.EnsureLoadedAsync(cancellationToken);
 		}
 	}
 }

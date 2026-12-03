@@ -1,8 +1,6 @@
 using System;
-using System.Collections.Generic;
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Controls.Primitives;
 using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
@@ -12,7 +10,6 @@ using Lexplosion.UI.WPF.Core.Animations;
 #if DEBUG
 using Lexplosion.QA;
 #endif
-using System.Diagnostics;
 
 namespace Lexplosion.UI.WPF.Controls
 {
@@ -28,21 +25,13 @@ namespace Lexplosion.UI.WPF.Controls
     }
 
     [TemplatePart(Name = "PART_FirstContent", Type = typeof(ContentPresenter))]
-    [TemplatePart(Name = "PART_SecondContent", Type = typeof(ContentPresenter))]
     public class AnimatedContentControl : ContentControl
     {
-        private ContentPresenter _current;
-        private ContentPresenter _next;
-        private bool _transitionPending;
+        private const double EntranceOffset = 24;
+        private ContentPresenter _presenter;
+        private readonly WpfMotionTimeline _motionTimeline = new();
         private int _transitionVersion;
-#if DEBUG
-        private long _preparationStartedTick;
-#endif
-        private readonly HashSet<ScrollBar> _hiddenScrollbars = new HashSet<ScrollBar>();
-        private readonly WpfMotionTimeline _motionTimeline = new WpfMotionTimeline();
 
-        // The transition state is exposed to the hosting TabControl, so tab input
-        // can be locked for the actual animation lifetime (no hard-coded timers).
         private static readonly DependencyPropertyKey IsTransitioningPropertyKey =
             DependencyProperty.RegisterReadOnly(nameof(IsTransitioning), typeof(bool),
                 typeof(AnimatedContentControl), new PropertyMetadata(false));
@@ -76,319 +65,103 @@ namespace Lexplosion.UI.WPF.Controls
 
         public AnimatedContentControl()
         {
-            Unloaded += (sender, args) =>
-            {
-                // No incoming visual tree is needed while the host is unloaded.
-                FinishTransition();
-
-                if (_current != null)
-                    Reset(_current);
-            };
-            Loaded += (sender, args) =>
-            {
-                if (_current != null && _next != null)
-                    ShowContent(Content);
-            };
+            Unloaded += (sender, args) => StopTransition();
         }
 
         public override void OnApplyTemplate()
         {
-#if DEBUG
-            using var trace = UiDebugTrace.Measure("page.apply-template", 3);
-#endif
-            _motionTimeline.Cancel();
-            RestoreScrollbars();
-            ++_transitionVersion;
+            StopTransition();
             base.OnApplyTemplate();
 
-            _current = GetTemplateChild("PART_FirstContent") as ContentPresenter;
-            _next = GetTemplateChild("PART_SecondContent") as ContentPresenter;
-            _transitionPending = false;
-            SetValue(IsTransitioningPropertyKey, false);
-
-            if (_current == null || _next == null)
-                return;
-
-            Reset(_current);
-            Reset(_next);
-            _current.Content = Content;
-            _current.Visibility = Visibility.Visible;
-            _current.IsHitTestVisible = true;
-            _next.Content = null;
-            _next.Visibility = Visibility.Collapsed;
-            _next.IsHitTestVisible = false;
+            _presenter = GetTemplateChild("PART_FirstContent") as ContentPresenter;
+            if (_presenter != null)
+                _presenter.Content = Content;
         }
 
         protected override void OnContentChanged(object oldContent, object newContent)
         {
             base.OnContentChanged(oldContent, newContent);
 
-            if (_current == null || _next == null)
+            if (_presenter == null)
                 return;
 
-            // A new selection supersedes an unfinished visual transition.
-            if (_transitionPending)
-            {
-                ShowImmediately(newContent);
-                return;
-            }
+            StopTransition();
+            bool animate = IsLoaded && oldContent != null && newContent != null &&
+                AnimationType != ContentControlAnimation.None && AnimationPreferences.Enabled &&
+                TransitionDuration.HasTimeSpan && TransitionDuration.TimeSpan > TimeSpan.Zero;
 
-            ShowContent(newContent);
-        }
-
-        private void ShowContent(object newContent)
-        {
-            var oldContent = _current.Content;
-            if (ReferenceEquals(oldContent, newContent))
-                return;
-
-            if (!IsLoaded || oldContent == null || newContent == null ||
-                AnimationType == ContentControlAnimation.None ||
-                !AnimationPreferences.Enabled ||
-                !TransitionDuration.HasTimeSpan || TransitionDuration.TimeSpan <= TimeSpan.Zero ||
-                HasNativeWindow(_current))
-            {
-                ShowImmediately(newContent);
-                return;
-            }
-
+            // Publish the selected page before starting any visual transition.
+            // There is no hidden incoming page or outgoing visual tree to retain.
 #if DEBUG
             UiDebugTrace.Navigate(newContent);
-            if (PerformanceTelemetry.Enabled)
-                PerformanceTelemetry.Record("navigation.page." + newContent.GetType().Name, 0);
-            _preparationStartedTick = PerformanceTelemetry.Enabled ? Stopwatch.GetTimestamp() : 0;
-#endif
-
-            // Stage the incoming visual tree before starting the dissolve.
-            // It must complete DataTemplate creation and layout while invisible.
-            if (AnimationType == ContentControlAnimation.SoftReveal)
-                _next.Opacity = 0;
-#if DEBUG
             using (UiDebugTrace.Measure("page.stage-content", 3))
 #endif
-                _next.Content = newContent;
-            _next.Visibility = Visibility.Hidden;
-            _next.IsHitTestVisible = false;
-            _transitionPending = true;
-            SetValue(IsTransitioningPropertyKey, true);
-            int version = ++_transitionVersion;
+                _presenter.Content = newContent;
 
-            // Let the new DataTemplate materialize and layout finish before moving it.
-            Dispatcher.BeginInvoke(new Action(() => BeginTransition(version)), DispatcherPriority.Loaded);
-        }
-
-        private void BeginTransition(int version)
-        {
-            if (version != _transitionVersion || !_transitionPending ||
-                !IsLoaded || _current == null || _next == null)
+            if (!animate)
                 return;
 
-            if (ActualWidth <= 0 || ActualHeight <= 0 ||
-                HasNativeWindow(_current) || HasNativeWindow(_next))
-            {
-                // A WebView2/HwndHost paints in its own HWND, outside WPF's compositor.
-                // Never slide two native windows or attempt to capture them.
-                FinishTransition();
-                return;
-            }
-
-#if DEBUG
-            if (_preparationStartedTick != 0)
-            {
-                PerformanceTelemetry.Record("navigation.page.prepare",
-                    (Stopwatch.GetTimestamp() - _preparationStartedTick) * 1000.0 / Stopwatch.Frequency, 15);
-                _preparationStartedTick = 0;
-            }
-            using var trace = UiDebugTrace.Measure("page.begin-transition", 3);
-#endif
-
-            var oldPresenter = _current;
-            var newPresenter = _next;
+            var animation = AnimationType;
             var duration = TransitionDuration;
-            IEasingFunction easing = AnimationType == ContentControlAnimation.SoftReveal
-                ? new SineEase { EasingMode = EasingMode.EaseInOut }
-                : new CubicEase { EasingMode = EasingMode.EaseInOut };
+            int version = _transitionVersion;
 
-            double distance = AnimationType == ContentControlAnimation.SlideToTop ||
-                              AnimationType == ContentControlAnimation.SlideToBottom
-                ? ActualHeight : ActualWidth;
-
-            double sign = AnimationType == ContentControlAnimation.SlideToRight ||
-                          AnimationType == ContentControlAnimation.SlideToBottom ? -1 : 1;
-
-            bool vertical = AnimationType == ContentControlAnimation.SlideToTop ||
-                            AnimationType == ContentControlAnimation.SlideToBottom;
-            bool swipe = AnimationType != ContentControlAnimation.Fade &&
-                         AnimationType != ContentControlAnimation.SoftReveal;
-
-            // Both pages travel the same distance, with no overlapping regions.
-            // Parallax kept the old page under the new one and leaked stale controls
-            // through transparent views (e.g. Friends tabs).
-            if (swipe)
-            {
-                // Hide scroll thumbs only while both tab pages are sliding.
-                // Holding Opacity at zero preserves layout and scroll position.
-                HidePageScrollbars(oldPresenter);
-                HidePageScrollbars(newPresenter);
-
-                var oldTransform = new TranslateTransform();
-                var newTransform = new TranslateTransform();
-                oldPresenter.RenderTransform = oldTransform;
-                newPresenter.RenderTransform = newTransform;
-
-                var property = vertical ? TranslateTransform.YProperty : TranslateTransform.XProperty;
-                double incoming = sign * distance;
-                double outgoing = -sign * distance;
-                newTransform.SetValue(property, incoming);
-
-                // TranslateTransform runs on the composition path. Avoid opacity
-                // animations on two full-page surfaces during a slide.
-                _motionTimeline.Add(oldTransform, property, Motion(0, outgoing, duration, easing));
-                _motionTimeline.Add(newTransform, property, Motion(incoming, 0, duration, easing));
-            }
-
-            // Adjacent pages move as one strip: the outgoing page never paints
-            // underneath the incoming page. No snapshots or layout animations.
-            Panel.SetZIndex(oldPresenter, 0);
-            Panel.SetZIndex(newPresenter, 1);
-            newPresenter.Visibility = Visibility.Visible;
-            oldPresenter.IsHitTestVisible = false;
-            newPresenter.IsHitTestVisible = true;
-
-            if (!swipe)
-            {
-                _motionTimeline.Add(oldPresenter, OpacityProperty, Motion(1, 0, duration, easing));
-                _motionTimeline.Add(newPresenter, OpacityProperty, Motion(0, 1, duration, easing));
-            }
-
-            // One clock starts both presenters together and completes once.
-            _motionTimeline.Begin(this, OnMotionCompleted);
+            // Prepare only the visual entrance. Loading is owned by the page and
+            // starts independently after its initial layout/rendering.
+            SetValue(IsTransitioningPropertyKey, true);
+            Dispatcher.BeginInvoke(new Action(() => BeginEntrance(version, animation, duration)), DispatcherPriority.Loaded);
         }
 
-        private void OnMotionCompleted()
+        private void BeginEntrance(int version, ContentControlAnimation animation, Duration duration)
         {
-            if (!_transitionPending)
+            if (version != _transitionVersion || !IsLoaded || _presenter == null)
                 return;
 
-            int version = _transitionVersion;
-            Dispatcher.BeginInvoke(new Action(() =>
+            if (!AnimationPreferences.Enabled || ContainsNativeWindow(_presenter))
             {
-                if (_transitionPending && version == _transitionVersion)
-                    FinishTransition();
-            }), DispatcherPriority.Background);
+                StopTransition();
+                return;
+            }
+
+            IEasingFunction easing = new CubicEase { EasingMode = EasingMode.EaseOut };
+            if (animation == ContentControlAnimation.Fade || animation == ContentControlAnimation.SoftReveal)
+            {
+                _motionTimeline.Add(_presenter, OpacityProperty, Motion(0.85, 1, duration, easing));
+            }
+            else
+            {
+                var transform = new TranslateTransform();
+                _presenter.RenderTransform = transform;
+                var property = animation == ContentControlAnimation.SlideToTop ||
+                    animation == ContentControlAnimation.SlideToBottom
+                    ? TranslateTransform.YProperty : TranslateTransform.XProperty;
+                var offset = animation == ContentControlAnimation.SlideToRight ||
+                    animation == ContentControlAnimation.SlideToBottom
+                    ? -EntranceOffset : EntranceOffset;
+
+                _motionTimeline.Add(transform, property, Motion(offset, 0, duration, easing));
+            }
+
+            _motionTimeline.Begin(this, () =>
+            {
+                if (version == _transitionVersion)
+                    StopTransition();
+            });
+        }
+
+        private void StopTransition()
+        {
+            ++_transitionVersion;
+            _motionTimeline.Cancel();
+
+            if (_presenter != null)
+                _presenter.RenderTransform = null;
+
+            SetValue(IsTransitioningPropertyKey, false);
         }
 
         private static DoubleAnimation Motion(double from, double to, Duration duration, IEasingFunction easing)
         {
             return new DoubleAnimation(from, to, duration) { EasingFunction = easing };
-        }
-
-        private void FinishTransition()
-        {
-#if DEBUG
-            using var trace = UiDebugTrace.Measure("page.finish-transition", 3);
-#endif
-            RestoreScrollbars();
-            ++_transitionVersion;
-            if (_current == null || _next == null || !_transitionPending)
-            {
-                _motionTimeline.Cancel();
-                SetValue(IsTransitioningPropertyKey, false);
-                return;
-            }
-
-            // Hide the outgoing page and establish the final state in the same
-            // Dispatcher operation that releases the animation clocks.
-            _current.Visibility = Visibility.Collapsed;
-            _motionTimeline.Cancel();
-            _transitionPending = false;
-            var previous = _current;
-            _current = _next;
-            _next = previous;
-
-            // Clear the outgoing visual tree only once the transition has finished.
-            Reset(_current);
-            _current.Visibility = Visibility.Visible;
-            _current.IsHitTestVisible = true;
-
-            Reset(_next);
-            _next.Visibility = Visibility.Collapsed;
-            _next.IsHitTestVisible = false;
-            _next.Content = null;
-
-            SetValue(IsTransitioningPropertyKey, false);
-        }
-
-        private void ShowImmediately(object content)
-        {
-            _motionTimeline.Cancel();
-#if DEBUG
-            using var trace = UiDebugTrace.Measure("page.show-immediately", 3);
-            UiDebugTrace.Navigate(content);
-#endif
-            RestoreScrollbars();
-            ++_transitionVersion;
-            _transitionPending = false;
-
-            _next.Visibility = Visibility.Collapsed;
-            _next.IsHitTestVisible = false;
-            _next.Content = null;
-            Reset(_next);
-
-            _current.Content = content;
-            Reset(_current);
-            _current.Visibility = Visibility.Visible;
-            _current.IsHitTestVisible = true;
-            SetValue(IsTransitioningPropertyKey, false);
-        }
-
-        private static bool HasNativeWindow(DependencyObject root)
-        {
-#if DEBUG
-            using (UiDebugTrace.Measure("page.native-scan", 3))
-#endif
-                return ContainsNativeWindow(root);
-        }
-
-        private void HidePageScrollbars(DependencyObject root)
-        {
-#if DEBUG
-            using (UiDebugTrace.Measure("page.scrollbar-scan", 3))
-#endif
-                HideScrollbars(root);
-        }
-
-        private void HideScrollbars(DependencyObject root)
-        {
-            if (root is ScrollBar scrollBar && _hiddenScrollbars.Add(scrollBar))
-            {
-                // An animation clock temporarily overrides the opacity source
-                // without replacing a Style, binding, or local opacity value.
-                scrollBar.BeginAnimation(OpacityProperty, new DoubleAnimation
-                {
-                    From = 0,
-                    To = 0,
-                    Duration = new Duration(TimeSpan.Zero),
-                    FillBehavior = FillBehavior.HoldEnd
-                });
-            }
-
-            for (int i = 0; i < VisualTreeHelper.GetChildrenCount(root); i++)
-                HideScrollbars(VisualTreeHelper.GetChild(root, i));
-        }
-
-        private void RestoreScrollbars()
-        {
-            foreach (var scrollBar in _hiddenScrollbars)
-                scrollBar.BeginAnimation(OpacityProperty, null);
-            _hiddenScrollbars.Clear();
-        }
-
-        private static void Reset(ContentPresenter presenter)
-        {
-            presenter.BeginAnimation(OpacityProperty, null);
-            presenter.Opacity = 1;
-            presenter.RenderTransform = null;
         }
 
         private static bool ContainsNativeWindow(DependencyObject element)
@@ -402,6 +175,7 @@ namespace Lexplosion.UI.WPF.Controls
                 if (ContainsNativeWindow(VisualTreeHelper.GetChild(element, i)))
                     return true;
             }
+
             return false;
         }
     }
