@@ -1,10 +1,12 @@
 ﻿using Lexplosion.Logic.Objects;
+using Lexplosion.Logic.Lifecycle;
+using System.Threading;
+using System.Windows.Threading;
 using Lexplosion.UI.WPF.Commands;
 using Lexplosion.UI.WPF.Core;
 using Lexplosion.UI.WPF.Core.ViewModel;
 using Lexplosion.UI.WPF.Core.Converters;
 using Lexplosion.UI.WPF.Mvvm.Models.Mvvm.InstanceModel;
-using System;
 using System.Threading.Tasks;
 using System.Windows.Input;
 
@@ -26,38 +28,35 @@ namespace Lexplosion.UI.WPF.Mvvm.ViewModels.MainContent.InstanceProfile
             }
         }
 
-        private readonly Lazy<Task<InstanceData>> _additionalDataTask;
+        private Task _loadTask;
         private InstanceData _additionalData;
 
-        public InstanceData AdditionalData
+        public InstanceData AdditionalData => _additionalData;
+
+        public Task EnsureLoadedAsync(CancellationToken cancellationToken)
         {
-            get
-            {
-                // Start once on first binding access; no repeated dispatcher callbacks.
-                _ = _additionalDataTask.Value;
-                return _additionalData;
-            }
+            if (_loadTask == null || _loadTask.IsFaulted || _loadTask.IsCanceled ||
+                (_loadTask.IsCompleted && _additionalData == null))
+                _loadTask = LoadAdditionalDataAsync(cancellationToken);
+
+            return _loadTask;
         }
 
-        private async Task<InstanceData> LoadAdditionalDataAsync()
+        private async Task LoadAdditionalDataAsync(CancellationToken cancellationToken)
         {
-            // Avoid raising PropertyChanged recursively inside Lazy.Value's factory
-            // when the shared data task has already completed.
-            await Task.Yield();
+            IsLoading = true;
             try
             {
                 var data = await InstanceModel.GetFullInfoAsync();
-                if (data?.Images != null)
-                    await Task.Run(() => ImageToThumbnailConverter.PrepareThumbnails(data.Images));
+                cancellationToken.ThrowIfCancellationRequested();
 
+                if (data?.Images != null)
+                    await Task.Run(() => ImageToThumbnailConverter.PrepareThumbnails(data.Images), cancellationToken);
+
+                await Dispatcher.Yield(DispatcherPriority.Background);
+                cancellationToken.ThrowIfCancellationRequested();
                 _additionalData = data;
                 OnPropertyChanged(nameof(AdditionalData));
-                return data;
-            }
-            catch (Exception ex)
-            {
-                Runtime.DebugWrite("Gallery full info failed: " + ex);
-                return null;
             }
             finally
             {
@@ -69,21 +68,19 @@ namespace Lexplosion.UI.WPF.Mvvm.ViewModels.MainContent.InstanceProfile
         {
             _appCore = appCore;
             InstanceModel = instanceModelBase;
-            _additionalDataTask = new Lazy<Task<InstanceData>>(LoadAdditionalDataAsync);
             IsLoading = true;
         }
 
-        public async void OpenImage(object value)
+        public void OpenImage(object value)
         {
-            var data = await _additionalDataTask.Value;
-            if (data?.Images == null)
+            if (AdditionalData?.Images == null)
                 return;
 
-            _appCore.GalleryManager.ChangeContext(data.Images, value);
+            _appCore.GalleryManager.ChangeContext(AdditionalData.Images, value);
         }
     }
 
-    public sealed class InstanceProfileOverviewGalleryViewModel : ViewModelBase
+    public sealed class InstanceProfileOverviewGalleryViewModel : ViewModelBase, IAsyncLoadable
     {
         public InstanceProfileOverviewGalleryModel Model { get; }
 
@@ -98,6 +95,11 @@ namespace Lexplosion.UI.WPF.Mvvm.ViewModels.MainContent.InstanceProfile
         public InstanceProfileOverviewGalleryViewModel(AppCore appCore, InstanceModelBase instanceModelBase)
         {
             Model = new(appCore, instanceModelBase);
+        }
+
+        public Task EnsureLoadedAsync(CancellationToken cancellationToken = default)
+        {
+            return Model.EnsureLoadedAsync(cancellationToken);
         }
     }
 }

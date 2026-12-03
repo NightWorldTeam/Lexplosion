@@ -8,6 +8,8 @@
     xmlns:instanceprofile="clr-namespace:Lexplosion.UI.WPF.Mvvm.ViewModels.MainContent.InstanceProfile"
     xmlns:lexplosion="clr-namespace:Lexplosion;assembly=Lexplosion.Core"
     xmlns:local="clr-namespace:Lexplosion.UI.WPF.Mvvm.Views.Pages.MainContent.InstanceProfile"
+    xmlns:lifecycle="clr-namespace:Lexplosion.UI.WPF.Core.Lifecycle"
+    lifecycle:AsyncLoadOnVisible.Enabled="True"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:objects="clr-namespace:Lexplosion.Logic.Objects;assembly=Lexplosion.Core"
     d:DataContext="{d:DesignInstance Type=instanceprofile:InstanceProfileVersionsViewModel}"

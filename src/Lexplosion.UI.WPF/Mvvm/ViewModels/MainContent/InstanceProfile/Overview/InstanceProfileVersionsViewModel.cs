@@ -1,4 +1,9 @@
 ﻿using Lexplosion.Logic.Objects;
+using Lexplosion.Logic.Lifecycle;
+using System;
+using System.Threading;
+using System.Threading.Tasks;
+using System.Windows.Threading;
 using Lexplosion.UI.WPF.Commands;
 using Lexplosion.UI.WPF.Core;
 using Lexplosion.UI.WPF.Core.ViewModel;
@@ -11,7 +16,9 @@ namespace Lexplosion.UI.WPF.Mvvm.ViewModels.MainContent.InstanceProfile
 {
     public class InstanceProfileVersionsModel : ObservableObject
     {
-        public ObservableCollection<InstanceVersion> Versions { get; private set; }
+        private Task _loadTask;
+
+        public ObservableCollection<InstanceVersion> Versions { get; private set; } = new();
 
         public InstanceModelBase InstanceModel { get; }
 
@@ -23,30 +30,45 @@ namespace Lexplosion.UI.WPF.Mvvm.ViewModels.MainContent.InstanceProfile
             InstanceModel.DownloadStarted += OnDownloadStarted;
             InstanceModel.DownloadComplited += OnInstanceVersionDownloadComplited;
 
-            Runtime.TaskRun(() =>
+        }
+
+        public Task EnsureLoadedAsync(CancellationToken cancellationToken)
+        {
+            if (_loadTask == null || _loadTask.IsFaulted || _loadTask.IsCanceled)
+                _loadTask = LoadAsync(cancellationToken);
+
+            return _loadTask;
+        }
+
+        private async Task LoadAsync(CancellationToken cancellationToken)
+        {
+            IsLoading = true;
+            OnPropertyChanged(nameof(IsLoading));
+
+            try
             {
-                var versions = instanceModelBase.GetInstanceVersions();
-                App.Current.Dispatcher.Invoke(() =>
+                var versions = await Task.Run(() => InstanceModel.GetInstanceVersions()?.ToArray() ?? Array.Empty<InstanceVersion>(), cancellationToken);
+                await Dispatcher.Yield(DispatcherPriority.Background);
+                cancellationToken.ThrowIfCancellationRequested();
+
+                Versions = new(versions);
+                if (InstanceModel.IsInstalled || InstanceModel.InLibrary)
+                    UpdateVersionStates();
+
+                if (InstanceModel.IsDownloading)
                 {
-                    Versions = new(versions);
-                    OnPropertyChanged(nameof(Versions));
-                    if (instanceModelBase.IsInstalled || instanceModelBase.InLibrary)
-                        UpdateVersionStates();
+                    var version = Versions.FirstOrDefault(i => i.Id == InstanceModel.ClientVersion);
+                    if (version != null)
+                        version.IsDownloading = true;
+                }
 
-                    if (InstanceModel.IsDownloading) 
-                    {
-                        var version = Versions.FirstOrDefault(i => i.Id == InstanceModel.ClientVersion);
-
-                        if (version != null) 
-                        {
-                            version.IsDownloading = true;
-                        }
-                    }
-
-                    IsLoading = false;
-                    OnPropertyChanged(nameof(IsLoading));
-                });
-            });
+                OnPropertyChanged(nameof(Versions));
+            }
+            finally
+            {
+                IsLoading = false;
+                OnPropertyChanged(nameof(IsLoading));
+            }
         }
 
         private void OnDownloadStarted()
@@ -74,16 +96,12 @@ namespace Lexplosion.UI.WPF.Mvvm.ViewModels.MainContent.InstanceProfile
         private void OnInstanceVersionDownloadComplited(InstanceInit arg1, System.Collections.Generic.IEnumerable<string> arg2, bool arg3)
         {
             var version = Versions.FirstOrDefault(i => i.IsDownloading);
+            if (version == null)
+                return;
 
-            if (version != null) 
-            {
-                version.IsDownloading = false;
-            }
-
+            version.IsDownloading = false;
             if (arg1 == InstanceInit.IsCancelled)
-            {
                 version.CanInstall = true;
-            }
         }
 
         public void VisitWebsite(InstanceVersion instanceVersion)
@@ -117,7 +135,7 @@ namespace Lexplosion.UI.WPF.Mvvm.ViewModels.MainContent.InstanceProfile
         #endregion Private Methoods
     }
 
-    public class InstanceProfileVersionsViewModel : ViewModelBase
+    public class InstanceProfileVersionsViewModel : ViewModelBase, IAsyncLoadable
     {
         public InstanceProfileVersionsModel Model { get; }
 
@@ -144,6 +162,11 @@ namespace Lexplosion.UI.WPF.Mvvm.ViewModels.MainContent.InstanceProfile
         public InstanceProfileVersionsViewModel(InstanceModelBase instanceModelBase)
         {
             Model = new(instanceModelBase);
+        }
+
+        public Task EnsureLoadedAsync(CancellationToken cancellationToken = default)
+        {
+            return Model.EnsureLoadedAsync(cancellationToken);
         }
     }
 }
