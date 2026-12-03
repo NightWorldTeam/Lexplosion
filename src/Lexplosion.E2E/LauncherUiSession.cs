@@ -168,7 +168,7 @@ namespace Lexplosion.E2E
                 "nav.group.settings", "nav.group.friends", "nav.group.multiplayer",
                 "nav.group.instance.overview", "nav.group.instance.settings",
                 "nav.group.instance.addons", "nav.group.server.overview",
-                "nav.group.instance.share"
+                "nav.group.instance.share", "nav.group.addon.details"
             };
             string report = Path.Combine(_artifactsDirectory, "coverage-summary.txt");
             var output = new List<string>

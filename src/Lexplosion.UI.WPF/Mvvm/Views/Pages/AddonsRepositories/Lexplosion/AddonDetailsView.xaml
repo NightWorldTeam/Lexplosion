@@ -184,6 +184,7 @@
                                          Style="{StaticResource sm-button-icon}" Background="Transparent"
                                          Foreground="{DynamicResource PrimaryForegroundSolidColorBrush}"
                                          FontSize="19" IconData="{StaticResource PDLeftBackArrow}"
+                                         AutomationProperties.AutomationId="nav.back.addon-details"
                                          ToolTip="{DynamicResource AddonDetailsBack}" Command="{Binding CloseAddonDetailsCommand}" />
                 <Border Grid.Column="1" Style="{StaticResource HeaderLogo}" CornerRadius="11"
                         Background="{Binding Model.Addon.Logo, Converter={converters:ImageSourceNullValidateConverter}}" />
@@ -254,6 +255,7 @@
             </Grid.ColumnDefinitions>
 
             <controls:UIUnderlineTabControl x:Name="DetailsTabs" Grid.Column="0"
+                         AutomationProperties.AutomationId="nav.group.addon.details"
                         Background="{DynamicResource PageSolidColorBrush}"
                         BorderBrush="{DynamicResource SeparateSolidColorBrush}"
                         EnableAnimations="False"

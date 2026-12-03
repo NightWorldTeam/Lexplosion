@@ -470,6 +470,9 @@ namespace Lexplosion.E2E
                     TraverseTabGroups(NavigationMode.Normal,
                         new HashSet<string>(StringComparer.Ordinal), failures,
                         ref tabs, ref actions, 0);
+                    if (route.Name == "instance.library")
+                        ExerciseAddonDetails(failures);
+
                     visited++;
                 }
                 catch (Exception ex)
@@ -579,6 +582,12 @@ namespace Lexplosion.E2E
                         if (mode == NavigationMode.Normal)
                             _session.CaptureState("tab-" + groupId + "-" + id, true);
 
+                        if (mode == NavigationMode.Normal &&
+                            (id == "nav.tab.Gallery" || id == "nav.tab.AddonDetailsGallery"))
+                        {
+                            ExerciseGallery(groupId);
+                        }
+
                         // Newly revealed nested tab groups receive their own pass.
                         TraverseTabGroups(mode, visitedGroups, failures, ref tabs, ref actions, depth + 1);
                     }
@@ -590,6 +599,154 @@ namespace Lexplosion.E2E
                     }
                 }
             }
+        }
+
+        /// <summary>
+        /// Exercises the reachable repository without installing or removing addons.
+        /// </summary>
+        private void ExerciseAddonDetails(List<string> failures)
+        {
+            const string route = "addon.details";
+            var sidebar = FindSidebar(_session.WaitForMainWindow(), "nav.sidebar.Addons");
+            if (sidebar == null || !Visible(sidebar))
+            {
+                _session.Record("coverage.skip", route, 0, "SKIP.no-addons-page");
+                return;
+            }
+
+            try
+            {
+                sidebar.AsRadioButton().IsChecked = true;
+                var market = WaitVisible("nav.open.addon-repository", 8);
+                Assert.That(market, Is.Not.Null, "Repository entry did not render.");
+                market.AsButton().Invoke();
+                Assert.That(WaitVisible("nav.back.addon-repository", 10), Is.Not.Null,
+                    "Addon repository did not open.");
+
+                var entry = WaitVisible("addon.catalog.open-details", 15);
+                if (entry == null)
+                {
+                    _session.Record("coverage.skip", route, 0, "SKIP.no-projects");
+                    return;
+                }
+
+                entry.AsButton().Invoke();
+                Assert.That(WaitVisible("nav.back.addon-details", 10), Is.Not.Null,
+                    "Addon details did not open.");
+
+                const string groupId = "nav.group.addon.details";
+                Assert.That(WaitVisible(groupId, 8), Is.Not.Null, "Addon details tabs did not render.");
+                var tabs = TabIds(groupId);
+                Assert.That(tabs, Does.Contain("nav.tab.AddonDetailsDescription"));
+                Assert.That(tabs, Does.Contain("nav.tab.AddonDetailsGallery"));
+                Assert.That(tabs, Does.Contain("nav.tab.AddonDetailsVersions"));
+
+                int failureCount = failures.Count;
+                int tabCount = 0;
+                int actions = 0;
+                TraverseTabGroups(NavigationMode.Normal, new HashSet<string>(StringComparer.Ordinal),
+                    failures, ref tabCount, ref actions, 0);
+                Assert.That(failures.Count, Is.EqualTo(failureCount), "Addon tab traversal failed.");
+                Assert.That(tabCount, Is.GreaterThanOrEqualTo(3));
+
+                var description = FindTab(groupId, "nav.tab.AddonDetailsDescription");
+                Assert.That(description, Is.Not.Null);
+                description.AsTabItem().Select();
+                Assert.That(WaitSelected(() => FindTab(groupId, "nav.tab.AddonDetailsDescription"),
+                    e => e.AsTabItem().IsSelected, TimeSpan.FromSeconds(8)), Is.True);
+
+                FindVisibleById("nav.back.addon-details").AsButton().Invoke();
+                Assert.That(WaitHidden("nav.back.addon-details"), Is.True, "Addon details did not close.");
+                Assert.That(WaitVisible("addon.catalog.open-details", 8), Is.Not.Null,
+                    "Repository did not return to its catalog.");
+                _session.Record("navigation.addon-details", route, 0, "PASS");
+            }
+            finally
+            {
+                FindVisibleById("nav.back.addon-details")?.AsButton().Invoke();
+                FindVisibleById("nav.back.addon-repository")?.AsButton().Invoke();
+            }
+        }
+
+        /// <summary>
+        /// Verifies the shared viewer, navigation controls and reopening.
+        /// Empty galleries are explicitly skipped.
+        /// </summary>
+        private void ExerciseGallery(string groupId)
+        {
+            Assert.That(WaitVisible("gallery.images", 8), Is.Not.Null,
+                "Gallery tab was selected, but the image list did not render.");
+
+            var thumbnail = WaitVisible("gallery.open", 12);
+            if (thumbnail == null)
+            {
+                _session.Record("coverage.skip", groupId + ".gallery-preview", 0, "SKIP.no-thumbnails");
+                return;
+            }
+
+            try
+            {
+                thumbnail.AsButton().Invoke();
+                Assert.That(WaitVisible("gallery.close", 8), Is.Not.Null, "Gallery viewer did not open.");
+                var position = WaitVisible("gallery.position", 8);
+                Assert.That(position, Is.Not.Null, "Gallery position is not visible.");
+                string initial = position.Name;
+                Assert.That(initial, Is.Not.Empty);
+
+                var next = FindVisibleById("gallery.next");
+                var previous = FindVisibleById("gallery.previous");
+                if (next != null || previous != null)
+                {
+                    bool forward = next != null;
+                    (next ?? previous).AsButton().Invoke();
+                    Assert.That(WaitSelected(() => FindVisibleById("gallery.position"),
+                        e => e.Name != initial, TimeSpan.FromSeconds(5)), Is.True,
+                        "Gallery position did not change.");
+
+                    var reverse = WaitVisible(forward ? "gallery.previous" : "gallery.next", 5);
+                    Assert.That(reverse, Is.Not.Null, "Reverse gallery navigation is unavailable.");
+                    reverse.AsButton().Invoke();
+                    Assert.That(WaitSelected(() => FindVisibleById("gallery.position"),
+                        e => e.Name == initial, TimeSpan.FromSeconds(5)), Is.True,
+                        "Gallery did not return to the original image.");
+                }
+
+                FindVisibleById("gallery.close").AsButton().Invoke();
+                Assert.That(WaitHidden("gallery.close"), Is.True, "Gallery viewer did not close.");
+
+                var reopened = WaitVisible("gallery.open", 8);
+                Assert.That(reopened, Is.Not.Null, "Gallery thumbnails disappeared after closing.");
+                reopened.AsButton().Invoke();
+                var close = WaitVisible("gallery.close", 8);
+                Assert.That(close, Is.Not.Null, "Gallery viewer did not reopen.");
+                close.AsButton().Invoke();
+                Assert.That(WaitHidden("gallery.close"), Is.True, "Reopened viewer did not close.");
+
+                _session.Record("navigation.gallery", groupId + ".gallery-preview", 0, "PASS");
+            }
+            finally
+            {
+                FindVisibleById("gallery.close")?.AsButton().Invoke();
+            }
+        }
+
+        private AutomationElement FindVisibleById(string id)
+        {
+            return _session.WaitForMainWindow().FindAllDescendants(cf => cf.ByAutomationId(id))
+                .FirstOrDefault(Visible);
+        }
+
+        private AutomationElement WaitVisible(string id, int seconds)
+        {
+            return Retry.WhileNull(() => FindVisibleById(id), timeout: TimeSpan.FromSeconds(seconds),
+                interval: TimeSpan.FromMilliseconds(150), ignoreException: true).Result;
+        }
+
+        private bool WaitHidden(string id)
+        {
+            return Retry.WhileNull(() => FindVisibleById(id) == null ? _session.FindMainWindow() : null,
+                timeout: TimeSpan.FromSeconds(8), interval: TimeSpan.FromMilliseconds(150),
+                ignoreException: true).Result != null;
         }
 
         private static IEnumerable<string> Order(string[] values, NavigationMode mode)

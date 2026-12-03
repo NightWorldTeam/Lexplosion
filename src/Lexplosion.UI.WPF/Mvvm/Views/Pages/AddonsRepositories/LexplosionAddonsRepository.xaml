@@ -606,7 +606,8 @@
                     <controls:AdvancedButton
                         Width="32"
                         Height="32"
-                        Command="{Binding BackToInstanceProfileCommand}"
+                        AutomationProperties.AutomationId="nav.back.addon-repository"
+                         Command="{Binding BackToInstanceProfileCommand}"
                         IconData="{StaticResource PDClose}"
                         IsCancel="True"
                         Style="{StaticResource sm-button-icon}" />

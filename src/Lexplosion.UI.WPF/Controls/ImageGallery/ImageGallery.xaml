@@ -6,7 +6,7 @@
     xmlns:controls="clr-namespace:WpfToolkit.Controls;assembly=VirtualizingWrapPanel"
     xmlns:local="clr-namespace:Lexplosion.UI.WPF.Controls">
     <Grid>
-        <ListBox x:Name="Images" ItemsSource="{Binding ItemsSource, ElementName=GalleryRoot}"
+        <ListBox x:Name="Images" AutomationProperties.AutomationId="gallery.images" ItemsSource="{Binding ItemsSource, ElementName=GalleryRoot}"
                  Style="{StaticResource TransparentListBox}"
                  VirtualizingPanel.IsVirtualizing="True"
                  VirtualizingPanel.VirtualizationMode="Recycling"
@@ -14,6 +14,7 @@
             <ListBox.ItemTemplate>
                 <DataTemplate>
                     <Button Width="208" Height="118" Cursor="Hand"
+                            AutomationProperties.AutomationId="gallery.open"
                             Command="{Binding OpenImageCommand, RelativeSource={RelativeSource AncestorType={x:Type local:ImageGallery}}}"
                             CommandParameter="{Binding}">
                         <Button.Template>

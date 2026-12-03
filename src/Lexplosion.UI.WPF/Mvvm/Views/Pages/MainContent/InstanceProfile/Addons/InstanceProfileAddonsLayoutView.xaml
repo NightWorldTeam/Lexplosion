@@ -82,6 +82,7 @@
                 BorderThickness="1,0,0,0">
                 <Button
                     Height="20"
+                    AutomationProperties.AutomationId="nav.open.addon-repository"
                     Command="{Binding OpenMarketCommand, UpdateSourceTrigger=PropertyChanged}"
                     Content="AddCircle"
                     Cursor="Hand"

@@ -15,7 +15,7 @@
             </Grid.RowDefinitions>
             <local:AdvancedButton HorizontalAlignment="Right" Width="32" Height="32"
                                   IconData="{DynamicResource PDClose}" Style="{StaticResource sm-button-icon}"
-                                  ToolTip="{DynamicResource Close}" Click="OnCloseClicked" />
+                                  AutomationProperties.AutomationId="gallery.close" ToolTip="{DynamicResource Close}" Click="OnCloseClicked" />
             <local:GalleryImage x:Name="Preview" Grid.Row="1" Margin="0,8"
                                 ImageData="{Binding SelectedImageSource}" />
             <Border Grid.Row="2" Padding="12,6" HorizontalAlignment="Center"
@@ -24,14 +24,19 @@
                 <StackPanel Orientation="Horizontal">
                     <local:AdvancedButton Width="32" Height="32" IconData="{DynamicResource PDLeftBackArrow}"
                                           Style="{StaticResource sm-button-icon}" IsEnabled="{Binding HasPrev}"
-                                          ToolTip="{DynamicResource PaginatorPrevious}" Click="OnPrevClicked" />
-                    <TextBlock MinWidth="72" Margin="12,0" VerticalAlignment="Center" TextAlignment="Center"
+                                          AutomationProperties.AutomationId="gallery.previous" ToolTip="{DynamicResource PaginatorPrevious}" Click="OnPrevClicked" />
+                    <TextBlock AutomationProperties.AutomationId="gallery.position" MinWidth="72" Margin="12,0" VerticalAlignment="Center" TextAlignment="Center"
                                Foreground="{DynamicResource PrimaryForegroundSolidColorBrush}">
-                        <Run Text="{Binding SelectedImageNumber, Mode=OneWay}" /><Run Text=" / " /><Run Text="{Binding ImageCount, Mode=OneWay}" />
+                        <TextBlock.Text>
+                            <MultiBinding StringFormat="{}{0} / {1}" Mode="OneWay">
+                                <Binding Path="SelectedImageNumber" />
+                                <Binding Path="ImageCount" />
+                            </MultiBinding>
+                        </TextBlock.Text>
                     </TextBlock>
                     <local:AdvancedButton Width="32" Height="32" IconData="{DynamicResource PDLeftBackArrow}"
                                           RenderTransformOrigin="0.5,0.5" Style="{StaticResource sm-button-icon}"
-                                          IsEnabled="{Binding HasNext}" ToolTip="{DynamicResource PaginatorNext}" Click="OnNextClicked">
+                                          IsEnabled="{Binding HasNext}" AutomationProperties.AutomationId="gallery.next" ToolTip="{DynamicResource PaginatorNext}" Click="OnNextClicked">
                         <local:AdvancedButton.RenderTransform>
                             <RotateTransform Angle="180" />
                         </local:AdvancedButton.RenderTransform>
