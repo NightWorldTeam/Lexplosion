@@ -7,6 +7,7 @@
     ClipToBounds="True"
     Focusable="False">
     <Grid>
+        <Image x:Name="PreviousImage" Stretch="{Binding ImageStretch, ElementName=Root}" />
         <Image x:Name="PreviewImage" Stretch="{Binding ImageStretch, ElementName=Root}" />
         <StackPanel x:Name="LoadingPanel" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed">
             <local:CircleLoader x:Name="Spinner" Width="32" Height="32" Background="Transparent" />

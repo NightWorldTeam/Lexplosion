@@ -1,9 +1,11 @@
+using Lexplosion.UI.WPF.Core;
 using Lexplosion.UI.WPF.Core.Tools;
 using System;
 using System.Threading;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
+using System.Windows.Media.Animation;
 using System.Windows.Threading;
 
 namespace Lexplosion.UI.WPF.Controls
@@ -15,6 +17,17 @@ namespace Lexplosion.UI.WPF.Controls
     public partial class GalleryImage : UserControl
     {
         private CancellationTokenSource _request;
+        private int _transitionVersion;
+
+        public static readonly DependencyProperty AnimateChangesProperty =
+            DependencyProperty.Register(nameof(AnimateChanges), typeof(bool), typeof(GalleryImage),
+                new PropertyMetadata(false));
+
+        public bool AnimateChanges
+        {
+            get => (bool)GetValue(AnimateChangesProperty);
+            set => SetValue(AnimateChangesProperty, value);
+        }
 
         public static readonly DependencyProperty ImageDataProperty =
             DependencyProperty.Register(nameof(ImageData), typeof(object), typeof(GalleryImage),
@@ -67,13 +80,14 @@ namespace Lexplosion.UI.WPF.Controls
 
         public void Reload()
         {
-            CancelLoad();
-            StartLoad();
+            bool keepImage = AnimateChanges && DecodeWidth == 0 && ImageData != null && IsLoaded && IsVisible;
+            CancelLoad(!keepImage);
+            StartLoad(keepImage);
         }
 
-        private async void StartLoad()
+        private async void StartLoad(bool replace = false)
         {
-            if (!IsLoaded || !IsVisible || ImageData == null || _request != null || PreviewImage.Source != null)
+            if (!IsLoaded || !IsVisible || ImageData == null || _request != null || (!replace && PreviewImage.Source != null))
                 return;
 
             var request = new CancellationTokenSource();
@@ -92,7 +106,7 @@ namespace Lexplosion.UI.WPF.Controls
                 var image = await GalleryImageLoader.LoadAsync(source, width, request.Token);
 
                 if (ReferenceEquals(_request, request))
-                    PreviewImage.Source = image;
+                    PresentImage(image);
             }
             catch (OperationCanceledException) when (request.IsCancellationRequested)
             {
@@ -101,6 +115,8 @@ namespace Lexplosion.UI.WPF.Controls
             {
                 if (ReferenceEquals(_request, request))
                 {
+                    StopTransition();
+                    PreviewImage.Source = null;
                     ErrorText.Visibility = Visibility.Visible;
                     Runtime.DebugWrite("Gallery image load failed: " + error.GetType().Name);
                 }
@@ -118,7 +134,47 @@ namespace Lexplosion.UI.WPF.Controls
             }
         }
 
-        private void CancelLoad()
+        /// <summary>
+        /// Retains only the last displayed frame while a replacement is decoded.
+        /// The outgoing frame is released when the fade ends or the view is hidden.
+        /// </summary>
+        private void PresentImage(ImageSource image)
+        {
+            StopTransition();
+
+            if (!AnimateChanges || DecodeWidth != 0 || !AnimationPreferences.Enabled || PreviewImage.Source == null)
+            {
+                PreviewImage.Source = image;
+                return;
+            }
+
+            PreviousImage.Source = PreviewImage.Source;
+            PreviewImage.Source = image;
+
+            int version = _transitionVersion;
+            var fade = new DoubleAnimation(0, 1, new Duration(TimeSpan.FromMilliseconds(180)))
+            {
+                EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut },
+                FillBehavior = FillBehavior.Stop
+            };
+
+            fade.Completed += (sender, args) =>
+            {
+                if (version == _transitionVersion)
+                    StopTransition();
+            };
+
+            PreviewImage.BeginAnimation(OpacityProperty, fade, HandoffBehavior.SnapshotAndReplace);
+        }
+
+        private void StopTransition()
+        {
+            _transitionVersion++;
+            PreviewImage.BeginAnimation(OpacityProperty, null);
+            PreviousImage.Source = null;
+        }
+
+        private void CancelLoad(bool clearImage = true)
         {
             var request = _request;
             _request = null;
@@ -127,7 +183,11 @@ namespace Lexplosion.UI.WPF.Controls
             if (PreviewImage == null)
                 return;
 
-            PreviewImage.Source = null;
+            StopTransition();
+
+            if (clearImage)
+                PreviewImage.Source = null;
+
             LoadingPanel.Visibility = Visibility.Collapsed;
             Spinner.IsActive = false;
             ErrorText.Visibility = Visibility.Collapsed;

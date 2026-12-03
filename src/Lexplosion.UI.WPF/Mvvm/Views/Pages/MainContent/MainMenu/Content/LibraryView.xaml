@@ -67,15 +67,16 @@
                 Style="{StaticResource FilterIconRadioButton}" />
         </DataTemplate>
 
+        <core:BindingProxy x:Key="LibraryViewModelProxy" Data="{Binding}" />
         <core:BindingProxy x:Key="Test" Data="{Binding ActualHeight, RelativeSource={RelativeSource AncestorType={x:Type Window}}, Converter={converters:WindowWidthToXProcentWidth}, ConverterParameter=30}" />
 
         <DataTemplate DataType="{x:Type instanceModel:InstanceModelBase}">
             <oldinstanceform:OldInstanceForm
                 Margin="0,0,0,16"
                 CanBeDeleted="True"
-                LogoButtonCommand="{Binding DataContext.OpenInstanceProfileMenuCommand, RelativeSource={RelativeSource AncestorType={x:Type ItemsControl}}}"
+                LogoButtonCommand="{Binding Data.OpenInstanceProfileMenuCommand, Source={StaticResource LibraryViewModelProxy}}"
                 LogoButtonCommandParameter="{Binding}"
-                OpenAddonsPageCommand="{Binding DataContext.OpenAddonsPageCommand, RelativeSource={RelativeSource AncestorType={x:Type ItemsControl}}}" />
+                OpenAddonsPageCommand="{Binding Data.OpenAddonsPageCommand, Source={StaticResource LibraryViewModelProxy}}" />
         </DataTemplate>
 
         <ContextMenu x:Key="GroupItemContextMenu" StaysOpen="False">
@@ -579,16 +580,16 @@
                             ScrollViewer.CanContentScroll="True"
                             ScrollViewer.ScrollChanged="ListBox_ScrollChanged"
                             ScrollViewer.VerticalScrollBarVisibility="Visible"
-                            VirtualizingPanel.CacheLength="1,5"
+                            VirtualizingPanel.CacheLength="0.5,0.5"
                             VirtualizingPanel.CacheLengthUnit="Page"
                             VirtualizingPanel.IsVirtualizing="True"
+                            VirtualizingPanel.VirtualizationMode="Recycling"
                             VirtualizingPanel.ScrollUnit="Pixel">
                             <ListBox.ItemsPanel>
                                 <ItemsPanelTemplate>
                                     <VirtualizingStackPanel
                                         Margin="0,0,41,0"
-                                        ScrollViewer.CanContentScroll="True"
-                                        VirtualizingPanel.VirtualizationMode="Recycling" />
+                                        ScrollViewer.CanContentScroll="True" />
                                 </ItemsPanelTemplate>
                             </ListBox.ItemsPanel>
                         </ListBox>

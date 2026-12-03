@@ -72,6 +72,35 @@ namespace Lexplosion.Tests
             }
         }
 
+        [Test]
+        public void PreviouslyDisplayedViewCanBeReattachedWithoutRecreation()
+        {
+            var first = new Border { Child = new TextBlock { Text = "Catalog" } };
+            var second = new Border { Child = new TextBlock { Text = "Library" } };
+            var originalChild = first.Child;
+            var host = CreateHost(first, ContentControlAnimation.Fade);
+            var window = CreateWindow(host);
+
+            try
+            {
+                window.Show();
+                window.UpdateLayout();
+                host.ApplyTemplate();
+                host.Content = second;
+                WaitForContent(host, second);
+                host.Content = first;
+                WaitForContent(host, first);
+                window.UpdateLayout();
+
+                Assert.That(first.IsLoaded, Is.True);
+                Assert.That(first.Child, Is.SameAs(originalChild));
+            }
+            finally
+            {
+                window.Close();
+            }
+        }
+
         private static AnimatedContentControl CreateHost(object content, ContentControlAnimation animation)
         {
             var grid = new FrameworkElementFactory(typeof(Grid));

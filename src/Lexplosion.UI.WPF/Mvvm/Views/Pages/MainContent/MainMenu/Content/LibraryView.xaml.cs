@@ -22,44 +22,48 @@ namespace Lexplosion.UI.WPF.Mvvm.Views.Pages.MainContent.MainMenu
 		static int posIndex = 0;
 		bool _isFilterHidden = false;
         private INotifyCollectionChanged _observedInstances;
+        private bool _scrollRestored;
 
 		public LibraryView()
 		{
 			InitializeComponent();
 			DataContextChanged += OnDataContextChanged;
+            Loaded += (sender, args) => AttachModel(DataContext as LibraryViewModel);
+            Unloaded += (sender, args) => AttachModel(null);
 			InstanceList.Loaded += OnInstanceListLoaded;
 			Runtime.DebugWrite("LibraryView ctor");
 		}
 
-		private void OnDataContextChanged(object sender, System.Windows.DependencyPropertyChangedEventArgs e)
+		private void OnDataContextChanged(object sender, DependencyPropertyChangedEventArgs e)
 		{
-#if DEBUG
-            using var trace = UiDebugTrace.Measure("library.data-context", 3);
-#endif
-			Runtime.DebugWrite("OnDataContextChanged");
+            _scrollRestored = false;
+            if (IsLoaded)
+                AttachModel(e.NewValue as LibraryViewModel);
+		}
+
+        /// <summary>
+        /// A detached library view must not be retained by its model or receive collection updates.
+        /// </summary>
+        private void AttachModel(LibraryViewModel model)
+        {
+            if (ReferenceEquals(_viewModel, model))
+                return;
 
             if (_viewModel != null)
-            {
-                if (_observedInstances != null)
-                    _observedInstances.CollectionChanged -= OnInstanceListChanged;
                 _viewModel.InstanceProfileOpened -= OnInstanceProfileOpened;
-                _observedInstances = null;
-            }
 
-			_viewModel = DataContext as LibraryViewModel;
+            if (_observedInstances != null)
+                _observedInstances.CollectionChanged -= OnInstanceListChanged;
 
-			if (_viewModel == null)
-			{
-				posIndex = GetFirstVisibleItemIndex();
-				Runtime.DebugWrite($"Pos: {posIndex}", color: System.ConsoleColor.Red);
-				return;
-			}
+            _viewModel = model;
+            _observedInstances = _viewModel?.Model.InstanceController.Instances as INotifyCollectionChanged;
 
-            _observedInstances = _viewModel.Model.InstanceController.Instances as INotifyCollectionChanged;
+            if (_viewModel != null)
+                _viewModel.InstanceProfileOpened += OnInstanceProfileOpened;
+
             if (_observedInstances != null)
                 _observedInstances.CollectionChanged += OnInstanceListChanged;
-            _viewModel.InstanceProfileOpened += OnInstanceProfileOpened;
-		}
+        }
 
         private void OnInstanceProfileOpened(InstanceModelBase model)
         {
@@ -114,11 +118,18 @@ namespace Lexplosion.UI.WPF.Mvvm.Views.Pages.MainContent.MainMenu
 				{
 					if (_viewModel.IsScrollToEnd)
 					{
+                        _viewModel.IsScrollToEnd = false;
+                        _scrollRestored = true;
 						var lastItem = InstanceList.Items[InstanceList.Items.Count - 1];
 						InstanceList.ScrollIntoView(lastItem);
 						return;
 					}
 				}
+
+                if (_scrollRestored)
+                    return;
+
+                _scrollRestored = true;
 
 				if (posIndex > 0 && posIndex < InstanceList.Items.Count)
 				{

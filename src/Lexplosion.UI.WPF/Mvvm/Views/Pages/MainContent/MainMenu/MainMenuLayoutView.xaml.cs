@@ -22,6 +22,9 @@ namespace Lexplosion.UI.WPF.Mvvm.Views.Pages.MainContent.MainMenu
         private const double HomeEnterContentWidth = 1080;
         private const double HomeExitContentWidth = 1020;
         private object _selectedContent;
+        private object _displayedModel;
+        private UserControl _catalogView;
+        private LibraryView _libraryView;
 
         public object DisplayedContent
         {
@@ -70,6 +73,13 @@ namespace Lexplosion.UI.WPF.Mvvm.Views.Pages.MainContent.MainMenu
             if (_observedModel != null)
                 _observedModel.PropertyChanged -= OnModelPropertyChanged;
 
+            // Retain at most one catalog presentation and one library view.
+            // Do not carry visual trees across main-menu contexts or profile navigation.
+            DisplayedContent = null;
+            _displayedModel = null;
+            _catalogView = null;
+            _libraryView = null;
+
             _observedModel = model;
             if (_observedModel != null)
                 _observedModel.PropertyChanged += OnModelPropertyChanged;
@@ -105,15 +115,47 @@ namespace Lexplosion.UI.WPF.Mvvm.Views.Pages.MainContent.MainMenu
             var content = _selectedContent;
             if (content is CatalogViewModel && _observedModel != null)
             {
-                var threshold = DisplayedContent is HomeViewModel ? HomeExitContentWidth : HomeEnterContentWidth;
+                var threshold = _displayedModel is HomeViewModel ? HomeExitContentWidth : HomeEnterContentWidth;
                 if (ActualWidth - LeftPanelColumn.ActualWidth >= threshold)
                     content = _observedModel.Home;
             }
 
-            if (!ReferenceEquals(DisplayedContent, content))
-                DisplayedContent = content;
+            if (!ReferenceEquals(_displayedModel, content))
+            {
+                _displayedModel = content;
+                DisplayedContent = GetPageContent(content);
+            }
 
             AutomationProperties.SetName(MainContent, _selectedContent?.GetType().Name ?? string.Empty);
+        }
+
+        /// <summary>
+        /// Reuses the expensive catalog/library visual trees while this layout is active.
+        /// Other pages retain their existing DataTemplate lifecycle.
+        /// </summary>
+        private object GetPageContent(object content)
+        {
+            if (content is LibraryViewModel library)
+            {
+                if (_libraryView == null)
+                    _libraryView = new LibraryView { DataContext = library };
+
+                return _libraryView;
+            }
+
+            if (content is CatalogViewModel || content is HomeViewModel)
+            {
+                if (_catalogView == null || !ReferenceEquals(_catalogView.DataContext, content))
+                {
+                    _catalogView = content is HomeViewModel
+                        ? (UserControl)new HomeView { DataContext = content }
+                        : new CatalogView { DataContext = content };
+                }
+
+                return _catalogView;
+            }
+
+            return content;
         }
     }
 }

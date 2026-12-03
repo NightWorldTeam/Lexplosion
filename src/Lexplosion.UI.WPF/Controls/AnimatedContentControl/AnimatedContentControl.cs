@@ -93,7 +93,7 @@ namespace Lexplosion.UI.WPF.Controls
             // Publish the selected page before starting any visual transition.
             // There is no hidden incoming page or outgoing visual tree to retain.
 #if DEBUG
-            UiDebugTrace.Navigate(newContent);
+            UiDebugTrace.Navigate(newContent is FrameworkElement view ? view.DataContext : newContent);
             using (UiDebugTrace.Measure("page.stage-content", 3))
 #endif
                 _presenter.Content = newContent;

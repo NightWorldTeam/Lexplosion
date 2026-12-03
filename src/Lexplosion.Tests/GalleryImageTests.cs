@@ -110,6 +110,74 @@ namespace Lexplosion.Tests
             }
         }
 
+        [Test]
+        public void AnimatedPreviewKeepsPreviousFrameUntilReplacementAndClearsOnHide()
+        {
+            var control = new GalleryImage { AnimateChanges = true };
+            var window = new Window
+            {
+                Content = control,
+                Width = 320,
+                Height = 200,
+                ShowActivated = false,
+                ShowInTaskbar = false
+            };
+
+            try
+            {
+                window.Show();
+                window.UpdateLayout();
+                var image = (Image)control.FindName("PreviewImage");
+                var previous = (Image)control.FindName("PreviousImage");
+
+                control.ImageData = CreateImage(100);
+                WaitUntil(() => image.Source is BitmapSource bitmap && bitmap.PixelWidth == 100);
+                var original = image.Source;
+
+                control.ImageData = CreateImage(200);
+                Assert.That(image.Source, Is.SameAs(original));
+                control.ImageData = CreateImage(300);
+                Assert.That(image.Source, Is.SameAs(original));
+
+                WaitUntil(() => image.Source is BitmapSource bitmap && bitmap.PixelWidth == 300);
+
+                control.Visibility = Visibility.Collapsed;
+                Assert.That(image.Source, Is.Null);
+                Assert.That(previous.Source, Is.Null);
+            }
+            finally
+            {
+                window.Close();
+            }
+        }
+
+        private static void WaitUntil(Func<bool> condition)
+        {
+            var frame = new DispatcherFrame();
+            var deadline = DateTime.UtcNow.AddSeconds(5);
+            var timer = new DispatcherTimer(DispatcherPriority.Background)
+            {
+                Interval = TimeSpan.FromMilliseconds(10)
+            };
+            timer.Tick += (sender, args) =>
+            {
+                if (condition() || DateTime.UtcNow >= deadline)
+                    frame.Continue = false;
+            };
+
+            try
+            {
+                timer.Start();
+                Dispatcher.PushFrame(frame);
+            }
+            finally
+            {
+                timer.Stop();
+            }
+
+            Assert.That(condition(), Is.True, "Image did not load.");
+        }
+
         private static byte[] CreateImage(int width)
         {
             var bitmap = BitmapSource.Create(width, 1, 96, 96, PixelFormats.Bgra32, null, new byte[width * 4], width * 4);
