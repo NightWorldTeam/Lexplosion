@@ -43,12 +43,18 @@ namespace Lexplosion.UI.WPF.Services.Addons
                 }
 
                 images = project.Images?.Select(item => item != null && item.TryGetValue("url", out var image) ? image : null)
-                    .Where(image => Uri.TryCreate(image, UriKind.Absolute, out var parsed) && parsed.Scheme == Uri.UriSchemeHttps)
-                    .Distinct(StringComparer.OrdinalIgnoreCase) ?? Enumerable.Empty<string>();
+                    ?? Enumerable.Empty<string>();
             }
             else if (addon.Source == ProjectSource.Curseforge)
             {
-                string fullDescription = await addon.GetFullDescriptionAsync().ConfigureAwait(false);
+                var descriptionTask = addon.GetFullDescriptionAsync();
+                var projectTask = addon.GetCurseforgeProjectInfoAsync();
+                await Task.WhenAll(descriptionTask, projectTask).ConfigureAwait(false);
+
+                string fullDescription = await descriptionTask.ConfigureAwait(false);
+                var project = await projectTask.ConfigureAwait(false);
+                images = project?.screenshots?.Select(screenshot => screenshot?.url) ?? Enumerable.Empty<string>();
+
                 if (!string.IsNullOrWhiteSpace(fullDescription))
                 {
                     description = fullDescription;

@@ -24,7 +24,8 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.AddonsRepositories
         public AddonPageData(string description, IEnumerable<string> images, IEnumerable<string> minecraftVersions, IEnumerable<string> modloaders, IEnumerable<string> categories)
         {
             Description = description ?? string.Empty;
-            Images = Array.AsReadOnly((images ?? Enumerable.Empty<string>()).ToArray());
+            Images = Array.AsReadOnly((images ?? Enumerable.Empty<string>())
+                .Where(IsGalleryImageUrl).Distinct(StringComparer.Ordinal).ToArray());
 
             var stableVersions = (minecraftVersions ?? Enumerable.Empty<string>()).Where(version => Regex.IsMatch(version ?? string.Empty, @"^\d+\.\d+(?:\.\d+)?$")).ToArray();
             MinecraftVersions = Labels(Enumerable.Reverse(stableVersions.Length > 0 ? stableVersions : minecraftVersions ?? Enumerable.Empty<string>()));
@@ -49,6 +50,15 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.AddonsRepositories
             return new AddonPageData(addon.Description, null,
                 string.IsNullOrWhiteSpace(addon.GameVersion) ? null : new[] { addon.GameVersion },
                 addon.DisplayModloaders, addon.Categories?.Select(category => category.Name));
+        }
+
+        /// <summary>
+        /// Only HTTPS image URLs without embedded credentials are accepted from addon providers.
+        /// </summary>
+        private static bool IsGalleryImageUrl(string? value)
+        {
+            return Uri.TryCreate(value, UriKind.Absolute, out var uri) &&
+                uri.Scheme == Uri.UriSchemeHttps && string.IsNullOrEmpty(uri.UserInfo);
         }
 
         private static IReadOnlyList<string> Labels(IEnumerable<string> values)

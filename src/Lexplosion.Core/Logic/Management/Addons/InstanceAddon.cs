@@ -5,6 +5,7 @@ using System.Net;
 using System.Threading;
 using System.Threading.Tasks;
 using Lexplosion.Logic.Objects.Modrinth;
+using Lexplosion.Logic.Objects.Curseforge;
 using Lexplosion.Logic.FileSystem;
 using Lexplosion.Logic.Objects;
 using Lexplosion.Tools;
@@ -244,6 +245,16 @@ namespace Lexplosion.Logic.Management.Addons
 			_projectId = projectId;
 			_modpackInfo = modpackInfo;
 			_gameVersion = modpackInfo.GameVersion.Id;
+		}
+
+		/// <summary>
+		/// Returns the CurseForge project metadata, or null for other providers.
+		/// </summary>
+		public Task<CurseforgeAddonInfo?> GetCurseforgeProjectInfoAsync()
+		{
+			return _addonPrototype is CurseforgeAddon addon
+				? addon.GetProjectInfoAsync()
+				: Task.FromResult<CurseforgeAddonInfo?>(null);
 		}
 
 		public Task<ModrinthProjectInfo> GetModrinthProjectInfoAsync()

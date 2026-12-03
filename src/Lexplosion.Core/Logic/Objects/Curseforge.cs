@@ -166,6 +166,7 @@ namespace Lexplosion.Logic.Objects.Curseforge
 
 		public List<CurseforgeFileInfo> latestFiles;
 		public List<GameVersionAddon> latestFilesIndexes;
+		public List<Attachment> screenshots;
 	}
 
 	public class CurseforgeFileInfo
