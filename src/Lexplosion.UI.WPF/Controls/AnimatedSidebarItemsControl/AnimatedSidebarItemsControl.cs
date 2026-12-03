@@ -19,6 +19,7 @@ namespace Lexplosion.UI.WPF.Controls
         private TranslateTransform _position;
         private bool _positionInitialized;
         private bool _updatePending;
+        private DefaultMainMenuTabItem _selectedItem;
 
         static AnimatedSidebarItemsControl()
         {
@@ -48,6 +49,7 @@ namespace Lexplosion.UI.WPF.Controls
         {
             CancelMotion();
             _positionInitialized = false;
+            _selectedItem = null;
         }
 
         public override void OnApplyTemplate()
@@ -63,6 +65,7 @@ namespace Lexplosion.UI.WPF.Controls
                 _caret.RenderTransform = _position;
             }
             _positionInitialized = false;
+            _selectedItem = null;
             QueuePositionUpdate();
         }
 
@@ -75,6 +78,7 @@ namespace Lexplosion.UI.WPF.Controls
             // RadioButton.Checked is raised before its TwoWay binding finishes
             // updating the selected ViewModel. Start the caret on this input
             // event instead of queuing it behind page layout and DataTemplates.
+            _selectedItem = selected;
             bool canMoveNow = IsLoaded && selected.ActualHeight > 0 && _position != null;
             if (canMoveNow)
                 MoveCaret(selected, true);
@@ -91,6 +95,16 @@ namespace Lexplosion.UI.WPF.Controls
                 _updatePending = false;
                 if (!IsLoaded) return;
 
+                if (_selectedItem != null && _selectedItem.IsChecked == true &&
+                    _selectedItem.IsLoaded && IsAncestorOf(_selectedItem))
+                {
+                    if (_selectedItem.ActualHeight > 0)
+                        MoveCaret(_selectedItem, _positionInitialized);
+
+                    return;
+                }
+
+                _selectedItem = null;
                 foreach (var item in Items)
                 {
                     var container = ItemContainerGenerator.ContainerFromItem(item);
@@ -98,8 +112,9 @@ namespace Lexplosion.UI.WPF.Controls
                     var selected = FindSelectedItem(container);
                     if (selected == null) continue;
 
+                    _selectedItem = selected;
                     if (selected.ActualHeight > 0)
-                        MoveCaret(selected, false);
+                        MoveCaret(selected, _positionInitialized);
                     return;
                 }
 

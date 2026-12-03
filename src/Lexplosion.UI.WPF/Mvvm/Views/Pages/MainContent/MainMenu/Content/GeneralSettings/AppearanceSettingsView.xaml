@@ -75,128 +75,129 @@
         </Style>
 
         <DataTemplate DataType="{x:Type objects:Theme}">
-            <RadioButton
-                Margin="0,8,8,0"
-                Background="{DynamicResource SecondarySolidColorBrush}"
-                BorderBrush="{DynamicResource SeparateSolidColorBrush}"
-                GroupName="ThemeSelector"
-                IsChecked="{Binding IsSelected}"
-                Style="{StaticResource ThemeRadioButton}">
-                <Grid Margin="16,16,0,0">
+            <Viewbox Margin="0,8,8,0" Stretch="Uniform" StretchDirection="DownOnly" HorizontalAlignment="Left">
+                <RadioButton
+                    Background="{DynamicResource SecondarySolidColorBrush}"
+                    BorderBrush="{DynamicResource SeparateSolidColorBrush}"
+                    GroupName="ThemeSelector"
+                    IsChecked="{Binding IsSelected}"
+                    Style="{StaticResource ThemeRadioButton}">
+                    <Grid Margin="16,16,0,0">
 
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="0.4*" />
-                        <ColumnDefinition Width="*" />
-                    </Grid.ColumnDefinitions>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="0.4*" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
 
-                    <!--  Background  -->
-                    <Border
-                        Grid.ColumnSpan="2"
-                        Background="{Binding PrimaryBrush}"
-                        BorderBrush="{Binding SeparateBrush}"
-                        BorderThickness="1,1,0,0"
-                        CornerRadius="5,0,0,0" />
+                        <!--  Background  -->
+                        <Border
+                            Grid.ColumnSpan="2"
+                            Background="{Binding PrimaryBrush}"
+                            BorderBrush="{Binding SeparateBrush}"
+                            BorderThickness="1,1,0,0"
+                            CornerRadius="5,0,0,0" />
 
-                    <!--  Left Panel  -->
-                    <Border BorderBrush="{Binding SeparateBrush}" BorderThickness="0,0,1,0">
+                        <!--  Left Panel  -->
+                        <Border BorderBrush="{Binding SeparateBrush}" BorderThickness="0,0,1,0">
 
-                        <StackPanel>
-                            <!--  Windows State Buttons  -->
-                            <StackPanel
-                                Margin="6"
-                                VerticalAlignment="Top"
-                                Orientation="Horizontal">
-                                <Ellipse
-                                    Width="6"
-                                    Height="6"
-                                    Margin="0,0,4,0"
-                                    Fill="Red" />
+                            <StackPanel>
+                                <!--  Windows State Buttons  -->
+                                <StackPanel
+                                    Margin="6"
+                                    VerticalAlignment="Top"
+                                    Orientation="Horizontal">
+                                    <Ellipse
+                                        Width="6"
+                                        Height="6"
+                                        Margin="0,0,4,0"
+                                        Fill="Red" />
 
-                                <Ellipse
-                                    Width="6"
-                                    Height="6"
-                                    Margin="0,0,4,0"
-                                    Fill="LightBlue" />
+                                    <Ellipse
+                                        Width="6"
+                                        Height="6"
+                                        Margin="0,0,4,0"
+                                        Fill="LightBlue" />
+                                </StackPanel>
+
+                                <Border
+                                    Height="20"
+                                    Margin="4,4,4,8"
+                                    Background="{Binding SecondaryBrush}"
+                                    BorderBrush="{Binding SeparateBrush}"
+                                    BorderThickness="1"
+                                    CornerRadius="2" />
+
+                                <Border
+                                    Height="10"
+                                    Margin="4,0,4,0"
+                                    Background="{Binding ActivityBrush}"
+                                    BorderBrush="{Binding SeparateBrush}"
+                                    BorderThickness="1"
+                                    CornerRadius="2"
+                                    Opacity="1" />
+
+                                <Border
+                                    Height="10"
+                                    Margin="4,4,4,0"
+                                    Background="{Binding ActivityBrush}"
+                                    BorderBrush="{Binding SeparateBrush}"
+                                    BorderThickness="1"
+                                    CornerRadius="2"
+                                    Opacity="0.7" />
+
+                                <Border
+                                    Height="10"
+                                    Margin="4,4,4,0"
+                                    Background="{Binding ActivityBrush}"
+                                    BorderBrush="{Binding SeparateBrush}"
+                                    BorderThickness="1"
+                                    CornerRadius="2"
+                                    Opacity="0.4" />
                             </StackPanel>
+                        </Border>
+
+                        <!--  Content  -->
+                        <StackPanel Grid.Column="1">
+                            <Border
+                                Width="120"
+                                Height="15"
+                                Margin="0,8,0,0"
+                                Background="{Binding SecondaryBrush}"
+                                BorderBrush="{Binding SeparateBrush}"
+                                BorderThickness="1"
+                                CornerRadius="2" />
+
 
                             <Border
-                                Height="20"
-                                Margin="4,4,4,8"
+                                Width="120"
+                                Height="24"
+                                Margin="0,8,0,0"
                                 Background="{Binding SecondaryBrush}"
                                 BorderBrush="{Binding SeparateBrush}"
                                 BorderThickness="1"
                                 CornerRadius="2" />
 
                             <Border
-                                Height="10"
-                                Margin="4,0,4,0"
-                                Background="{Binding ActivityBrush}"
+                                Width="120"
+                                Height="24"
+                                Margin="0,4,0,0"
+                                Background="{Binding SecondaryBrush}"
                                 BorderBrush="{Binding SeparateBrush}"
                                 BorderThickness="1"
-                                CornerRadius="2"
-                                Opacity="1" />
+                                CornerRadius="2" />
 
                             <Border
-                                Height="10"
-                                Margin="4,4,4,0"
-                                Background="{Binding ActivityBrush}"
+                                Width="120"
+                                Height="24"
+                                Margin="0,4,0,0"
+                                Background="{Binding SecondaryBrush}"
                                 BorderBrush="{Binding SeparateBrush}"
                                 BorderThickness="1"
-                                CornerRadius="2"
-                                Opacity="0.7" />
-
-                            <Border
-                                Height="10"
-                                Margin="4,4,4,0"
-                                Background="{Binding ActivityBrush}"
-                                BorderBrush="{Binding SeparateBrush}"
-                                BorderThickness="1"
-                                CornerRadius="2"
-                                Opacity="0.4" />
+                                CornerRadius="2" />
                         </StackPanel>
-                    </Border>
-
-                    <!--  Content  -->
-                    <StackPanel Grid.Column="1">
-                        <Border
-                            Width="120"
-                            Height="15"
-                            Margin="0,8,0,0"
-                            Background="{Binding SecondaryBrush}"
-                            BorderBrush="{Binding SeparateBrush}"
-                            BorderThickness="1"
-                            CornerRadius="2" />
-
-
-                        <Border
-                            Width="120"
-                            Height="24"
-                            Margin="0,8,0,0"
-                            Background="{Binding SecondaryBrush}"
-                            BorderBrush="{Binding SeparateBrush}"
-                            BorderThickness="1"
-                            CornerRadius="2" />
-
-                        <Border
-                            Width="120"
-                            Height="24"
-                            Margin="0,4,0,0"
-                            Background="{Binding SecondaryBrush}"
-                            BorderBrush="{Binding SeparateBrush}"
-                            BorderThickness="1"
-                            CornerRadius="2" />
-
-                        <Border
-                            Width="120"
-                            Height="24"
-                            Margin="0,4,0,0"
-                            Background="{Binding SecondaryBrush}"
-                            BorderBrush="{Binding SeparateBrush}"
-                            BorderThickness="1"
-                            CornerRadius="2" />
-                    </StackPanel>
-                </Grid>
-            </RadioButton>
+                    </Grid>
+                </RadioButton>
+            </Viewbox>
         </DataTemplate>
 
         <DataTemplate DataType="{x:Type objects:ActivityColor}">
@@ -212,36 +213,6 @@
         <ScrollViewer>
             <Border x:Name="MainBorder" Padding="32,32,32,8">
                 <StackPanel>
-
-                    <Border
-                        Margin="0,16,0,0"
-                        Padding="0,0,0,16"
-                        BorderBrush="{DynamicResource PageItemSeparatorSolidColorBrush}"
-                        BorderThickness="0,0,0,0">
-                        <StackPanel Orientation="Vertical">
-
-                            <TextBlock
-                                FontSize="16"
-                                FontWeight="Medium"
-                                Foreground="{DynamicResource PrimaryForegroundSolidColorBrush}"
-                                Text="{DynamicResource InterfaceTheme}" />
-                            <TextBlock
-                                FontSize="14"
-                                FontWeight="Medium"
-                                Foreground="{DynamicResource SecondaryForegroundSolidColorBrush}"
-                                Text="{DynamicResource ChooseTheme}" />
-
-
-                            <ItemsControl
-                                ItemsSource="{Binding Model.Themes}">
-                                <ItemsControl.ItemsPanel>
-                                    <ItemsPanelTemplate>
-                                        <WrapPanel IsItemsHost="True" />
-                                    </ItemsPanelTemplate>
-                                </ItemsControl.ItemsPanel>
-                            </ItemsControl>
-                        </StackPanel>
-                    </Border>
 
                     <Border
                         Padding="0,0,0,0"
@@ -394,6 +365,36 @@
                                 IsChecked="{Binding Model.IsSidebarBannerEnabled}"
                                 Style="{StaticResource SwitchButton}" />
                         </Grid>
+                    </Border>
+
+                    <Border
+                        Margin="0,16,0,0"
+                        Padding="0,0,0,16"
+                        BorderBrush="{DynamicResource PageItemSeparatorSolidColorBrush}"
+                        BorderThickness="0,0,0,0">
+                        <StackPanel Orientation="Vertical">
+
+                            <TextBlock
+                                FontSize="16"
+                                FontWeight="Medium"
+                                Foreground="{DynamicResource PrimaryForegroundSolidColorBrush}"
+                                Text="{DynamicResource InterfaceTheme}" />
+                            <TextBlock
+                                FontSize="14"
+                                FontWeight="Medium"
+                                Foreground="{DynamicResource SecondaryForegroundSolidColorBrush}"
+                                Text="{DynamicResource ChooseTheme}" />
+
+
+                            <ItemsControl
+                                ItemsSource="{Binding Model.Themes}">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <UniformGrid Columns="3" Rows="1" />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                            </ItemsControl>
+                        </StackPanel>
                     </Border>
 
                     <StackPanel>

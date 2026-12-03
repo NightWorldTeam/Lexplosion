@@ -23,6 +23,7 @@
     lifecycle:AsyncLoadOnVisible.Enabled="True">
 
     <UserControl.Resources>
+        <core:BindingProxy x:Key="CatalogViewModelProxy" Data="{Binding}" />
         <Style x:Key="FilterIconRadioButton" TargetType="{x:Type ListViewItem}">
             <Setter Property="DataContext" Value="{Binding}" />
             <Setter Property="Template">
@@ -62,9 +63,9 @@
             <oldinstanceform:OldInstanceForm
                 Margin="0,0,0,16"
                 InCatalog="True"
-                LogoButtonCommand="{Binding DataContext.OpenInstanceProfileMenu, RelativeSource={RelativeSource AncestorType={x:Type UserControl}}}"
+                LogoButtonCommand="{Binding Data.OpenInstanceProfileMenu, Source={StaticResource CatalogViewModelProxy}}"
                 LogoButtonCommandParameter="{Binding}"
-                OpenAddonsPageCommand="{Binding DataContext.OpenAddonsPageCommand, RelativeSource={RelativeSource AncestorType={x:Type ItemsControl}}}" />
+                OpenAddonsPageCommand="{Binding Data.OpenAddonsPageCommand, Source={StaticResource CatalogViewModelProxy}}" />
         </DataTemplate>
         <!--  Lightweight placeholders are shown only before the first result set.  -->
         <ControlTemplate x:Key="CatalogSkeletonCard" TargetType="{x:Type Control}">

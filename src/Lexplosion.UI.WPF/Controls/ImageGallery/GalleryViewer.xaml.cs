@@ -14,6 +14,7 @@ namespace Lexplosion.UI.WPF.Controls
     public partial class GalleryViewer : UserControl
     {
         private IInputElement _previousFocus;
+        private Window _owner;
         private Gallery Gallery => DataContext as Gallery;
 
         public GalleryViewer()
@@ -22,19 +23,53 @@ namespace Lexplosion.UI.WPF.Controls
             IsVisibleChanged += OnVisibilityChanged;
         }
 
+        private void OnLoaded(object sender, RoutedEventArgs e)
+        {
+            if (IsVisible)
+                AttachKeyboard();
+        }
+
+        private void OnUnloaded(object sender, RoutedEventArgs e)
+        {
+            DetachKeyboard();
+            _previousFocus = null;
+        }
+
+        private void AttachKeyboard()
+        {
+            var owner = Window.GetWindow(this);
+            if (owner == null || ReferenceEquals(_owner, owner))
+                return;
+
+            DetachKeyboard();
+            _owner = owner;
+            _owner.PreviewKeyDown += OnPreviewKeyDown;
+        }
+
+        private void DetachKeyboard()
+        {
+            if (_owner == null)
+                return;
+
+            _owner.PreviewKeyDown -= OnPreviewKeyDown;
+            _owner = null;
+        }
+
         private void OnVisibilityChanged(object sender, DependencyPropertyChangedEventArgs e)
         {
             if (IsVisible)
             {
+                AttachKeyboard();
                 _previousFocus = Keyboard.FocusedElement;
                 Dispatcher.BeginInvoke(new Action(() =>
                 {
                     if (IsVisible)
-                        Focus();
+                        Keyboard.Focus(this);
                 }), DispatcherPriority.Input);
             }
-            else if (_previousFocus != null)
+            else
             {
+                DetachKeyboard();
                 var previous = _previousFocus;
                 _previousFocus = null;
                 if (previous is UIElement element && element.IsVisible && element.IsEnabled)
@@ -44,6 +79,9 @@ namespace Lexplosion.UI.WPF.Controls
 
         private void OnPreviewKeyDown(object sender, KeyEventArgs e)
         {
+            if (!IsVisible)
+                return;
+
             switch (e.Key)
             {
                 case Key.Left:

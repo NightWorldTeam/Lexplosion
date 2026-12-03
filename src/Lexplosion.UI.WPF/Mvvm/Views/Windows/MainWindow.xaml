@@ -201,7 +201,7 @@
             <!--  Notification Dropdown  -->
             <notifications:NotificationsPanel Visibility="{Binding IsNotificationsOpened, ElementName=HeaderContainer, Mode=OneWay, Converter={converters:BooleanToVisibilityConverter}}" />
 
-            <controls:GalleryViewer x:Name="ImageViewer"
+            <controls:GalleryViewer x:Name="ImageViewer" Panel.ZIndex="1001"
                                     Visibility="{Binding HasSelectedImage, Converter={converters:BooleanToVisibilityConverter}}" />
 
             <!--  Circle Animation Block  -->

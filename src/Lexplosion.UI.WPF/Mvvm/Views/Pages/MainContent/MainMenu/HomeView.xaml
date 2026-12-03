@@ -26,6 +26,7 @@
     mc:Ignorable="d">
 
     <UserControl.Resources>
+        <core:BindingProxy x:Key="CatalogViewModelProxy" Data="{Binding Catalog}" />
         
 
         
@@ -128,9 +129,9 @@
             <oldinstanceform:OldInstanceForm
                 Margin="0,0,0,16"
                 InCatalog="True"
-                LogoButtonCommand="{Binding DataContext.Catalog.OpenInstanceProfileMenu, RelativeSource={RelativeSource AncestorType={x:Type UserControl}}}"
+                LogoButtonCommand="{Binding Data.OpenInstanceProfileMenu, Source={StaticResource CatalogViewModelProxy}}"
                 LogoButtonCommandParameter="{Binding}"
-                OpenAddonsPageCommand="{Binding DataContext.Catalog.OpenAddonsPageCommand, RelativeSource={RelativeSource AncestorType={x:Type ItemsControl}}}"
+                OpenAddonsPageCommand="{Binding Data.OpenAddonsPageCommand, Source={StaticResource CatalogViewModelProxy}}"
                 StretchToAvailableWidth="True" />
         </DataTemplate>
 
