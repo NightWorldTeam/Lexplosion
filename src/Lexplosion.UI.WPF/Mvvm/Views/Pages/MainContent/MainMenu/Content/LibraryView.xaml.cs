@@ -68,12 +68,12 @@ namespace Lexplosion.UI.WPF.Mvvm.Views.Pages.MainContent.MainMenu
 
         private void OnVisibilityChanged(object sender, DependencyPropertyChangedEventArgs e)
         {
-            if (!IsLoaded || !IsVisible || _viewModel?.IsScrollToEnd != true)
+            if (!IsLoaded || !IsVisible || (_scrollRestored && _viewModel?.IsScrollToEnd != true))
                 return;
 
             Dispatcher.BeginInvoke(new Action(() =>
             {
-                if (IsLoaded && IsVisible && _viewModel?.IsScrollToEnd == true)
+                if (IsLoaded && IsVisible)
                     OnInstanceListLoaded(InstanceList, null);
             }), DispatcherPriority.Background);
         }
@@ -124,6 +124,9 @@ namespace Lexplosion.UI.WPF.Mvvm.Views.Pages.MainContent.MainMenu
 #if DEBUG
             using var trace = UiDebugTrace.Measure("library.items-loaded", 3);
 #endif
+            if (!IsVisible)
+                return;
+
 			Runtime.DebugWrite($"OnInstanceListLoaded", color: System.ConsoleColor.Red);
 			if (InstanceList.Items.Count > 0)
 			{

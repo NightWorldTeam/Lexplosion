@@ -83,6 +83,9 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.MainContent
         {
             get => _searchText; set
             {
+                if (string.Equals(_searchText ?? string.Empty, value ?? string.Empty, StringComparison.Ordinal))
+                    return;
+
                 _searchText = value;
                 OnFilterChanged();
             }
@@ -96,6 +99,9 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.MainContent
         {
             get => _groupSearchText; set
             {
+                if (string.Equals(_groupSearchText ?? string.Empty, value ?? string.Empty, StringComparison.Ordinal))
+                    return;
+
                 _groupSearchText = value;
                 OnGroupsFilterChanged();
             }

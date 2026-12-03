@@ -1,12 +1,17 @@
 ﻿using Lexplosion.UI.WPF.Core;
 using Lexplosion.UI.WPF.Core.Animations;
+using Lexplosion.UI.WPF.Core.Tools;
+using Lexplosion.UI.WPF.Mvvm.Models.Mvvm.InstanceModel;
 using Lexplosion.UI.WPF.Mvvm.ViewModels.MainContent.MainMenu;
 using System;
 using System.ComponentModel;
+using System.Linq;
+using System.Threading;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Media.Animation;
+using System.Windows.Threading;
 
 namespace Lexplosion.UI.WPF.Mvvm.Views.Pages.MainContent.MainMenu
 {
@@ -28,6 +33,7 @@ namespace Lexplosion.UI.WPF.Mvvm.Views.Pages.MainContent.MainMenu
         private Grid _cachedPages;
         private UserControl _catalogView;
         private LibraryView _libraryView;
+        private MainMenuLayoutViewModel _preparingLibrary;
 
         public object DisplayedContent
         {
@@ -84,6 +90,7 @@ namespace Lexplosion.UI.WPF.Mvvm.Views.Pages.MainContent.MainMenu
             _cachedPages = null;
             _catalogView = null;
             _libraryView = null;
+            _preparingLibrary = null;
 
             _observedModel = model;
             if (_observedModel != null)
@@ -132,6 +139,9 @@ namespace Lexplosion.UI.WPF.Mvvm.Views.Pages.MainContent.MainMenu
             }
 
             AutomationProperties.SetName(MainContent, _selectedContent?.GetType().Name ?? string.Empty);
+
+            if (content is CatalogViewModel || content is HomeViewModel)
+                PrepareLibraryWhenIdle();
         }
 
         /// <summary>
@@ -143,13 +153,7 @@ namespace Lexplosion.UI.WPF.Mvvm.Views.Pages.MainContent.MainMenu
         {
             if (content is LibraryViewModel library)
             {
-                if (_libraryView == null)
-                {
-                    _libraryView = new LibraryView { DataContext = library };
-                    AutomationProperties.SetAutomationId(_libraryView, "qa.page.library");
-                }
-
-                return ShowCachedPage(_libraryView);
+                return ShowCachedPage(GetLibraryView(library));
             }
 
             if (content is CatalogViewModel || content is HomeViewModel)
@@ -169,6 +173,68 @@ namespace Lexplosion.UI.WPF.Mvvm.Views.Pages.MainContent.MainMenu
             }
 
             return content;
+        }
+
+        private LibraryView GetLibraryView(LibraryViewModel model)
+        {
+            if (_libraryView == null)
+            {
+#if DEBUG
+                using var trace = UiDebugTrace.Measure("library.create-view", 3);
+#endif
+                _libraryView = new LibraryView { DataContext = model };
+                AutomationProperties.SetAutomationId(_libraryView, "qa.page.library");
+            }
+
+            return _libraryView;
+        }
+
+        /// <summary>
+        /// Prepares the first library viewport after the catalog has rendered,
+        /// rather than competing with the user's first navigation animation.
+        /// A user selection always takes precedence over speculative preparation.
+        /// </summary>
+        private async void PrepareLibraryWhenIdle()
+        {
+            var model = _observedModel;
+            if (model == null || _libraryView != null || _preparingLibrary != null)
+                return;
+
+            _preparingLibrary = model;
+            try
+            {
+                await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+                if (!CanPrepareLibrary(model))
+                    return;
+
+                var logos = model.Library.Model.InstancesCollectionViewSource.Filtered
+                    .OfType<InstanceModelBase>().Take(12).Select(instance => instance.Logo).ToArray();
+
+                await ImageTools.PrepareImagesAsync(logos, CancellationToken.None);
+                await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+                if (!CanPrepareLibrary(model))
+                    return;
+
+                var library = GetLibraryView(model.Library);
+                library.Visibility = Visibility.Hidden;
+                _cachedPages.Children.Add(library);
+            }
+            catch (Exception error)
+            {
+                Runtime.DebugWrite("Library preparation failed: " + error.GetType().Name);
+            }
+            finally
+            {
+                if (ReferenceEquals(_preparingLibrary, model))
+                    _preparingLibrary = null;
+            }
+        }
+
+        private bool CanPrepareLibrary(MainMenuLayoutViewModel model)
+        {
+            return IsLoaded && IsVisible && ReferenceEquals(_observedModel, model) &&
+                ReferenceEquals(DisplayedContent, _cachedPages) && _cachedPages != null &&
+                _libraryView == null && model.Content is CatalogViewModel;
         }
 
         private Grid ShowCachedPage(UserControl page)
@@ -198,7 +264,8 @@ namespace Lexplosion.UI.WPF.Mvvm.Views.Pages.MainContent.MainMenu
             if (!_cachedPages.Children.Contains(page))
                 _cachedPages.Children.Add(page);
 
-            _cachedPages.DataContext = page.DataContext;
+            if (!switchingInPlace)
+                _cachedPages.DataContext = page.DataContext;
 
             if (switchingInPlace && AnimationPreferences.Enabled)
             {

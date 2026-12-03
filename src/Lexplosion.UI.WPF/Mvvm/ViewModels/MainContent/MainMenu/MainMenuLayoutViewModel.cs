@@ -37,6 +37,7 @@ namespace Lexplosion.UI.WPF.Mvvm.ViewModels.MainContent.MainMenu
         public ViewModelBase Content { get; private set; }
 
         public HomeViewModel Home => _homeViewModel;
+        public LibraryViewModel Library => (LibraryViewModel)_libraryViewModel;
 
         public Action<InstanceModelBase> ToInstanceProfile { get; }
 

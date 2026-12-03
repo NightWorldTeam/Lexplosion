@@ -48,6 +48,9 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.MainContent.MainMenu
         {
             get => _selectedVersion; set
             {
+                if (Equals(_selectedVersion, value))
+                    return;
+
                 _selectedVersion = value;
                 FilterChanged?.Invoke();
                 OnPropertyChanged();
@@ -60,6 +63,9 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.MainContent.MainMenu
         {
             get => _selectedSource; set
             {
+                if (Equals(_selectedSource, value))
+                    return;
+
                 _selectedSource = value;
                 FilterChanged?.Invoke();
                 OnPropertyChanged();
@@ -71,6 +77,9 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.MainContent.MainMenu
         {
             get => _isOperatorAnd; set
             {
+                if (Equals(_isOperatorAnd, value))
+                    return;
+
                 _isOperatorAnd = value;
                 FilterChanged?.Invoke();
                 OnPropertyChanged();
