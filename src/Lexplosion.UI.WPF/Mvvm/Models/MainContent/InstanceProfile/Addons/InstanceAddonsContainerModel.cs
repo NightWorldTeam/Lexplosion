@@ -26,6 +26,7 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.MainContent.InstanceProfile
         private readonly InstanceModelBase _instanceModelBase;
         private readonly BulkObservableCollection<InstanceAddon> _addonsList = new();
         private Task _loadTask;
+        private readonly SemaphoreSlim _mutationLock = new(1, 1);
 
         private readonly Func<string> GetDirectoryPath;
         private readonly string _directoryPath;
@@ -195,7 +196,6 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.MainContent.InstanceProfile
                 {
                     var manager = AddonsManager.GetManager(_baseInstanceData, Runtime.ServicesContainer);
                     var addons = manager.GetInstalledAddons(Type).ToArray();
-                    manager.StartWathingDirecoty();
                     return (Manager: manager, Addons: addons);
                 }, cancellationToken);
 
@@ -209,6 +209,7 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.MainContent.InstanceProfile
 
                 result.Manager.AddonAdded += InstanceAddon_AddonAdded;
                 result.Manager.AddonRemoved += InstanceAddon_AddonRemoved;
+                await Task.Run(result.Manager.StartWathingDirecoty);
             }
             finally
             {
@@ -218,13 +219,11 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.MainContent.InstanceProfile
 
         private async void ImportAsync(IEnumerable<string> files)
         {
-            if (IsAddonsLoading && _loadTask?.IsCompleted == true)
-                return;
-
+            var paths = files.ToArray();
+            await _mutationLock.WaitAsync();
             try
             {
                 await EnsureLoadedAsync();
-                var paths = files.ToArray();
                 if (paths.Length > 10)
                     IsAddonsLoading = true;
 
@@ -245,6 +244,7 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.MainContent.InstanceProfile
             finally
             {
                 IsAddonsLoading = false;
+                _mutationLock.Release();
             }
         }
 
@@ -315,9 +315,7 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.MainContent.InstanceProfile
         /// </summary>
         public async void Reload()
         {
-            if (IsAddonsLoading)
-                return;
-
+            await _mutationLock.WaitAsync();
             try
             {
                 await EnsureLoadedAsync();
@@ -335,6 +333,7 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.MainContent.InstanceProfile
             finally
             {
                 IsAddonsLoading = false;
+                _mutationLock.Release();
             }
         }
 
