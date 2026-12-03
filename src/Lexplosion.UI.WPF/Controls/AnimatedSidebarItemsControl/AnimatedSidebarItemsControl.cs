@@ -10,8 +10,6 @@ using Lexplosion.UI.WPF.Core.Animations;
 #if DEBUG
 using Lexplosion.QA;
 #endif
-using Lexplosion.UI.WPF.Core.Objects;
-using Lexplosion.UI.WPF.Mvvm.ViewModels.MainContent.MainMenu;
 
 namespace Lexplosion.UI.WPF.Controls
 {
@@ -25,11 +23,8 @@ namespace Lexplosion.UI.WPF.Controls
         private int _animationVersion;
         private readonly WpfMotionTimeline _caretMotion = new WpfMotionTimeline();
         private int _pendingCaretVersion;
-        private int _coordinatedSelectionVersion;
         private double _pendingCaretTarget;
         private TranslateTransform _pendingCaretTransform;
-        private DefaultMainMenuTabItem _pendingCaretItem;
-        private LeftPanelViewModel _navigationModel;
 
         static AnimatedSidebarItemsControl()
         {
@@ -40,17 +35,8 @@ namespace Lexplosion.UI.WPF.Controls
         public AnimatedSidebarItemsControl()
         {
             AddHandler(ToggleButton.CheckedEvent, new RoutedEventHandler(OnItemChecked));
-            Loaded += (sender, args) =>
-            {
-                AttachNavigationModel(DataContext as LeftPanelViewModel);
-                QueuePositionUpdate();
-            };
+            Loaded += (sender, args) => QueuePositionUpdate();
             Unloaded += OnUnloaded;
-            DataContextChanged += (sender, args) =>
-            {
-                if (IsLoaded)
-                    AttachNavigationModel(args.NewValue as LeftPanelViewModel);
-            };
             ItemContainerGenerator.StatusChanged += (sender, args) =>
             {
                 if (ItemContainerGenerator.Status == GeneratorStatus.ContainersGenerated)
@@ -61,8 +47,6 @@ namespace Lexplosion.UI.WPF.Controls
         private void OnUnloaded(object sender, RoutedEventArgs e)
         {
             _caretMotion.Cancel();
-            CompleteCoordinatedSelection();
-            AttachNavigationModel(null);
         }
 
         public override void OnApplyTemplate()
@@ -82,15 +66,6 @@ namespace Lexplosion.UI.WPF.Controls
             QueuePositionUpdate();
         }
 
-        private void AttachNavigationModel(LeftPanelViewModel model)
-        {
-            if (ReferenceEquals(_navigationModel, model)) return;
-
-            // The selected ViewModel is published immediately. Only the WPF
-            // visual transition is deferred; cancellation must not lose a click.
-            _navigationModel = model;
-        }
-
         private void OnItemChecked(object sender, RoutedEventArgs e)
         {
             if (!(e.OriginalSource is DefaultMainMenuTabItem selected) ||
@@ -101,50 +76,10 @@ namespace Lexplosion.UI.WPF.Controls
             // updating the selected ViewModel. Start the caret on this input
             // event instead of queuing it behind page layout and DataTemplates.
             bool canMoveNow = IsLoaded && selected.ActualHeight > 0 && _position != null;
-            var coordinator = NavigationTransitionCoordinator.GetCurrent(this);
-            if (coordinator != null)
-            {
-                TimeSpan duration = TimeSpan.Zero;
-                var motion = Template?.Resources["SelectionMotion"] as DoubleAnimation;
-                if (canMoveNow && _positionInitialized && AnimationPreferences.Enabled &&
-                    motion != null && motion.Duration.HasTimeSpan)
-                    duration = motion.Duration.TimeSpan;
-
-                _coordinatedSelectionVersion = coordinator.BeginSelection(duration);
-            }
-
             if (canMoveNow)
                 MoveCaret(selected, true);
             else
                 QueuePositionUpdate();
-        }
-
-        private void CommitSelectedContent(DefaultMainMenuTabItem selected)
-        {
-            // Main-menu content is now published immediately by the selection
-            // model; the WPF coordinator handles when it appears on screen.
-            if (NavigationTransitionCoordinator.GetCurrent(this) != null)
-                return;
-
-            if (!(selected.DataContext is LeftPanelMenuItem item)) return;
-
-            // Queue page creation below render/input priority once movement starts.
-            // Waiting for Completed added 260 ms of dead time before content appeared.
-            var model = _navigationModel;
-            Dispatcher.BeginInvoke(new Action(() =>
-            {
-                if (!IsLoaded || !ReferenceEquals(model, _navigationModel))
-                    return;
-
-#if DEBUG
-                UiDebugTrace.Navigate(item.Content);
-                if (PerformanceTelemetry.Enabled && item.Content != null)
-                    PerformanceTelemetry.Record("navigation.sidebar." +
-                        item.Content.GetType().Name, 0);
-                using (UiDebugTrace.Measure("sidebar.commit", 3))
-#endif
-                    model?.CommitSelection(item);
-            }), DispatcherPriority.Background);
         }
 
         private void QueuePositionUpdate()
@@ -217,8 +152,7 @@ namespace Lexplosion.UI.WPF.Controls
                 _position.BeginAnimation(TranslateTransform.YProperty, null);
                 _position.Y = target;
                 _positionInitialized = true;
-                CompleteCoordinatedSelection();
-                CommitSelectedContent(selected);
+
                 return;
             }
 
@@ -228,8 +162,7 @@ namespace Lexplosion.UI.WPF.Controls
             _position.Y = current;
             if (Math.Abs(current - target) < 0.5)
             {
-                CompleteCoordinatedSelection();
-                CommitSelectedContent(selected);
+
                 return;
             }
 
@@ -238,8 +171,7 @@ namespace Lexplosion.UI.WPF.Controls
             if (animation == null)
             {
                 _position.Y = target;
-                CompleteCoordinatedSelection();
-                CommitSelectedContent(selected);
+
                 return;
             }
 
@@ -247,7 +179,7 @@ namespace Lexplosion.UI.WPF.Controls
             motion.To = target;
             _pendingCaretTransform = _position;
             _pendingCaretTarget = target;
-            _pendingCaretItem = selected;
+
             _pendingCaretVersion = ++_animationVersion;
             _caretMotion.Add(_position, TranslateTransform.YProperty, motion);
             _caretMotion.Begin(this, OnCaretMotionCompleted);
@@ -267,15 +199,8 @@ namespace Lexplosion.UI.WPF.Controls
             if (PerformanceTelemetry.Enabled)
                 PerformanceTelemetry.Record("navigation.sidebar.motion.completed", 0);
 #endif
-            CompleteCoordinatedSelection();
-            CommitSelectedContent(_pendingCaretItem);
+
         }
 
-        private void CompleteCoordinatedSelection()
-        {
-            var coordinator = NavigationTransitionCoordinator.GetCurrent(this);
-            if (coordinator != null)
-                coordinator.CompleteSelection(_coordinatedSelectionVersion);
-        }
     }
 }
