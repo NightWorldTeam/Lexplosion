@@ -129,15 +129,23 @@ namespace Lexplosion.Tests
                 window.UpdateLayout();
                 var image = (Image)control.FindName("PreviewImage");
                 var previous = (Image)control.FindName("PreviousImage");
+                var loadingPanel = (FrameworkElement)control.FindName("LoadingPanel");
+                var spinner = (FrameworkElement)control.FindName("Spinner");
 
                 control.ImageData = CreateImage(100);
+                Assert.That(loadingPanel.Visibility, Is.EqualTo(Visibility.Visible));
+                Assert.That(spinner.Visibility, Is.EqualTo(Visibility.Visible));
                 WaitUntil(() => image.Source is BitmapSource bitmap && bitmap.PixelWidth == 100);
                 var original = image.Source;
 
                 control.ImageData = CreateImage(200);
                 Assert.That(image.Source, Is.SameAs(original));
+                Assert.That(loadingPanel.Visibility, Is.EqualTo(Visibility.Collapsed));
+                Assert.That(spinner.Visibility, Is.EqualTo(Visibility.Collapsed));
+
                 control.ImageData = CreateImage(300);
                 Assert.That(image.Source, Is.SameAs(original));
+                Assert.That(loadingPanel.Visibility, Is.EqualTo(Visibility.Collapsed));
 
                 WaitUntil(() => image.Source is BitmapSource bitmap && bitmap.PixelWidth == 300);
 

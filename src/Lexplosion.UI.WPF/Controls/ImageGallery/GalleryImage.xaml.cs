@@ -96,9 +96,11 @@ namespace Lexplosion.UI.WPF.Controls
             var width = DecodeWidth;
 
             ErrorText.Visibility = Visibility.Collapsed;
-            LoadingPanel.Visibility = Visibility.Visible;
-            Spinner.Visibility = width == 0 ? Visibility.Visible : Visibility.Collapsed;
-            Spinner.IsActive = width == 0;
+            bool showLoading = PreviewImage.Source == null;
+            LoadingPanel.Visibility = showLoading ? Visibility.Visible : Visibility.Collapsed;
+            bool showSpinner = showLoading && width == 0;
+            Spinner.Visibility = showSpinner ? Visibility.Visible : Visibility.Collapsed;
+            Spinner.IsActive = showSpinner;
 
             try
             {
