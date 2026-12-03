@@ -1,5 +1,5 @@
 ﻿<UserControl
-    x:Class="Lexplosion.UI.WPF.Mvvm.Views.Pages.MainContent.MainMenu.FriendsViewModel"
+    x:Class="Lexplosion.UI.WPF.Mvvm.Views.Pages.Profile.Friends.FriendsView"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:controls="clr-namespace:Lexplosion.UI.WPF.Controls"
@@ -9,7 +9,7 @@
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:extensions="clr-namespace:Lexplosion.UI.WPF.Extensions"
     xmlns:local="clr-namespace:Lexplosion.UI.WPF.Mvvm.Views.Pages.MainContent.MainMenu"
-    xmlns:mainmenu="clr-namespace:Lexplosion.UI.WPF.Mvvm.ViewModels.MainContent.MainMenu"
+    xmlns:mainmenu="clr-namespace:Lexplosion.UI.WPF.Mvvm.ViewModels.Profile.Friends"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:userComponents="clr-namespace:Lexplosion.UI.WPF.ViewComponents.Users"
     xmlns:users="clr-namespace:Lexplosion.UI.WPF.Core.Objects.Users"

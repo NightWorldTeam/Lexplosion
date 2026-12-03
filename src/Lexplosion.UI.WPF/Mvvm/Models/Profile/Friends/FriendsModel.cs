@@ -10,7 +10,7 @@ using System.Windows;
 using System.Threading.Tasks;
 using Lexplosion.Logic.Lifecycle;
 
-namespace Lexplosion.UI.WPF.Mvvm.Models.MainContent.MainMenu.Friends
+namespace Lexplosion.UI.WPF.Mvvm.Models.Profile.Friends
 {
     public sealed class FriendsModel : ViewModelBase, IAsyncLoadable
     {

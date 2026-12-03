@@ -5,6 +5,8 @@ using Lexplosion.UI.WPF.Mvvm.Models;
 using Lexplosion.UI.WPF.Mvvm.Models.Mvvm.InstanceModel;
 using Lexplosion.UI.WPF.Mvvm.ViewModels.Args;
 using Lexplosion.UI.WPF.Mvvm.ViewModels.Limited;
+using Lexplosion.UI.WPF.Mvvm.ViewModels.Profile;
+using Lexplosion.UI.WPF.Mvvm.ViewModels.Profile.Friends;
 using System;
 
 namespace Lexplosion.UI.WPF.Mvvm.ViewModels.MainContent.MainMenu
@@ -80,7 +82,13 @@ namespace Lexplosion.UI.WPF.Mvvm.ViewModels.MainContent.MainMenu
 
             Content = _catalogViewModel;
 
-            LeftPanel = new LeftPanelViewModel(appCore, ToMainMenuLayoutCommand);
+            var settings = (GeneralSettingsLayoutViewModel)_generalSettingsLayoutViewModel;
+            var accounts = (AccountsSettingsViewModel)settings.GetByTypeOfContent(typeof(AccountsSettingsViewModel)).Content;
+            var toAccountSettings = new RelayCommand(_ => OpenAccountSettings());
+            var profile = new ProfileLayoutViewModel(_friendsLayoutViewModel, ToMainMenuLayoutCommand);
+            var toFriends = new NavigateCommand<ViewModelBase>(appCore.NavigationStore, () => profile);
+
+            LeftPanel = new LeftPanelViewModel(appCore, ToMainMenuLayoutCommand, accounts.DoAccountLauncherCommand, toAccountSettings, toFriends);
             LeftPanel.SelectedItemChanged += OnLeftPanelSelectedItemChanged;
 
             ToInstanceProfile = (instanceModel) => (_libraryViewModel as LibraryViewModel)!.OpenInstanceProfileMenuCommand.Execute(instanceModel);
@@ -111,14 +119,18 @@ namespace Lexplosion.UI.WPF.Mvvm.ViewModels.MainContent.MainMenu
             OnPropertyChanged(nameof(Content));
         }
 
-        public void OpenAccountFactory() 
+        public void OpenAccountFactory()
+        {
+            OpenAccountSettings()?.OpenAccountFactoryCommand.Execute(null);
+        }
+
+        private AccountsSettingsViewModel OpenAccountSettings()
         {
             LeftPanel.GetByContentType(typeof(GeneralSettingsLayoutViewModel)).IsSelected = true;
             var generalSettingsLayout = _generalSettingsLayoutViewModel as GeneralSettingsLayoutViewModel;
             var accountsSettingsTIM = generalSettingsLayout.GetByTypeOfContent(typeof(AccountsSettingsViewModel));
             accountsSettingsTIM.IsSelected = true;
-            var accountsSettings = accountsSettingsTIM.Content as AccountsSettingsViewModel;
-            accountsSettings?.OpenAccountFactoryCommand.Execute(null);
+            return accountsSettingsTIM.Content as AccountsSettingsViewModel;
         }
 
         private void OpenCatalog() 

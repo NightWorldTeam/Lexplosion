@@ -9,7 +9,9 @@ namespace Lexplosion.Logic
 	[Serializable]
 	public class Settings
 	{
-		private string _javaPath = null;
+        public event Action<string> ValueChanged;
+
+        private string _javaPath = null;
 		public string JavaPath
 		{
 			get
@@ -80,14 +82,38 @@ namespace Lexplosion.Logic
 		public bool NavBarInLeft = true;
 		public bool IsPortableMode = false;
 
-		/// <summary>
-		/// Выполняет слияние с другим экземпляром настроек.
-		/// Если режим приоритетный, то в данном экземпляре будут заменены только пустые поля на поля из settings,
-		/// Если режим не приоритетный, то в даном экземпляре будут заменены все поля, которые в settings не пустые.
-		/// </summary>
-		/// <param name="settings">Экземпляр, с которым нужно выполнить слияние</param>
-		/// <param name="priority">Приоритетный ли режим</param>
-		public void Merge(Settings settings, bool priority = false)
+        /// <summary>
+        /// Центрирование окна на экране после масштабирования.
+        /// </summary>
+        public bool IsCenterWindowAuto = true;
+        /// <summary>
+        /// Выполняет слияние с другим экземпляром настроек.
+        /// Если режим приоритетный, то в данном экземпляре будут заменены только пустые поля на поля из settings,
+        /// Если режим не приоритетный, то в даном экземпляре будут заменены все поля, которые в settings не пустые.
+        /// Уровень масштабирования интерфейса.
+        /// </summary>
+		private double _zoomLevel;
+        public double ZoomLevel
+        {
+            get => _zoomLevel; set
+            {
+                _zoomLevel = value;
+                ValueChanged?.Invoke(nameof(ZoomLevel));
+            }
+        }
+        /// <summary>
+        /// Статус значения отвечающего работу анимаций в момент изменения масштабирования.
+        /// </summary>
+        public bool IsScalingAnimationEnabled;
+
+        /// <summary>
+        /// Выполняет слияние с другим экземпляром настроек.
+        /// Если режим приоритетный, то в данном экземпляре будут заменены только пустые поля на поля из settings,
+        /// Если режим не приоритетный, то в даном экземпляре будут заменены все поля, которые в settings не пустые.
+        /// </summary>
+        /// <param name="settings">Экземпляр, с которым нужно выполнить слияние</param>
+        /// <param name="priority">Приоритетный ли режим</param>
+        public void Merge(Settings settings, bool priority = false)
 		{
 			if (priority)
 			{
@@ -112,7 +138,8 @@ namespace Lexplosion.Logic
                 if (string.IsNullOrWhiteSpace(ThemeName)) ThemeName = settings.ThemeName;
                 if (string.IsNullOrWhiteSpace(AccentColor)) AccentColor = settings.AccentColor;
                 if (string.IsNullOrWhiteSpace(AppHeaderTemplateName)) AppHeaderTemplateName = settings.AppHeaderTemplateName;
-			}
+                if (ZoomLevel == 1) ZoomLevel = settings.ZoomLevel;
+            }
             else
             {
                 if (settings.JavaPath != null) JavaPath = settings.JavaPath;
@@ -134,13 +161,15 @@ namespace Lexplosion.Logic
                 if (!string.IsNullOrWhiteSpace(settings.ThemeName)) ThemeName = settings.ThemeName;
                 if (!string.IsNullOrWhiteSpace(settings.AccentColor)) AccentColor = settings.AccentColor;
                 if (!string.IsNullOrWhiteSpace(settings.AppHeaderTemplateName)) AppHeaderTemplateName = settings.AppHeaderTemplateName;
-				AutoLoginServer = settings.AutoLoginServer;
+                if (settings.ZoomLevel > 0) ZoomLevel = settings.ZoomLevel;
+                AutoLoginServer = settings.AutoLoginServer;
             }
 
 			NetworkDirectConnection = settings.NetworkDirectConnection;
 			ItIsNotShit = settings.ItIsNotShit;
 			NavBarInLeft = settings.NavBarInLeft;
 			NwClientByDefault = settings.NwClientByDefault;
+			IsScalingAnimationEnabled = settings.IsScalingAnimationEnabled;
 			DisplayPremiumBanner = settings.DisplayPremiumBanner;
 		}
 
@@ -187,6 +216,9 @@ namespace Lexplosion.Logic
 				IsPortableMode = false,
                 IsNightWorldSkinSystem = true,
                 AppHeaderTemplateName = "MacOS",
+                ZoomLevel = 1,
+                IsCenterWindowAuto = true,
+                IsScalingAnimationEnabled = true,
                 DisplayPremiumBanner = true,
             };
         }

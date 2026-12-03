@@ -12,6 +12,7 @@ using Lexplosion.UI.WPF.Mvvm.Models.Mvvm.InstanceModel;
 using Lexplosion.UI.WPF.Mvvm.ViewModels.MainContent.MainMenu;
 using Lexplosion.UI.WPF.Mvvm.ViewModels.Modal;
 using Lexplosion.UI.WPF.Mvvm.ViewModels.ModalFactory;
+using Lexplosion.UI.WPF.Mvvm.ViewModels.Profile;
 using Lexplosion.UI.WPF.Mvvm.Views.Windows;
 using Lexplosion.UI.WPF.Stores;
 using Lexplosion.UI.WPF.TrayMenu;
@@ -21,7 +22,6 @@ using System.Collections.ObjectModel;
 using System.Diagnostics;
 using System.Linq;
 using System.Windows.Input;
-
 
 namespace Lexplosion.UI.WPF.Mvvm.ViewModels
 {
@@ -111,6 +111,9 @@ namespace Lexplosion.UI.WPF.Mvvm.ViewModels
         #endregion Commands
 
 
+        public ICommand ViewProfileCommand { get; }
+
+
         #region Constructors
 
 
@@ -152,6 +155,8 @@ namespace Lexplosion.UI.WPF.Mvvm.ViewModels
                     _mainMenuLayoutViewModel.OpenAccountFactory));
 
             ToMainMenu = new NavigateCommand<ViewModelBase>(NavigationStore, () => _mainMenuLayoutViewModel);
+
+            ViewProfileCommand = _mainMenuLayoutViewModel.LeftPanel.ViewFriendsCommand;
 
             InitTrayComponents();
             RuntimeApp.TrayMenuElementClicked += InitTrayComponents;
@@ -271,23 +276,23 @@ namespace Lexplosion.UI.WPF.Mvvm.ViewModels
                     });
                 }
 
-                TrayComponents.Add(new TrayButton(1, (string)resources("TrayHideLauncher"), RuntimeApp.CloseMainWindow)
+                TrayComponents.Add(new TrayButton(1, (string)resources["TrayHideLauncher"], RuntimeApp.CloseMainWindow)
                 {
                     IsEnabled = App.Current.MainWindow?.GetType() == typeof(MainWindow)
                 });
-                TrayComponents.Add(new TrayButton(2, (string)resources("MaximizeLauncher"), RuntimeApp.ShowMainWindow)
+                TrayComponents.Add(new TrayButton(2, (string)resources["MaximizeLauncher"], RuntimeApp.ShowMainWindow)
                 {
                     IsEnabled = App.Current.MainWindow?.GetType() != typeof(MainWindow)
                 });
-                TrayComponents.Add(new TrayButton(3, (string)resources("TrayReloadMultiplayer"), LaunchGame.RebootOnlineGame)
+                TrayComponents.Add(new TrayButton(3, (string)resources["TrayReloadMultiplayer"], LaunchGame.RebootOnlineGame)
                 {
                     IsEnabled = Account.ActiveAccount != null && Account.ActiveAccount.AccountType == AccountType.NightWorld
                 });
-                TrayComponents.Add(new TrayButton(4, (string)resources("ContactSupport"), ContentSupport)
+                TrayComponents.Add(new TrayButton(4, (string)resources["ContactSupport"], ContentSupport)
                 {
                     IsEnabled = true
                 });
-                TrayComponents.Add(new TrayButton(5, (string)resources("Close"), Runtime.KillApp)
+                TrayComponents.Add(new TrayButton(5, (string)resources["Close"], Runtime.KillApp)
                 {
                     IsEnabled = true
                 });

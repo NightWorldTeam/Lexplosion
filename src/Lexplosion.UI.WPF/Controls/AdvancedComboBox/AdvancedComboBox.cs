@@ -1,7 +1,7 @@
 ﻿using System.Windows;
 using System.Windows.Controls;
 
-namespace Lexplosion.UI.WPF.Controls.AdvancedComboBox
+namespace Lexplosion.UI.WPF.Controls
 {
     public class AdvancedComboBox : ComboBox
     {
@@ -10,7 +10,7 @@ namespace Lexplosion.UI.WPF.Controls.AdvancedComboBox
             new FrameworkPropertyMetadata());
 
 
-        public bool IsLoading 
+        public bool IsLoading
         {
             get => (bool)GetValue(IsLoadingProperty);
             set => SetValue(IsLoadingProperty, value);
@@ -20,7 +20,7 @@ namespace Lexplosion.UI.WPF.Controls.AdvancedComboBox
         #region Constructors
 
 
-        static AdvancedComboBox() 
+        static AdvancedComboBox()
         {
             DefaultStyleKeyProperty.OverrideMetadata(typeof(AdvancedComboBox), new FrameworkPropertyMetadata(typeof(AdvancedComboBox)));
         }

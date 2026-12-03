@@ -6,6 +6,8 @@
     xmlns:authviewmodels="clr-namespace:Lexplosion.UI.WPF.Mvvm.ViewModels.Authorization"
     xmlns:authviews="clr-namespace:Lexplosion.UI.WPF.Mvvm.Views.Pages.Authorization"
     xmlns:converters="clr-namespace:Lexplosion.UI.WPF.Core.Converters"
+    xmlns:friendsViewModels="clr-namespace:Lexplosion.UI.WPF.Mvvm.ViewModels.Profile.Friends"
+    xmlns:friendsViews="clr-namespace:Lexplosion.UI.WPF.Mvvm.Views.Pages.Profile.Friends"
     xmlns:instanceTransferView="clr-namespace:Lexplosion.UI.WPF.Mvvm.Views.Modal.InstanceTransfer"
     xmlns:instanceTransferViewModel="clr-namespace:Lexplosion.UI.WPF.Mvvm.ViewModels.Modal.InstanceTransfer"
     xmlns:instanceprofileview="clr-namespace:Lexplosion.UI.WPF.Mvvm.Views.Pages.MainContent.InstanceProfile"
@@ -18,6 +20,8 @@
     xmlns:newshub="clr-namespace:Lexplosion.UI.WPF.Mvvm.ViewModels.MainContent.NewsHub"
     xmlns:newshubview="clr-namespace:Lexplosion.UI.WPF.Mvvm.Views.Pages.MainContent.NewsHub"
     xmlns:pages="clr-namespace:Lexplosion.UI.WPF.Mvvm.Views.Pages"
+    xmlns:profile="clr-namespace:Lexplosion.UI.WPF.Mvvm.ViewModels.Profile"
+    xmlns:profile1="clr-namespace:Lexplosion.UI.WPF.Mvvm.Views.Pages.Profile"
     xmlns:s="clr-namespace:System;assembly=mscorlib"
     xmlns:serverprofile="clr-namespace:Lexplosion.UI.WPF.Mvvm.ViewModels.MainContent.ServerProfile"
     xmlns:serverprofileview="clr-namespace:Lexplosion.UI.WPF.Mvvm.Views.Pages.MainContent.ServerProfile"
@@ -90,17 +94,17 @@
     </DataTemplate>
 
     <!--  Friends  -->
-    <DataTemplate DataType="{x:Type mainmenuvm:FriendsLayoutViewModel}">
-        <mainmenuview:FriendsLayoutViewModel />
+    <DataTemplate DataType="{x:Type friendsViewModels:FriendsLayoutViewModel}">
+        <friendsViews:FriendsLayoutView />
     </DataTemplate>
-    <DataTemplate DataType="{x:Type mainmenuvm:FriendsViewModel}">
-        <mainmenuview:FriendsViewModel />
+    <DataTemplate DataType="{x:Type friendsViewModels:FriendsViewModel}">
+        <friendsViews:FriendsView />
     </DataTemplate>
-    <DataTemplate DataType="{x:Type mainmenuvm:FriendRequestsViewModel}">
-        <mainmenuview:FriendsRequestsView />
+    <DataTemplate DataType="{x:Type friendsViewModels:FriendRequestsViewModel}">
+        <friendsViews:FriendsRequestsView />
     </DataTemplate>
-    <DataTemplate DataType="{x:Type mainmenuvm:FindFriendsViewModel}">
-        <mainmenuview:FindFriendsView />
+    <DataTemplate DataType="{x:Type friendsViewModels:FindFriendsViewModel}">
+        <friendsViews:FindFriendsView />
     </DataTemplate>
 
 
@@ -294,5 +298,25 @@
     </DataTemplate>
     <DataTemplate DataType="{x:Type newshub:NewsArticleViewModel}">
         <newshubview:NewsArticleView />
+    </DataTemplate>
+
+
+    <!--    -->
+    <!--  Profile  -->
+    <!--    -->
+    <DataTemplate DataType="{x:Type profile:ProfileLayoutViewModel}">
+        <profile1:ProfileLayoutView />
+    </DataTemplate>
+    <DataTemplate DataType="{x:Type profile:ProfileViewModel}">
+        <profile1:ProfileView />
+    </DataTemplate>
+    <DataTemplate DataType="{x:Type profile:ProfileSettingsViewModel}">
+        <profile1:ProfileSettingsView />
+    </DataTemplate>
+    <DataTemplate DataType="{x:Type profile:ProfilePurchasesViewModel}">
+        <profile1:ProfilePurchasesView />
+    </DataTemplate>
+    <DataTemplate DataType="{x:Type profile:ProfileCosmeticsViewModel}">
+        <profile1:ProfileCosmeticsView />
     </DataTemplate>
 </ResourceDictionary>

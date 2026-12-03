@@ -1,14 +1,14 @@
 ﻿using Lexplosion.UI.WPF.Commands;
 using Lexplosion.UI.WPF.Core;
 using Lexplosion.UI.WPF.Core.Objects.Users;
-using Lexplosion.UI.WPF.Mvvm.Models.MainContent.MainMenu.Friends;
+using Lexplosion.UI.WPF.Mvvm.Models.Profile.Friends;
 using System.Diagnostics;
 using System.Windows.Input;
 using System.Threading;
 using System.Threading.Tasks;
 using Lexplosion.Logic.Lifecycle;
 
-namespace Lexplosion.UI.WPF.Mvvm.ViewModels.MainContent.MainMenu
+namespace Lexplosion.UI.WPF.Mvvm.ViewModels.Profile.Friends
 {
     public sealed class FriendsViewModel : ViewModelBase, IRefreshable, IAsyncLoadable
     {

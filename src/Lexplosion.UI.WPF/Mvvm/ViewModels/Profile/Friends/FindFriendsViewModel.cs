@@ -1,10 +1,10 @@
 ﻿using Lexplosion.UI.WPF.Commands;
 using Lexplosion.UI.WPF.Core;
 using Lexplosion.UI.WPF.Core.Objects.Users;
-using Lexplosion.UI.WPF.Mvvm.Models.MainContent.MainMenu.Friends;
+using Lexplosion.UI.WPF.Mvvm.Models.Profile.Friends;
 using System.Windows.Input;
 
-namespace Lexplosion.UI.WPF.Mvvm.ViewModels.MainContent.MainMenu
+namespace Lexplosion.UI.WPF.Mvvm.ViewModels.Profile.Friends
 {
     public sealed class FindFriendsViewModel : ViewModelBase, IRefreshable
     {
@@ -33,7 +33,7 @@ namespace Lexplosion.UI.WPF.Mvvm.ViewModels.MainContent.MainMenu
         }
 
         private RelayCommand _searchCommand;
-        public ICommand SearchCommand 
+        public ICommand SearchCommand
         {
             get => RelayCommand.GetCommand(ref _searchCommand, (obj) => Model.LoadUsersList(obj as string, reboot: string.IsNullOrEmpty(obj as string), isClear: true));
         }
@@ -67,7 +67,7 @@ namespace Lexplosion.UI.WPF.Mvvm.ViewModels.MainContent.MainMenu
 
         public void Refresh()
         {
-            
+
         }
     }
 }

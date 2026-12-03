@@ -6,10 +6,39 @@ using Lexplosion.UI.WPF.Core.Notifications;
 using Lexplosion.UI.WPF.Core.Services;
 using Lexplosion.UI.WPF.Stores;
 using System;
+using System.Collections;
+using System.Collections.Specialized;
 using System.Windows.Input;
 
 namespace Lexplosion.UI.WPF.Core
 {
+    public sealed class AppResources : INotifyCollectionChanged
+    {
+        private readonly IDictionary _resources;
+
+        public event NotifyCollectionChangedEventHandler CollectionChanged;
+
+        public AppResources(IDictionary resources)
+        {
+            _resources = resources ?? throw new ArgumentNullException(nameof(resources));
+        }
+
+        public object this[object key]
+        {
+            get => _resources[key];
+            set
+            {
+                var exists = _resources.Contains(key);
+                var previous = _resources[key];
+                _resources[key] = value;
+                var args = exists
+                    ? new NotifyCollectionChangedEventArgs(NotifyCollectionChangedAction.Replace, value, previous)
+                    : new NotifyCollectionChangedEventArgs(NotifyCollectionChangedAction.Add, value);
+                CollectionChanged?.Invoke(this, args);
+            }
+        }
+    }
+
     public sealed class AppCore
     {
         public event Action<GlobalLoadingArgs> GlobalLoadingStarted;
@@ -31,7 +60,7 @@ namespace Lexplosion.UI.WPF.Core
         /// <summary>
         /// Метод для получения ресурсов приложения по ключу.
         /// </summary>
-        public readonly Func<object, object> Resources;
+        public AppResources Resources { get; }
 
 
         #region Properties
@@ -62,11 +91,11 @@ namespace Lexplosion.UI.WPF.Core
         #endregion Properties
 
 
-        public AppCore(IUiDispatcher uiDispatcher, Func<object, object> getResource, Action restartApp)
+        public AppCore(IUiDispatcher uiDispatcher, AppResources resources, Action restartApp)
         {
             UiDispatcher = uiDispatcher ?? throw new ArgumentNullException(nameof(uiDispatcher));
             _restartApp = restartApp ?? throw new ArgumentNullException(nameof(restartApp));
-            Resources = getResource ?? throw new ArgumentNullException(nameof(getResource));
+            Resources = resources ?? throw new ArgumentNullException(nameof(resources));
 
             // Preserve existing consumers while they migrate to the interface.
             UIThread = UiDispatcher.Invoke;
@@ -96,7 +125,7 @@ namespace Lexplosion.UI.WPF.Core
 
             if (isProcessDescriptionKey) 
             {
-                description = Resources(processDescription) as string;
+                description = Resources[processDescription] as string;
             }
 
             GlobalLoadingStarted?.Invoke(new GlobalLoadingArgs(status, description));

@@ -4,7 +4,6 @@ using Lexplosion.Logic.Network;
 using Lexplosion.UI.WPF.Core;
 using Lexplosion.UI.WPF.Mvvm.ViewModels.Authorization;
 using System;
-using System.Windows.Forms;
 
 namespace Lexplosion.UI.WPF.Mvvm.Models.Modal
 {
@@ -13,7 +12,7 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.Modal
         private readonly Action AuthFinished;
         private readonly AppCore _appCore;
         private readonly Action _toAccountFactory;
-        private readonly AllServicesContainer _allServicesContainer = Runtime.ServicesContainer;
+        private readonly AppServiceContainer _allServicesContainer = Runtime.ServicesContainer;
 
 
         private event Action<string> MicrosoftInputTokenPassed;

@@ -1105,4 +1105,11 @@
     <s:String x:Key="ByAuthor">от</s:String>
     <s:String x:Key="RefreshCatalog">Обновить каталог</s:String>
     <s:String x:Key="CloseFilters">Закрыть фильтры</s:String>
+    <s:String x:Key="Scaling">Масштабирование</s:String>
+    <s:String x:Key="ZoomLevel">Масштабирование интерфейса</s:String>
+    <s:String x:Key="ZoomLevelDescription">Управляет уровнем масштабирования, позволяет изменять размер интерфейса</s:String>
+    <s:String x:Key="IsCenterWindowAuto">Центрирование окна</s:String>
+    <s:String x:Key="IsCenterWindowAutoDescription">Центрировать окно по центру после масштабирования</s:String>
+    <s:String x:Key="IsScalingAnimationEnabled">Анимации при масштабировании</s:String>
+    <s:String x:Key="IsScalingAnimationEnabledDescription">Вкл/Выкл анимации при масштабировании</s:String>
 </ResourceDictionary>

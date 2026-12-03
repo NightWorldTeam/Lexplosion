@@ -83,9 +83,9 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.MainContent.Content.GeneralSettings
 					if (_clientsManager.LibrarySize > 0 && newDirIsEmpty)
 					{
 						var entireDirectoryCopyModal = new ConfirmActionViewModel(
-							_appCore.Resources("DirectoryTransfer") as string,
-							string.Format(_appCore.Resources("DirectoryTransferDescription") as string),
-							_appCore.Resources("DirectoryTransferAgreeButtonText") as string,
+							_appCore.Resources["DirectoryTransfer"] as string,
+							string.Format(_appCore.Resources["DirectoryTransferDescription"] as string),
+							_appCore.Resources["DirectoryTransferAgreeButtonText"] as string,
 							(obj) =>
 							{
 								copyEntireOldDirectory = true;
@@ -97,8 +97,8 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.MainContent.Content.GeneralSettings
 							if (!copyEntireOldDirectory)
 							{
 								_appCore.NotificationService.Notify(new SimpleNotification(
-									_appCore.Resources("RestartLauncher") as string,
-									_appCore.Resources("RestartLauncherDescription") as string)
+									_appCore.Resources["RestartLauncher"] as string,
+									_appCore.Resources["RestartLauncherDescription"] as string)
 									);
 							}
 						};
@@ -108,8 +108,8 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.MainContent.Content.GeneralSettings
 					else
 					{
 						_appCore.NotificationService.Notify(new SimpleNotification(
-									_appCore.Resources("RestartLauncher") as string,
-									_appCore.Resources("RestartLauncherDescription") as string)
+									_appCore.Resources["RestartLauncher"] as string,
+									_appCore.Resources["RestartLauncherDescription"] as string)
 									);
 					}
 				}
@@ -386,8 +386,8 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.MainContent.Content.GeneralSettings
 				_appCore.MessageService.Success("SuccessDirectoryTransfer", true);
 				_appCore.SetGlobalLoadingStatus(false);
 				_appCore.NotificationService.Notify(new SimpleNotification(
-					_appCore.Resources("RestartLauncher") as string,
-					_appCore.Resources("RestartLauncherDescription") as string)
+					_appCore.Resources["RestartLauncher"] as string,
+					_appCore.Resources["RestartLauncherDescription"] as string)
 					);
 			});
 		}

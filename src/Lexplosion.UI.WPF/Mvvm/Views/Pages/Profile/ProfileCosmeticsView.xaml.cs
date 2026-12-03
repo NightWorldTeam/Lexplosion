@@ -1,22 +1,34 @@
 ﻿using Lexplosion.UI.WPF.Core.Objects.Users;
+using System;
 using System.Collections;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text;
+using System.Threading.Tasks;
+using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Data;
+using System.Windows.Documents;
+using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using System.Windows.Navigation;
+using System.Windows.Shapes;
 
-namespace Lexplosion.UI.WPF.Mvvm.Views.Pages.MainContent.MainMenu
+namespace Lexplosion.UI.WPF.Mvvm.Views.Pages.Profile
 {
     /// <summary>
-    /// Логика взаимодействия для FriendsViewModel.xaml
+    /// Interaction logic for ProfileCosmeticsView.xaml
     /// </summary>
-    public partial class FriendsViewModel : UserControl
+    public partial class ProfileCosmeticsView : UserControl
     {
-        public FriendsViewModel()
+        public ProfileCosmeticsView()
         {
             InitializeComponent();
-            var collectionViewSource = (Resources["FriendsViewSource"] as CollectionViewSource);
-            var groupBy = new PropertyGroupDescription("Status");
-            groupBy.CustomSort = new FriendStatusComparer();
-            collectionViewSource.GroupDescriptions.Add(groupBy);
+            //var collectionViewSource = (Resources["FriendsViewSource"] as CollectionViewSource);
+            //var groupBy = new PropertyGroupDescription("GroupNameKey");
+            ////groupBy.CustomSort = new FriendStatusComparer();
+            //collectionViewSource.GroupDescriptions.Add(groupBy);
         }
     }
 
