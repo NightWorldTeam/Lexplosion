@@ -309,7 +309,11 @@ namespace Lexplosion.UI.WPF.Controls
                 var queuedContent = _queuedContent;
                 _hasQueuedContent = false;
                 _queuedContent = null;
-                ShowContent(queuedContent);
+                Dispatcher.BeginInvoke(new Action(() =>
+                {
+                    if (IsLoaded && !_transitionPending && ReferenceEquals(Content, queuedContent))
+                        ShowContent(queuedContent);
+                }), DispatcherPriority.Background);
             }
         }
 

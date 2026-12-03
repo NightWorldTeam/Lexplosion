@@ -6,7 +6,6 @@ using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Threading;
 using Lexplosion.UI.WPF.Core;
-using Lexplosion.UI.WPF.Core.Animations;
 #if DEBUG
 using Lexplosion.QA;
 #endif
@@ -27,10 +26,8 @@ namespace Lexplosion.UI.WPF.Controls
         private bool _contentPending;
         private int _selectionVersion;
         private int _scheduledContentVersion = -1;
-        private readonly WpfMotionTimeline _underlineMotion = new WpfMotionTimeline();
-        private TranslateTransform _pendingLinePosition;
-        private double _pendingLineOffset;
-        private int _pendingLineVersion;
+        private ScaleTransform _lineScale;
+        private bool _lineInitialized;
 
         private TabItem _selectedTabItem;
         private bool _underlineUpdatePending;
@@ -77,8 +74,7 @@ namespace Lexplosion.UI.WPF.Controls
             (ContentControlAnimation)GetValue(EffectiveContentAnimationProperty);
 
         // SelectedContent is updated by TabControl during selection. Keep the
-        // displayed page separate so the header can finish moving before heavy
-        // content is materialized on the WPF UI thread.
+        // displayed page separate to coalesce selection and binding updates.
         private static readonly DependencyPropertyKey DisplayedContentPropertyKey =
             DependencyProperty.RegisterReadOnly(nameof(DisplayedContent), typeof(object),
                 typeof(UIUnderlineTabControl), new FrameworkPropertyMetadata(null));
@@ -133,7 +129,10 @@ namespace Lexplosion.UI.WPF.Controls
 
         private void OnUnloaded(object sender, RoutedEventArgs e)
         {
-            _underlineMotion.Cancel();
+            CancelUnderlineMotion();
+            _lineInitialized = false;
+            if (_selectedTabItem != null)
+                _selectedTabItem.SizeChanged -= OnTabItemSizeChanged;
         }
 
 
@@ -154,19 +153,23 @@ namespace Lexplosion.UI.WPF.Controls
 #if DEBUG
             using var trace = UiDebugTrace.Measure("tabs.apply-template", 3);
 #endif
-            _underlineMotion.Cancel();
+            CancelUnderlineMotion();
+            _lineInitialized = false;
             if (_selectedTabItem != null)
                 _selectedTabItem.SizeChanged -= OnTabItemSizeChanged;
 
             base.OnApplyTemplate();
 
             _line = Template.FindName(PART_LINE_NAME, this) as Border;
-            _linePosition = _line?.RenderTransform as TranslateTransform;
-            if (_linePosition?.IsFrozen == true)
+            var transform = _line?.RenderTransform as TransformGroup;
+            if (transform?.IsFrozen == true)
             {
-                _linePosition = (TranslateTransform)_linePosition.CloneCurrentValue();
-                _line.RenderTransform = _linePosition;
+                transform = transform.CloneCurrentValue();
+                _line.RenderTransform = transform;
             }
+
+            _lineScale = transform?.Children.Count == 2 ? transform.Children[0] as ScaleTransform : null;
+            _linePosition = transform?.Children.Count == 2 ? transform.Children[1] as TranslateTransform : null;
             _header = Template.FindName(PART_HEADER_NAME, this) as Border;
             if (_header != null)
                 _header.Padding = TabPanelPadding;
@@ -195,10 +198,10 @@ namespace Lexplosion.UI.WPF.Controls
                 base.OnSelectionChanged(e);
 
             if (ReferenceEquals(e.OriginalSource, this))
+            {
                 QueueContentNavigation();
-
-            // Selection can change while ItemContainerGenerator is still generating.
-            QueueUnderlineUpdate();
+                QueueUnderlineUpdate();
+            }
         }
 
         protected override void OnPropertyChanged(DependencyPropertyChangedEventArgs e)
@@ -213,8 +216,6 @@ namespace Lexplosion.UI.WPF.Controls
                 !ReferenceEquals(e.OldValue, e.NewValue))
             {
                 QueueContentNavigation();
-                // Late-arriving SelectedContent must also reach the existing
-                // Loaded-priority underline/commit path, even without a new click.
                 QueueUnderlineUpdate();
             }
         }
@@ -267,9 +268,7 @@ namespace Lexplosion.UI.WPF.Controls
             _requestedContent = requested;
             ++_selectionVersion;
             _contentPending = true;
-            if (!IsLoaded || _linePosition == null || !EnableAnimations ||
-                !AnimationPreferences.Enabled || DisplayedContent == null)
-                CommitContentNavigation(false);
+            CommitContentNavigation(IsLoaded && DisplayedContent != null);
         }
 
         private void CommitContentNavigation(bool afterAnimation)
@@ -362,8 +361,8 @@ namespace Lexplosion.UI.WPF.Controls
 
             _selectedTabItem.SizeChanged += OnTabItemSizeChanged;
             var padding = GetTemplateBorderPadding(_selectedTabItem);
-            SetUnderlineWidth(Math.Max(0, _selectedTabItem.ActualWidth - padding.Left - padding.Right));
-            MoveLine(padding.Left);
+            var width = Math.Max(0, _selectedTabItem.ActualWidth - padding.Left - padding.Right);
+            MoveLine(padding.Left, width);
             }
         }
 
@@ -385,7 +384,7 @@ namespace Lexplosion.UI.WPF.Controls
         /// <summary>
         /// Перемещает линию позиционируя её центрально относительно выбранной вкладки
         /// </summary>
-        private void MoveLine(double tabPaddingLeft)
+        private void MoveLine(double tabPaddingLeft, double width)
         {
             var sumWidth = tabPaddingLeft;
             var iterCount = 0;
@@ -410,7 +409,7 @@ namespace Lexplosion.UI.WPF.Controls
                 iterCount++;
             }
 
-            SetUnderlineOffset(sumWidth);
+            UpdateUnderlineGeometry(sumWidth, width);
         }
 
         private static void OnTabPanelPadding(DependencyObject d, DependencyPropertyChangedEventArgs e)
@@ -420,6 +419,8 @@ namespace Lexplosion.UI.WPF.Controls
             var instance = (UIUnderlineTabControl)d;
             if (instance._header != null)
                 instance._header.Padding = (Thickness)e.NewValue;
+
+            instance.QueueUnderlineUpdate();
         }
 
         private static Thickness GetTemplateBorderPadding(FrameworkElement element)
@@ -441,80 +442,60 @@ namespace Lexplosion.UI.WPF.Controls
             return new Thickness(0);
         }
 
-        private void SetUnderlineOffset(double left)
+        /// <summary>
+        /// Animates position and visual width without invalidating layout on every frame.
+        /// The base values always describe the selected tab.
+        /// </summary>
+        private void UpdateUnderlineGeometry(double left, double width)
         {
-            if (_linePosition == null)
-            {
-                _underlineMotion.Cancel();
-                CommitContentNavigation(false);
+            if (_linePosition == null || _lineScale == null || width <= 0)
                 return;
-            }
 
-            if (!EnableAnimations || !AnimationPreferences.Enabled || !IsLoaded)
-            {
-                _underlineMotion.Cancel();
-                _linePosition.BeginAnimation(TranslateTransform.XProperty, null);
-                _linePosition.X = left;
-                CommitContentNavigation(false);
+            bool animate = _lineInitialized && IsLoaded && EnableAnimations && AnimationPreferences.Enabled;
+            var destination = (double)_linePosition.GetAnimationBaseValue(TranslateTransform.XProperty);
+            if (animate && Math.Abs(destination - left) < 0.5 && Math.Abs(_line.Width - width) < 0.5)
                 return;
-            }
 
-            // RenderTransform is compositor-friendly; animating Margin forces
-            // a layout pass every frame and competes with page construction.
-            double current = _linePosition.X;
-            if (Math.Abs(current - left) < 0.5)
-            {
-                _underlineMotion.Cancel();
-                _linePosition.BeginAnimation(TranslateTransform.XProperty, null);
-                _linePosition.X = left;
-                CommitContentNavigation(true);
+            var currentLeft = _linePosition.X;
+            var currentWidth = _line.Width * _lineScale.ScaleX;
+            CancelUnderlineMotion();
+
+            _line.Width = width;
+            _lineScale.ScaleX = 1;
+            _linePosition.X = left;
+            _lineInitialized = true;
+
+            if (!animate)
                 return;
-            }
 
-            var motion = new DoubleAnimation(current, left, TimeSpan.FromMilliseconds(200))
+            var duration = TimeSpan.FromMilliseconds(200);
+            var easing = new CubicEase { EasingMode = EasingMode.EaseInOut };
+            var positionMotion = new DoubleAnimation(currentLeft, left, duration)
             {
-                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseInOut }
+                EasingFunction = easing,
+                FillBehavior = FillBehavior.Stop
+            };
+#if DEBUG
+            positionMotion.Completed += (sender, args) =>
+            {
+                if (PerformanceTelemetry.Enabled)
+                    PerformanceTelemetry.Record("navigation.tabs.motion.completed", 0);
+            };
+#endif
+            var widthMotion = new DoubleAnimation(currentWidth / width, 1, duration)
+            {
+                EasingFunction = easing,
+                FillBehavior = FillBehavior.Stop
             };
 
-            _pendingLineVersion = _selectionVersion;
-            _pendingLinePosition = _linePosition;
-            _pendingLineOffset = left;
-            _underlineMotion.Add(_linePosition, TranslateTransform.XProperty, motion);
-            _underlineMotion.Begin(this, OnUnderlineMotionCompleted);
+            _linePosition.BeginAnimation(TranslateTransform.XProperty, positionMotion, HandoffBehavior.SnapshotAndReplace);
+            _lineScale.BeginAnimation(ScaleTransform.ScaleXProperty, widthMotion, HandoffBehavior.SnapshotAndReplace);
         }
 
-        private void OnUnderlineMotionCompleted()
+        private void CancelUnderlineMotion()
         {
-            if (_pendingLineVersion != _selectionVersion ||
-                !ReferenceEquals(_linePosition, _pendingLinePosition))
-                return;
-
-            _linePosition.BeginAnimation(TranslateTransform.XProperty, null);
-            _linePosition.X = _pendingLineOffset;
-#if DEBUG
-            if (PerformanceTelemetry.Enabled)
-                PerformanceTelemetry.Record("navigation.tabs.motion.completed", 0);
-#endif
-            // Restore the sequencing from the last smooth version: do
-            // not materialize a heavy DataTemplate while the indicator moves.
-            CommitContentNavigation(true);
-        }
-
-        private void SetUnderlineWidth(double width)
-        {
-            if (_line == null) return;
-            if (!EnableAnimations || !AnimationPreferences.Enabled)
-            {
-                _line.BeginAnimation(WidthProperty, null);
-                _line.Width = width;
-                return;
-            }
-            if (width <= 0) return;
-            _line.BeginAnimation(WidthProperty, new DoubleAnimation
-            {
-                To = width,
-                Duration = TimeSpan.FromMilliseconds(200)
-            });
+            _linePosition?.BeginAnimation(TranslateTransform.XProperty, null);
+            _lineScale?.BeginAnimation(ScaleTransform.ScaleXProperty, null);
         }
 
         #endregion Private Methods
