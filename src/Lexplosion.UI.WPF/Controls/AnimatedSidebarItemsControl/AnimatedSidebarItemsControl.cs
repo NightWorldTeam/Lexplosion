@@ -20,11 +20,6 @@ namespace Lexplosion.UI.WPF.Controls
         private TranslateTransform _position;
         private bool _positionInitialized;
         private bool _updatePending;
-        private int _animationVersion;
-        private readonly WpfMotionTimeline _caretMotion = new WpfMotionTimeline();
-        private int _pendingCaretVersion;
-        private double _pendingCaretTarget;
-        private TranslateTransform _pendingCaretTransform;
 
         static AnimatedSidebarItemsControl()
         {
@@ -151,18 +146,19 @@ namespace Lexplosion.UI.WPF.Controls
             _caret.Visibility = Visibility.Visible;
             var coordinator = NavigationTransitionCoordinator.GetCurrent(this);
 
-            // A layout refresh must not interrupt an animation to the same item.
-            if (!animate && _positionInitialized && _pendingCaretTransform != null &&
-                Math.Abs(_pendingCaretTarget - target) < 0.5 && AnimationPreferences.Enabled)
-                return;
-
             var current = _position.Y;
-            CancelMotion();
+            var destination = (double)_position.GetAnimationBaseValue(TranslateTransform.YProperty);
+
+            // A layout refresh must not restart or cancel motion to the same item.
+            if (_positionInitialized && Math.Abs(destination - target) < 0.5 &&
+                AnimationPreferences.Enabled)
+                return;
 
             var animation = Template.Resources["SelectionMotion"] as DoubleAnimation;
             if (!_positionInitialized || !animate || !AnimationPreferences.Enabled ||
                 animation == null || Math.Abs(current - target) < 0.5)
             {
+                CancelMotion();
                 _position.Y = target;
                 _positionInitialized = true;
                 if (animate)
@@ -171,42 +167,30 @@ namespace Lexplosion.UI.WPF.Controls
                 return;
             }
 
-            _position.Y = current;
             var motion = (DoubleAnimation)animation.Clone();
             motion.From = current;
             motion.To = target;
+            motion.FillBehavior = FillBehavior.Stop;
 
-            // Page construction can occupy the UI thread for multiple frames.
-            // Defer only visual publication, with a bounded dispatcher deadline.
+            // The destination is the base value, so no completion callback
+            // is needed to settle the caret. Retarget from the current position.
+            _position.Y = target;
+#if DEBUG
+            motion.Completed += (sender, args) =>
+            {
+                if (PerformanceTelemetry.Enabled)
+                    PerformanceTelemetry.Record("navigation.sidebar.motion.completed", 0);
+            };
+#endif
+            _position.BeginAnimation(TranslateTransform.YProperty, motion, HandoffBehavior.SnapshotAndReplace);
+
             if (motion.Duration.HasTimeSpan)
                 coordinator?.DeferPublication(motion.Duration.TimeSpan);
-
-            _pendingCaretTransform = _position;
-            _pendingCaretTarget = target;
-            _pendingCaretVersion = _animationVersion;
-            _caretMotion.Add(_position, TranslateTransform.YProperty, motion);
-            _caretMotion.Begin(this, OnCaretMotionCompleted);
         }
 
         private void CancelMotion()
         {
-            ++_animationVersion;
-            _caretMotion.Cancel();
-            _pendingCaretTransform = null;
-        }
-
-        private void OnCaretMotionCompleted()
-        {
-            if (_position == null || !ReferenceEquals(_position, _pendingCaretTransform) ||
-                _pendingCaretVersion != _animationVersion)
-                return;
-
-            _position.Y = _pendingCaretTarget;
-            _pendingCaretTransform = null;
-#if DEBUG
-            if (PerformanceTelemetry.Enabled)
-                PerformanceTelemetry.Record("navigation.sidebar.motion.completed", 0);
-#endif
+            _position?.BeginAnimation(TranslateTransform.YProperty, null);
         }
     }
 }

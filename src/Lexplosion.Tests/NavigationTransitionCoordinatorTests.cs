@@ -110,6 +110,38 @@ namespace Lexplosion.Tests
             Assert.That(published, Is.EqualTo(new[] { "library", "settings" }));
         }
 
+        [Test]
+        public void CancellingDelayBeforeRenderDoesNotBlockLaterNavigation()
+        {
+            var published = new List<object>();
+            var coordinator = new NavigationTransitionCoordinator(Dispatcher.CurrentDispatcher, published.Add);
+            coordinator.Resume();
+            coordinator.DeferPublication(TimeSpan.FromSeconds(10));
+            coordinator.Request("catalog");
+            coordinator.Suspend();
+
+            coordinator.Request("library");
+            coordinator.Resume();
+            DrainDispatcher();
+
+            Assert.That(published, Is.EqualTo(new[] { "library" }));
+        }
+
+        [Test]
+        public void ImmediatePublicationCancelsDelayBeforeItStarts()
+        {
+            var published = new List<object>();
+            var coordinator = new NavigationTransitionCoordinator(Dispatcher.CurrentDispatcher, published.Add);
+            coordinator.Resume();
+            coordinator.DeferPublication(TimeSpan.FromSeconds(10));
+            coordinator.Request("catalog");
+            coordinator.ShowImmediately("library");
+            coordinator.Request("settings");
+            DrainDispatcher();
+
+            Assert.That(published, Is.EqualTo(new[] { "library", "settings" }));
+        }
+
         private static void DrainDispatcher()
         {
             var frame = new DispatcherFrame();

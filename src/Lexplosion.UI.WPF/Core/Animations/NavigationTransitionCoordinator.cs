@@ -17,6 +17,7 @@ namespace Lexplosion.UI.WPF.Core.Animations
 
         private readonly Dispatcher _dispatcher;
         private readonly DispatcherTimer _publicationDelay;
+        private DispatcherOperation _delayStart;
         private readonly Action<object> _publish;
         private object _displayedContent;
         private object _requestedContent;
@@ -48,14 +49,29 @@ namespace Lexplosion.UI.WPF.Core.Animations
         /// </summary>
         public void DeferPublication(TimeSpan duration)
         {
-            _publicationDelay.Stop();
+            CancelPublicationDelay();
             if (_enabled && duration > TimeSpan.Zero)
             {
-                _publicationDelay.Interval = duration;
-                _publicationDelay.Start();
+                // Let the dispatcher process pending rendering before timing
+                // the visual deferral. Navigation does not await a motion event.
+                _delayStart = _dispatcher.BeginInvoke(new Action(() =>
+                {
+                    _delayStart = null;
+                    _publicationDelay.Interval = duration;
+                    _publicationDelay.Start();
+                }), DispatcherPriority.Loaded);
             }
 
             QueuePublish();
+        }
+
+        private bool IsPublicationDeferred => _delayStart != null || _publicationDelay.IsEnabled;
+
+        private void CancelPublicationDelay()
+        {
+            _delayStart?.Abort();
+            _delayStart = null;
+            _publicationDelay.Stop();
         }
 
         private void OnPublicationDelayElapsed(object sender, EventArgs e)
@@ -73,12 +89,12 @@ namespace Lexplosion.UI.WPF.Core.Animations
         public void Suspend()
         {
             _enabled = false;
-            _publicationDelay.Stop();
+            CancelPublicationDelay();
         }
 
         public void ShowImmediately(object content)
         {
-            _publicationDelay.Stop();
+            CancelPublicationDelay();
             _hasRequest = false;
             _requestedContent = content;
             _displayedContent = content;
@@ -94,7 +110,7 @@ namespace Lexplosion.UI.WPF.Core.Animations
 
         private void QueuePublish()
         {
-            if (!_enabled || !_hasRequest || _publishScheduled || _publicationDelay.IsEnabled)
+            if (!_enabled || !_hasRequest || _publishScheduled || IsPublicationDeferred)
                 return;
 
             _publishScheduled = true;
@@ -104,7 +120,7 @@ namespace Lexplosion.UI.WPF.Core.Animations
         private void PublishLatest()
         {
             _publishScheduled = false;
-            if (!_enabled || !_hasRequest || _publicationDelay.IsEnabled)
+            if (!_enabled || !_hasRequest || IsPublicationDeferred)
                 return;
 
             _hasRequest = false;
