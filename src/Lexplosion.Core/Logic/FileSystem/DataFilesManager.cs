@@ -443,28 +443,61 @@ namespace Lexplosion.Logic.FileSystem
             return data;
         }
 
-        private T TryGetFile<T>(string instanceId, string fileName, string oldFileName)
+        /// <summary>
+        /// Читает текущий файл и при необходимости переносит проверенный файл старого формата.
+        /// При ошибке доступа текущий файл не заменяется.
+        /// </summary>
+        private T TryGetFile<T>(string instanceId, string fileName, string oldFileName, Func<T, bool> isValid = null) where T : class
         {
             string filePath = _withDirectory.GetInstancePath(instanceId) + fileName;
-
-            var data = GetFile<T>(filePath);
-            if (data == null)
+            lock (_fileLock)
             {
-                string oldFilePath = _withDirectory.GetInstancePath(instanceId) + oldFileName;
-                data = GetFile<T>(oldFilePath);
-                if (data == null) return default(T);
-
                 try
                 {
-                    File.Move(oldFilePath, filePath);
+                    // Ошибка доступа к новому файлу не является основанием для миграции старых данных.
+                    string content = ReadFile(filePath);
+                    T data = null;
+                    if (content != null)
+                    {
+                        try
+                        {
+                            data = JsonConvert.DeserializeObject<T>(content);
+                        }
+                        catch (JsonException ex)
+                        {
+                            Runtime.DebugWrite("Повреждён файл " + filePath + ": " + ex);
+                        }
+                    }
+
+                    if (data != null && isValid?.Invoke(data) != false)
+                        return data;
+
+                    string oldFilePath = _withDirectory.GetInstancePath(instanceId) + oldFileName;
+                    data = GetFile<T>(oldFilePath);
+                    if (data == null || isValid?.Invoke(data) == false)
+                        return data;
+
+                    try
+                    {
+                        // Переносим файл целиком, чтобы сохранить неизвестные поля и прежнее содержимое.
+                        if (content != null)
+                            File.Replace(oldFilePath, filePath, filePath + ".migration.bak");
+                        else
+                            File.Move(oldFilePath, filePath);
+                    }
+                    catch (Exception ex)
+                    {
+                        Runtime.DebugWrite("Не удалось перенести файл " + filePath + ": " + ex);
+                    }
+
+                    return data;
                 }
                 catch (Exception ex)
                 {
-                    Runtime.DebugWrite("Exception " + ex);
+                    Runtime.DebugWrite("Не удалось прочитать файл " + filePath + ": " + ex);
+                    return null;
                 }
             }
-
-            return data;
         }
 
         public InstalledAddonsFormat GetInstalledAddons(string instanceId)
@@ -481,55 +514,7 @@ namespace Lexplosion.Logic.FileSystem
 
         public InstancePlatformData GetPlatfromData(string instanceId)
         {
-            string filePath = _withDirectory.GetInstancePath(instanceId) + INSTANCE_PLATFORM_DATA_FILE;
-            lock (_fileLock)
-            {
-                try
-                {
-                    // Ошибка доступа к новому файлу не является основанием для миграции старых данных.
-                    string content = ReadFile(filePath);
-                    InstancePlatformData data = null;
-                    if (content != null)
-                    {
-                        try
-                        {
-                            data = JsonConvert.DeserializeObject<InstancePlatformData>(content);
-                        }
-                        catch (JsonException ex)
-                        {
-                            Runtime.DebugWrite("Повреждены данные платформы сборки " + instanceId + ": " + ex);
-                        }
-                    }
-
-                    if (IsValidPlatformData(data))
-                        return data;
-
-                    string oldFilePath = _withDirectory.GetInstancePath(instanceId) + INSTANCE_PLATFORM_DATA_FILE_OLD;
-                    data = GetFile<InstancePlatformData>(oldFilePath);
-                    if (!IsValidPlatformData(data))
-                        return data;
-
-                    try
-                    {
-                        // Переносим исходный файл целиком, чтобы сохранить расширенные поля платформы.
-                        if (content != null)
-                            File.Replace(oldFilePath, filePath, filePath + ".migration.bak");
-                        else
-                            File.Move(oldFilePath, filePath);
-                    }
-                    catch (Exception ex)
-                    {
-                        Runtime.DebugWrite("Не удалось перенести данные платформы сборки " + instanceId + ": " + ex);
-                    }
-
-                    return data;
-                }
-                catch (Exception ex)
-                {
-                    Runtime.DebugWrite("Не удалось прочитать данные платформы сборки " + instanceId + ": " + ex);
-                    return null;
-                }
-            }
+            return TryGetFile<InstancePlatformData>(instanceId, INSTANCE_PLATFORM_DATA_FILE, INSTANCE_PLATFORM_DATA_FILE_OLD, IsValidPlatformData);
         }
 
         private static bool IsValidPlatformData(InstancePlatformData data)

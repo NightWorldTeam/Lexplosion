@@ -163,6 +163,50 @@ namespace Lexplosion.Tests
             Assert.That(File.ReadAllText(oldPath), Is.EqualTo("{}"));
         }
 
+        [TestCase(false)]
+        [TestCase(true)]
+        public void LegacyAddonsMigrationPreservesPreviousContent(bool existing)
+        {
+            var directories = new WithDirectory(null);
+            directories.Create(_directory);
+            var files = new DataFilesManager(directories);
+            string instance = directories.GetInstancePath("modpack");
+            Directory.CreateDirectory(instance);
+            string path = Path.Combine(instance, DataFilesManager.INSTALLED_ADDONS_FILE);
+            string oldPath = Path.Combine(instance, DataFilesManager.INSTALLED_ADDONS_FILE_OLD);
+            const string legacy = "{\"project\":{}}";
+            File.WriteAllText(oldPath, legacy);
+            if (existing)
+                File.WriteAllText(path, "{");
+
+            Assert.That(files.GetInstalledAddons("modpack").ContainsKey("project"), Is.True);
+            Assert.That(File.ReadAllText(path), Is.EqualTo(legacy));
+            Assert.That(File.Exists(oldPath), Is.False);
+            Assert.That(File.Exists(path + ".migration.bak"), Is.EqualTo(existing));
+        }
+
+        [Test]
+        public void LockedAddonsFileDoesNotTriggerMigration()
+        {
+            var directories = new WithDirectory(null);
+            directories.Create(_directory);
+            var files = new DataFilesManager(directories);
+            string instance = directories.GetInstancePath("modpack");
+            Directory.CreateDirectory(instance);
+            string path = Path.Combine(instance, DataFilesManager.INSTALLED_ADDONS_FILE);
+            string oldPath = Path.Combine(instance, DataFilesManager.INSTALLED_ADDONS_FILE_OLD);
+            File.WriteAllText(path, "{\"current\":{}}");
+            File.WriteAllText(oldPath, "{\"legacy\":{}}");
+
+            using (var stream = File.Open(path, FileMode.Open, FileAccess.Write, FileShare.Delete))
+            {
+                Assert.That(files.GetInstalledAddons("modpack"), Is.Empty);
+                Assert.That(File.Exists(oldPath), Is.True);
+            }
+
+            Assert.That(File.ReadAllText(path), Is.EqualTo("{\"current\":{}}"));
+        }
+
         [Test]
         public void FailedReadPreservesFileEvenWhenDeletionIsAllowed()
         {
