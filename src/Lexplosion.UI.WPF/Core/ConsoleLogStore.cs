@@ -211,6 +211,75 @@ namespace Lexplosion.UI.WPF.Core
         }
 
         /// <summary>
+        /// Builds a temporary disk index of matching message offsets. Search results
+        /// are addressable by ordinal without retaining every match in memory.
+        /// </summary>
+        public ConsoleSearchIndex CreateSearchIndex(string query, CancellationToken cancellationToken)
+        {
+            long count = Count;
+            string path = Path.Combine(Path.GetTempPath(), "Lexplosion-search-" + Guid.NewGuid().ToString("N"));
+            var matches = CreateFile(path);
+
+            try
+            {
+                long matched = 0;
+                using (var writer = new BinaryWriter(matches, Encoding.UTF8, true))
+                using (var data = OpenRead(_dataPath))
+                using (var reader = new BinaryReader(data, Encoding.UTF8, true))
+                {
+                    for (long i = 0; i < count; i++)
+                    {
+                        cancellationToken.ThrowIfCancellationRequested();
+                        long offset = data.Position;
+                        string message = reader.ReadString();
+                        if (message.IndexOf(query, StringComparison.OrdinalIgnoreCase) < 0)
+                            continue;
+
+                        writer.Write(offset);
+                        matched++;
+                    }
+
+                    writer.Flush();
+                }
+
+                return new ConsoleSearchIndex(matches, matched, count);
+            }
+            catch
+            {
+                matches.Dispose();
+                throw;
+            }
+        }
+
+        /// <summary>
+        /// Reads a bounded contiguous range of matching rows from a search snapshot.
+        /// </summary>
+        public ConsoleLogPage ReadSearchPage(ConsoleSearchIndex search, long start, CancellationToken cancellationToken)
+        {
+            long count = search.Count;
+            start = Math.Max(0, Math.Min(start, count));
+            var rows = new List<ConsoleLog>(PageSize);
+
+            using var data = OpenRead(_dataPath);
+            using var index = OpenRead(search.Path);
+            using var reader = new BinaryReader(data, Encoding.UTF8, true);
+            using var offsets = new BinaryReader(index, Encoding.UTF8, true);
+            index.Position = start * sizeof(long);
+
+            for (long row = start; row < count && rows.Count < PageSize; row++)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                long offset = offsets.ReadInt64();
+                if (data.Position != offset)
+                    data.Position = offset;
+
+                rows.Add(new ConsoleLog(reader.ReadString()));
+            }
+
+            return new ConsoleLogPage(rows, start, start + rows.Count, count);
+        }
+
+        /// <summary>
         /// Copies a stable snapshot directly to a writer, without building the full text in RAM.
         /// </summary>
         public void Export(TextWriter output, CancellationToken cancellationToken)
@@ -253,6 +322,27 @@ namespace Lexplosion.UI.WPF.Core
 
             // The worker owns the files; closing the window never waits for disk I/O.
             _stop.Cancel();
+        }
+    }
+
+    public sealed class ConsoleSearchIndex : IDisposable
+    {
+        private readonly FileStream _file;
+
+        internal string Path => _file.Name;
+        public long Count { get; }
+        public long SourceCount { get; }
+
+        internal ConsoleSearchIndex(FileStream file, long count, long sourceCount)
+        {
+            _file = file;
+            Count = count;
+            SourceCount = sourceCount;
+        }
+
+        public void Dispose()
+        {
+            _file.Dispose();
         }
     }
 

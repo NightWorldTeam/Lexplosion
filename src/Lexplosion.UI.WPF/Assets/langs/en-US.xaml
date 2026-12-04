@@ -1114,10 +1114,10 @@
     <s:String x:Key="IsScalingAnimationEnabled">Scaling Animation</s:String>
     <s:String x:Key="IsScalingAnimationEnabledDescription">Toggle animation for scaling</s:String>
     <s:String x:Key="GalleryImageError">Unable to load image</s:String>
-    <s:String x:Key="ConsoleLatest">Latest</s:String>
+    <s:String x:Key="ConsoleLatest">Latest / refresh</s:String>
     <s:String x:Key="ConsoleNoMatches">No matching lines</s:String>
     <s:String x:Key="ConsoleNoMoreMatches">No more matching lines</s:String>
-    <s:String x:Key="ConsoleSelectPage">Select current page</s:String>
+    <s:String x:Key="ConsoleSelectPage">Select loaded lines</s:String>
     <s:String x:Key="ConsoleCopyLimit">The log is too large for the clipboard. Save it to a file instead.</s:String>
     <s:String x:Key="ConsoleStorageError">Unable to read or write the console history.</s:String>
 </ResourceDictionary>

@@ -83,6 +83,24 @@ namespace Lexplosion.Tests
         }
 
         [Test]
+        public void SearchIndexSupportsRandomAccessWithoutLoadingAllMatches()
+        {
+            using var store = new ConsoleLogStore();
+            for (int i = 0; i < 2500; i++)
+                store.Append(i % 2 == 0 ? $"match {i}" : $"other {i}");
+
+            Assert.That(SpinWait.SpinUntil(() => store.Count == 2500, TimeSpan.FromSeconds(5)), Is.True);
+            using var search = store.CreateSearchIndex("MATCH", CancellationToken.None);
+            Assert.That(search.Count, Is.EqualTo(1250));
+            var middle = store.ReadSearchPage(search, 600, CancellationToken.None);
+            Assert.That(middle.Rows.First().Message, Is.EqualTo("match 1200"));
+            Assert.That(middle.Rows.Last().Message, Is.EqualTo("match 2198"));
+            var tail = store.ReadSearchPage(search, 1240, CancellationToken.None);
+            Assert.That(tail.Rows.Count, Is.EqualTo(10));
+            Assert.That(tail.Rows.Last().Message, Is.EqualTo("match 2498"));
+        }
+
+        [Test]
         public void MillionRowsRemainPageable()
         {
             const int count = 1_000_000;
@@ -105,6 +123,11 @@ namespace Lexplosion.Tests
             Assert.That(page.Total, Is.EqualTo(count));
 
             long searchMilliseconds = stopwatch.ElapsedMilliseconds;
+            using var search = store.CreateSearchIndex("line ", CancellationToken.None);
+            Assert.That(search.Count, Is.EqualTo(count));
+            Assert.That(store.ReadSearchPage(search, count - 1, CancellationToken.None).Rows.Single().Message,
+                Is.EqualTo($"line 999999 {payload}"));
+
             long retained = GC.GetTotalMemory(true) - before;
             TestContext.WriteLine($"Console stress: {count:N0} rows, write {writeMilliseconds} ms, full search {searchMilliseconds} ms, managed heap delta {retained:N0} bytes.");
         }

@@ -250,23 +250,29 @@
                     BorderThickness="1"
                     CornerRadius="10">
 
-                    <ListBox
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <ListBox
                         x:Name="LogsContainer"
+                        PreviewMouseWheel="OnLogMouseWheel"
+                        ScrollViewer.VerticalScrollBarVisibility="Hidden"
                         ItemContainerStyle="{StaticResource DefaultListBoxItem}"
                         KeyDown="LogsContainer_KeyDown"
                         SelectionMode="Extended"
                         Style="{StaticResource TransparentListBox}"
                         VirtualizingPanel.CacheLength="0.5,0.5"
                         VirtualizingPanel.CacheLengthUnit="Page"
-                        VirtualizingPanel.ScrollUnit="Pixel" />
+                        VirtualizingPanel.ScrollUnit="Item" />
+                        <ScrollBar x:Name="HistoryScrollBar" Grid.Column="1" Orientation="Vertical"
+                                   SmallChange="3" ValueChanged="HistoryScrollBar_ValueChanged" />
+                    </Grid>
                 </Border>
 
                 <DockPanel Grid.Row="2" Margin="0,8,16,8">
                     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-                        <controls:AdvancedButton x:Name="PreviousPageButton" Style="{StaticResource sm-default}"
-                                                 Text="{DynamicResource PaginatorPrevious}" Click="PreviousPage_Click" />
-                        <controls:AdvancedButton x:Name="NextPageButton" Margin="8,0" Style="{StaticResource sm-default}"
-                                                 Text="{DynamicResource PaginatorNext}" Click="NextPage_Click" />
                         <controls:AdvancedButton Style="{StaticResource sm-default}"
                                                  Text="{DynamicResource ConsoleLatest}" Click="LivePage_Click" />
                     </StackPanel>

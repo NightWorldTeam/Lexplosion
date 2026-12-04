@@ -1114,10 +1114,10 @@
     <s:String x:Key="IsScalingAnimationEnabled">Анимации при масштабировании</s:String>
     <s:String x:Key="IsScalingAnimationEnabledDescription">Вкл/Выкл анимации при масштабировании</s:String>
     <s:String x:Key="GalleryImageError">Не удалось загрузить изображение</s:String>
-    <s:String x:Key="ConsoleLatest">Последние</s:String>
+    <s:String x:Key="ConsoleLatest">Последние / обновить</s:String>
     <s:String x:Key="ConsoleNoMatches">Нет подходящих строк</s:String>
     <s:String x:Key="ConsoleNoMoreMatches">Больше нет подходящих строк</s:String>
-    <s:String x:Key="ConsoleSelectPage">Выделить текущую страницу</s:String>
+    <s:String x:Key="ConsoleSelectPage">Выделить загруженные строки</s:String>
     <s:String x:Key="ConsoleCopyLimit">Лог слишком большой для буфера обмена. Сохраните его в файл.</s:String>
     <s:String x:Key="ConsoleStorageError">Не удалось прочитать или записать историю консоли.</s:String>
 </ResourceDictionary>

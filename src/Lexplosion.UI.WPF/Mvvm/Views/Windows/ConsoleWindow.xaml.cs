@@ -10,6 +10,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Media;
 using System.Windows.Input;
 using System.Windows.Threading;
 
@@ -28,8 +29,11 @@ namespace Lexplosion.UI.WPF.Mvvm.Views.Windows
         private CancellationTokenSource _readCancellation;
         private CancellationTokenSource _sessionCancellation = new();
         private string _query = string.Empty;
-        private long _boundary = long.MaxValue;
-        private bool _backward = true;
+        private ConsoleSearchIndex _searchIndex;
+        private ScrollViewer _logScrollViewer;
+        private long _position;
+        private bool _updatingScrollBar;
+        private long AvailableRows => _query.Length == 0 ? _store?.Count ?? 0 : _searchIndex?.Count ?? 0;
         private bool _follow = true;
         private bool _refreshPending = true;
         private bool _reading;
@@ -105,7 +109,7 @@ namespace Lexplosion.UI.WPF.Mvvm.Views.Windows
                 _page = null;
                 LogsContainer.ItemsSource = null;
                 StatusText.Text = ResourceText("ConsoleStorageError");
-                UpdateButtons();
+                UpdateScrollBar();
                 Runtime.DebugWrite("Console storage creation failed: " + error.GetType().Name);
                 return;
             }
@@ -126,7 +130,7 @@ namespace Lexplosion.UI.WPF.Mvvm.Views.Windows
             GameVersionPlaceholder.Text = gameManager.GameVersion;
             _page = null;
             LogsContainer.ItemsSource = null;
-            RequestPage(long.MaxValue, true, true);
+            RequestPosition(0, true);
         }
 
         private void ReleaseSession()
@@ -136,6 +140,8 @@ namespace Lexplosion.UI.WPF.Mvvm.Views.Windows
 
             _generation++;
             _readCancellation?.Cancel();
+            _searchIndex?.Dispose();
+            _searchIndex = null;
             _sessionCancellation.Cancel();
             _store?.Dispose();
         }
@@ -149,15 +155,13 @@ namespace Lexplosion.UI.WPF.Mvvm.Views.Windows
             ReleaseSession();
         }
 
-        private void RequestPage(long boundary, bool backward, bool follow)
+        private void RequestPosition(long position, bool follow)
         {
             _generation++;
             _readCancellation?.Cancel();
-            _boundary = boundary;
-            _backward = backward;
+            _position = Math.Max(0, position);
             _follow = follow;
             _refreshPending = true;
-            UpdateButtons();
         }
 
         private async void ProcessLogQueue(object sender, EventArgs e)
@@ -177,13 +181,10 @@ namespace Lexplosion.UI.WPF.Mvvm.Views.Windows
             bool liveUpdate = _follow && _query.Length == 0 && (_page == null || _store.Count != _page.Total);
             if (!_refreshPending && !liveUpdate)
             {
-                if (!_follow && _query.Length == 0)
-                    UpdateButtons();
-
+                UpdateScrollBar();
                 return;
             }
 
-            // Do not invalidate a user's selection while they are copying a fragment.
             if (!_refreshPending && LogsContainer.SelectedItems.Count != 0)
                 return;
 
@@ -195,42 +196,56 @@ namespace Lexplosion.UI.WPF.Mvvm.Views.Windows
             var cancellation = new CancellationTokenSource();
             _readCancellation = cancellation;
             string query = _query;
-            long boundary = _boundary;
-            bool backward = _backward;
-
-            if (requested)
-                StatusText.Text = ResourceText("LoadingEllipsis");
+            var search = _searchIndex;
+            ConsoleSearchIndex createdSearch = null;
 
             try
             {
-                var page = await Task.Run(() => store.ReadPage(boundary, backward, query, cancellation.Token));
-                if (_closed || generation != _generation)
-                    return;
-
-                if (page.Rows.Count == 0 && _page != null && !_follow && query.Length != 0)
+                if (query.Length != 0 && search == null)
                 {
-                    StatusText.Text = ResourceText("ConsoleNoMoreMatches");
-                    if (backward)
-                        PreviousPageButton.IsEnabled = false;
-                    else
-                        NextPageButton.IsEnabled = false;
+                    StatusText.Text = ResourceText("Search...");
+                    HistoryScrollBar.IsEnabled = false;
+                    createdSearch = await Task.Run(() => store.CreateSearchIndex(query, cancellation.Token));
+
+                    if (_closed || generation != _generation)
+                        return;
+
+                    _searchIndex = search = createdSearch;
+                    createdSearch = null;
+                }
+
+                long count = search?.Count ?? store.Count;
+                long position = _follow ? Math.Max(0, count - 1) : Math.Min(_position, Math.Max(0, count - 1));
+                long start = Math.Max(0, Math.Min(position - ConsoleLogStore.PageSize / 2, count - ConsoleLogStore.PageSize));
+
+                if (requested && _page != null && position >= _page.Start && position < _page.End &&
+                    start == _page.Start && _page.Total == count)
+                {
+                    _publishingPage = true;
+                    ScrollToPosition(position);
+                    UpdateScrollBar();
+                    await Dispatcher.Yield(DispatcherPriority.Loaded);
                     return;
                 }
+
+                var page = await Task.Run(() => search == null
+                    ? store.ReadPage(start, false, string.Empty, cancellation.Token)
+                    : store.ReadSearchPage(search, start, cancellation.Token));
+
+                if (_closed || generation != _generation)
+                    return;
 
                 _publishingPage = true;
                 _page = page;
                 LogsContainer.ItemsSource = page.Rows;
-                StatusText.Text = page.Rows.Count == 0
-                    ? ResourceText("ConsoleNoMatches")
-                    : $"{page.Start + 1:N0} – {page.End:N0} / {page.Total:N0}";
-
-                if (page.Rows.Count != 0)
-                    LogsContainer.ScrollIntoView(_follow ? page.Rows[page.Rows.Count - 1] : page.Rows[0]);
-
-                UpdateButtons();
-                // Let the virtualized list finish its layout and programmatic scroll
-                // before interpreting scroll events as a user action.
                 await Dispatcher.Yield(DispatcherPriority.Loaded);
+
+                if (_closed || generation != _generation)
+                    return;
+
+                ScrollToPosition(position);
+                await Dispatcher.Yield(DispatcherPriority.Loaded);
+                UpdateScrollBar();
             }
             catch (OperationCanceledException)
             {
@@ -244,6 +259,7 @@ namespace Lexplosion.UI.WPF.Mvvm.Views.Windows
             }
             finally
             {
+                createdSearch?.Dispose();
                 _readCancellation = null;
                 cancellation.Dispose();
                 _publishingPage = false;
@@ -251,44 +267,124 @@ namespace Lexplosion.UI.WPF.Mvvm.Views.Windows
             }
         }
 
-        private void OnLogScrollChanged(object sender, ScrollChangedEventArgs e)
+        /// <summary>
+        /// Scrolls the small realized window to a logical row, not a pixel estimate
+        /// for the entire history. Native scrolling still handles wrapped lines.
+        /// </summary>
+        private void ScrollToPosition(long position)
         {
-            if (_publishingPage || !_follow || _page == null || _query.Length != 0 ||
-                e.VerticalChange >= 0 || e.VerticalOffset >= e.ExtentHeight - e.ViewportHeight - 1)
-            {
+            if (_page == null || _page.Rows.Count == 0)
                 return;
+
+            _logScrollViewer ??= FindScrollViewer(LogsContainer);
+            if (_logScrollViewer == null)
+                return;
+
+            if (_follow)
+                _logScrollViewer.ScrollToEnd();
+            else
+                _logScrollViewer.ScrollToVerticalOffset(Math.Max(0, position - _page.Start));
+
+            _position = position;
+        }
+
+        private static ScrollViewer FindScrollViewer(DependencyObject parent)
+        {
+            for (int i = 0; i < VisualTreeHelper.GetChildrenCount(parent); i++)
+            {
+                var child = VisualTreeHelper.GetChild(parent, i);
+                if (child is ScrollViewer viewer)
+                    return viewer;
+
+                var result = FindScrollViewer(child);
+                if (result != null)
+                    return result;
             }
 
-            // Keep the current page stable when the reader scrolls up.
-            // Only the explicit Latest action resumes following the stream.
-            _follow = false;
-            _generation++;
-            _readCancellation?.Cancel();
-            _refreshPending = false;
-            UpdateButtons();
+            return null;
         }
 
-        private void UpdateButtons()
+        private void OnLogScrollChanged(object sender, ScrollChangedEventArgs e)
         {
-            PreviousPageButton.IsEnabled = _page != null && _page.Start > 0;
-            NextPageButton.IsEnabled = _page != null && _store != null && _page.End < _store.Count;
+            if (_publishingPage || _page == null || e.VerticalChange == 0)
+                return;
+
+            long position = _page.Start + (long)e.VerticalOffset;
+            bool atEnd = e.VerticalOffset >= e.ExtentHeight - e.ViewportHeight - 1;
+            _follow = _query.Length == 0 && atEnd && _page.End >= AvailableRows;
+            _position = position;
+
+            // Recenter the bounded window before reaching either edge. Overlap
+            // keeps the current logical row visible when older/newer data arrives.
+            if (!_reading && !_refreshPending &&
+                ((_page.Start > 0 && e.VerticalChange < 0 && e.VerticalOffset < 40) ||
+                (_page.End < AvailableRows && e.VerticalChange > 0 && e.ExtentHeight - e.ViewportHeight - e.VerticalOffset < 40)))
+            {
+                RequestPosition(position, false);
+            }
+
+            UpdateScrollBar();
         }
 
-        private void PreviousPage_Click(object sender, RoutedEventArgs e)
+        private void OnLogMouseWheel(object sender, MouseWheelEventArgs e)
         {
-            if (_page != null)
-                RequestPage(_page.Start, true, false);
+            if (_page == null || _publishingPage)
+                return;
+
+            // At a local edge the inner ScrollViewer cannot raise ScrollChanged.
+            // Continue into the adjoining disk window instead of stopping there.
+            if (_logScrollViewer == null)
+                return;
+
+            if (e.Delta > 0 && _logScrollViewer.VerticalOffset <= 0 && _page.Start > 0)
+            {
+                RequestPosition(Math.Max(0, _page.Start - 3), false);
+                e.Handled = true;
+            }
+            else if (e.Delta < 0 && _logScrollViewer.VerticalOffset >= _logScrollViewer.ScrollableHeight && _page.End < AvailableRows)
+            {
+                RequestPosition(Math.Min(AvailableRows - 1, _page.Start + (long)_logScrollViewer.VerticalOffset + 3), false);
+                e.Handled = true;
+            }
         }
 
-        private void NextPage_Click(object sender, RoutedEventArgs e)
+        private void UpdateScrollBar()
         {
-            if (_page != null)
-                RequestPage(_page.End, false, false);
+            _updatingScrollBar = true;
+            try
+            {
+                long count = AvailableRows;
+                double viewport = Math.Max(1, _logScrollViewer?.ViewportHeight ?? 1);
+                HistoryScrollBar.ViewportSize = viewport;
+                HistoryScrollBar.LargeChange = viewport;
+                HistoryScrollBar.Maximum = Math.Max(0, count - (long)viewport);
+                HistoryScrollBar.IsEnabled = count > 0;
+                HistoryScrollBar.Value = _follow ? HistoryScrollBar.Maximum : Math.Min(_position, HistoryScrollBar.Maximum);
+                StatusText.Text = count == 0 ? ResourceText("ConsoleNoMatches")
+                    : $"{Math.Min(count, (long)HistoryScrollBar.Value + 1):N0} / {count:N0}";
+            }
+            finally
+            {
+                _updatingScrollBar = false;
+            }
+        }
+
+        private void HistoryScrollBar_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+        {
+            if (_updatingScrollBar || _store == null || (_query.Length != 0 && _searchIndex == null))
+                return;
+
+            bool follow = _query.Length == 0 && e.NewValue >= HistoryScrollBar.Maximum;
+            RequestPosition((long)e.NewValue, follow);
         }
 
         private void LivePage_Click(object sender, RoutedEventArgs e)
         {
-            RequestPage(long.MaxValue, true, true);
+            // Rebuild the search snapshot explicitly to include newly arrived lines.
+            _searchIndex?.Dispose();
+            _searchIndex = null;
+            _page = null;
+            RequestPosition(0, true);
         }
 
         private void SearchBox_TextChanged(object sender, TextChangedEventArgs e)
@@ -297,9 +393,12 @@ namespace Lexplosion.UI.WPF.Mvvm.Views.Windows
                 return;
 
             _query = box.Text ?? string.Empty;
+            _searchIndex?.Dispose();
+            _searchIndex = null;
             _page = null;
+            HistoryScrollBar.IsEnabled = false;
             _searchAfter = DateTime.UtcNow.AddMilliseconds(250);
-            RequestPage(long.MaxValue, true, true);
+            RequestPosition(0, true);
         }
 
         private void LogsContainer_SelectionChanged(object sender, SelectionChangedEventArgs e)
