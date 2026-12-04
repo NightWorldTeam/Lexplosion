@@ -7,7 +7,7 @@
     Loaded="OnLoaded" Unloaded="OnUnloaded">
     <Grid>
         <Border Background="Black" MouseLeftButtonDown="OnBackdropClicked" />
-        <local:GalleryImage x:Name="Preview" AnimateChanges="True" ImageData="{Binding SelectedImageSource}" />
+        <local:GalleryImage x:Name="Preview" AnimateChanges="True" ImageStretch="UniformToFill" ImageData="{Binding SelectedImageSource}" />
         <Grid Background="{x:Null}">
             <Border Padding="12,6" Margin="0,0,0,16" HorizontalAlignment="Center" VerticalAlignment="Bottom"
                     Background="{DynamicResource PrimarySolidColorBrush}"

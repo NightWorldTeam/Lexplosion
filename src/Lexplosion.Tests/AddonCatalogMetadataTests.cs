@@ -26,7 +26,7 @@ namespace Lexplosion.Tests
             var culture = CultureInfo.InvariantCulture;
             var converter = new PositiveIntToShortStringConverter();
 
-            Assert.That(converter.Convert(count, typeof(string), null, culture), Is.EqualTo(expected));
+            Assert.That(converter.Convert(count, typeof(string), null!, culture), Is.EqualTo(expected));
             Assert.That(((long)count).LongToString(culture), Is.EqualTo(expected));
         }
 
@@ -34,7 +34,7 @@ namespace Lexplosion.Tests
         public void ModrinthSearchMetadataSurvivesProjectConversion()
         {
             const string json = "{\"project_id\":\"example\",\"versions\":[\"1.21\",\"1.21.5\"],\"categories\":[\"fabric\",\"quilt\",\"library\"],\"date_created\":\"2025-01-01T00:00:00Z\"}";
-            var hit = JsonConvert.DeserializeObject<ModrinthCtalogUnit>(json);
+            var hit = JsonConvert.DeserializeObject<ModrinthCtalogUnit>(json)!;
             var project = new ModrinthProjectInfo(hit);
 
             Assert.That(project.GameVersions, Is.EqualTo(new[] { "1.21", "1.21.5" }));

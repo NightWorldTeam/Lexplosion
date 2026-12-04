@@ -110,6 +110,20 @@ namespace Lexplosion.Tests
             }
         }
 
+        [TestCase(Stretch.Uniform)]
+        [TestCase(Stretch.UniformToFill)]
+        public void BothTransitionLayersUseTheRequestedImageStretch(Stretch stretch)
+        {
+            var control = new GalleryImage { ImageStretch = stretch };
+            var current = (Image)control.FindName("PreviewImage");
+            var previous = (Image)control.FindName("PreviousImage");
+            control.UpdateLayout();
+
+            Assert.That(current.Stretch, Is.EqualTo(stretch));
+            Assert.That(previous.Stretch, Is.EqualTo(stretch));
+            Assert.That(control.ClipToBounds, Is.True);
+        }
+
         [Test]
         public void AnimatedPreviewKeepsPreviousFrameUntilReplacementAndClearsOnHide()
         {

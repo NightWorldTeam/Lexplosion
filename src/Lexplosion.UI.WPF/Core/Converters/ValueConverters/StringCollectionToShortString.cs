@@ -21,10 +21,13 @@ namespace Lexplosion.UI.WPF.Core.Converters
                 if (labels.Length == 0)
                     return string.Empty;
 
-                if (labels.Length == 1)
-                    return labels[0];
+                int limit = int.TryParse(parameter as string, out var count) && count > 0 ? count : 1;
+                string visible = string.Join(", ", labels.Take(limit));
 
-                return $"{labels[0]} + {labels.Length - 1}";
+                if (labels.Length <= limit)
+                    return visible;
+
+                return $"{visible} + {labels.Length - limit}";
             }
 
             Runtime.DebugWrite("[Error] Wrong string collection format.", color: ConsoleColor.Red);

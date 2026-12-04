@@ -73,6 +73,7 @@ namespace Lexplosion.Logic.Management.Addons
 		public IEnumerable<string> DisplayModloaders { get; private set; } = Array.Empty<string>();
 		public string CreatedTime { get; private set; } = string.Empty;
 		public IReadOnlyList<string> GameVersions { get; private set; } = Array.Empty<string>();
+		public IReadOnlyList<string> DisplayGameVersions { get; private set; } = Array.Empty<string>();
 		public string GameVersion => GameVersions.FirstOrDefault() ?? string.Empty;
 
 		private string _author = string.Empty;
@@ -273,11 +274,17 @@ namespace Lexplosion.Logic.Management.Addons
 		{
 			GameVersions = (gameVersions ?? Enumerable.Empty<string>()).Where(version => !string.IsNullOrWhiteSpace(version))
 				.Distinct(StringComparer.OrdinalIgnoreCase).OrderByDescending(version => version == _gameVersion).ToArray();
+			// Prefer releases in compact catalog cards, but retain provider metadata for the details page.
+			var releases = GameVersions.Where(version => System.Version.TryParse(version, out _))
+				.OrderByDescending(version => version == _gameVersion)
+				.ThenByDescending(version => System.Version.Parse(version)).ToArray();
+			DisplayGameVersions = releases.Length > 0 ? releases : GameVersions;
 			DisplayModloaders = (modloaders ?? Enumerable.Empty<string>()).Where(loader => !string.IsNullOrWhiteSpace(loader))
 				.Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
 			CreatedTime = DateTime.TryParse(createdTime, out var date) ? date.ToString("dd MMM yyyy") : string.Empty;
 
 			OnPropertyChanged(nameof(GameVersions));
+			OnPropertyChanged(nameof(DisplayGameVersions));
 			OnPropertyChanged(nameof(GameVersion));
 			OnPropertyChanged(nameof(DisplayModloaders));
 			OnPropertyChanged(nameof(CreatedTime));

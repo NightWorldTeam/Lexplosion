@@ -530,8 +530,16 @@
                                 <TextBlock
                                     FontSize="14"
                                     Foreground="{DynamicResource SecondaryForegroundSolidColorBrush}"
-                                    Text="{Binding GameVersions, Converter={converters:StringCollectionToShortString}}"
-                                    ToolTip="{Binding GameVersions, Converter={converters:CollectionToStringWithBreaklineConverter}, ConverterParameter=0}" />
+                                    Text="{Binding DisplayGameVersions, Converter={converters:StringCollectionToShortString}}">
+                                    <TextBlock.ToolTip>
+                                        <ToolTip Placement="Mouse">
+                                            <TextBlock
+                                                MaxWidth="280"
+                                                Text="{Binding PlacementTarget.DataContext.DisplayGameVersions, RelativeSource={RelativeSource AncestorType={x:Type ToolTip}}, Converter={converters:StringCollectionToShortString}, ConverterParameter=12}"
+                                                TextWrapping="Wrap" />
+                                        </ToolTip>
+                                    </TextBlock.ToolTip>
+                                </TextBlock>
                             </StackPanel>
 
                             <!--  Modloaders  -->
