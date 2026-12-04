@@ -28,6 +28,7 @@ namespace Lexplosion.Logic.FileSystem
         public const string INSTANCES_GROUPS_FILE = "instancesGroups.json";
 
         private readonly WithDirectory _withDirectory;
+        private readonly object _fileLock = new object();
 
         public DataFilesManager(WithDirectory withDirectory)
         {
@@ -58,27 +59,20 @@ namespace Lexplosion.Logic.FileSystem
                 file = path + "instanceSettings.json";
             }
 
-            try
+            lock (_fileLock)
             {
-                Settings settings = GetSettings(instanceId);
-                if (settings != null)
+                try
                 {
+                    // Если настройки не удалось прочитать, не заменяем их значениями по умолчанию.
+                    Settings settings = ReadSettings(file, instanceId);
                     settings.Merge(data);
+                    SaveFile(file, JsonConvert.SerializeObject(settings));
                 }
-                else
+                catch (Exception ex)
                 {
-                    settings = data;
+                    Runtime.DebugWrite("Не удалось сохранить настройки " + file + ": " + ex);
                 }
-
-                using (FileStream fstream = new FileStream(file, FileMode.Create))
-                {
-                    byte[] bytes = Encoding.UTF8.GetBytes(JsonConvert.SerializeObject(settings));
-                    fstream.Write(bytes, 0, bytes.Length);
-                    fstream.Close();
-                }
-
             }
-            catch { }
         }
 
         public Settings GetSettings(string instanceId = "")
@@ -92,31 +86,33 @@ namespace Lexplosion.Logic.FileSystem
             {
                 file = _withDirectory.GetInstancePath(instanceId) + "instanceSettings.json";
 
-                if (!File.Exists(file))
-                {
-                    return new Settings();
-                }
             }
 
             try
             {
-                using (FileStream fstream = File.OpenRead(file))
-                {
-                    byte[] fileBytes = new byte[fstream.Length];
-                    fstream.Read(fileBytes, 0, fileBytes.Length);
-                    fstream.Close();
-
-                    Settings settings = JsonConvert.DeserializeObject<Settings>(Encoding.UTF8.GetString(fileBytes));
-                    if (instanceId != "") settings.GamePath = null;
-
-                    return settings ?? new Settings();
-                }
+                return ReadSettings(file, instanceId);
             }
             catch (Exception ex)
             {
-                Runtime.DebugWrite("Exception " + ex);
+                Runtime.DebugWrite("Не удалось прочитать настройки " + file + ": " + ex);
                 return new Settings();
             }
+        }
+
+        private Settings ReadSettings(string file, string instanceId)
+        {
+            string content = ReadFile(file);
+            if (content == null)
+                return new Settings();
+
+            var settings = JsonConvert.DeserializeObject<Settings>(content);
+            if (settings == null)
+                throw new InvalidDataException("Пустой файл настроек: " + file);
+
+            if (instanceId != "")
+                settings.GamePath = null;
+
+            return settings;
         }
 
         public bool DeleteLastUpdates(string instanceId) //Эта функция удаляет файл lastUpdates.json
@@ -188,27 +184,48 @@ namespace Lexplosion.Logic.FileSystem
 
         public bool SaveFile(string name, string content)
         {
-            try
+            lock (_fileLock)
             {
-                string dirName = Path.GetDirectoryName(name);
-                if (!Directory.Exists(dirName))
+                string tempFile = name + "." + Guid.NewGuid().ToString("N") + ".tmp";
+                try
                 {
-                    Directory.CreateDirectory(dirName);
-                }
+                    string dirName = Path.GetDirectoryName(name);
+                    if (!Directory.Exists(dirName))
+                    {
+                        Directory.CreateDirectory(dirName);
+                    }
 
-                using (FileStream fstream = new FileStream(name, FileMode.Create, FileAccess.Write))
+                    // Записываем рядом с оригиналом, чтобы при сбое не потерять предыдущую версию.
+                    using (var stream = new FileStream(tempFile, FileMode.CreateNew, FileAccess.Write))
+                    {
+                        byte[] bytes = Encoding.UTF8.GetBytes(content);
+                        stream.Write(bytes, 0, bytes.Length);
+                        stream.Flush(true);
+                    }
+
+                    if (File.Exists(name))
+                        File.Replace(tempFile, name, null);
+                    else
+                        File.Move(tempFile, name);
+
+                    return true;
+                }
+                catch (Exception ex)
                 {
-                    byte[] bytes = Encoding.UTF8.GetBytes(content);
-                    fstream.Write(bytes, 0, bytes.Length);
-                    fstream.Close();
+                    Runtime.DebugWrite("Не удалось сохранить файл " + name + ": " + ex);
+                    return false;
                 }
-
-                return true;
-
-            }
-            catch
-            {
-                return false;
+                finally
+                {
+                    try
+                    {
+                        File.Delete(tempFile);
+                    }
+                    catch (Exception ex)
+                    {
+                        Runtime.DebugWrite("Не удалось удалить временный файл " + tempFile + ": " + ex);
+                    }
+                }
             }
         }
 
@@ -242,29 +259,35 @@ namespace Lexplosion.Logic.FileSystem
         {
             try
             {
-                if (File.Exists(file))
-                {
-                    using (FileStream fstream = File.OpenRead(file))
-                    {
-                        byte[] fileBytes = new byte[fstream.Length];
-                        fstream.Read(fileBytes, 0, fileBytes.Length);
-                        fstream.Close();
-
-                        return Encoding.UTF8.GetString(fileBytes);
-                    }
-                }
-
-                return null;
+                return ReadFile(file);
             }
             catch (Exception ex)
             {
-                Runtime.DebugWrite("Exception " + ex);
-                if (File.Exists(file))
-                {
-                    File.Delete(file);
-                }
-
+                // Ошибка чтения не означает, что файл повреждён или его можно удалить.
+                Runtime.DebugWrite("Не удалось прочитать файл " + file + ": " + ex);
                 return null;
+            }
+        }
+
+        /// <summary>
+        /// Возвращает null только при отсутствии файла. Остальные ошибки передаются вызывающему коду.
+        /// </summary>
+        internal string ReadFile(string file)
+        {
+            lock (_fileLock)
+            {
+                try
+                {
+                    return File.ReadAllText(file, Encoding.UTF8);
+                }
+                catch (FileNotFoundException)
+                {
+                    return null;
+                }
+                catch (DirectoryNotFoundException)
+                {
+                    return null;
+                }
             }
         }
 
