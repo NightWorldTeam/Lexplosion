@@ -37,6 +37,7 @@ namespace Lexplosion.Logic.FileSystem.Installers
 
 			string sourcePath = unzupArchivePath + "overrides/";
 			string destinationPath = withDirectory.GetInstancePath(instanceId);
+			var existingWorlds = GetExistingWorlds(destinationPath);
 
 			if (!Directory.Exists(destinationPath))
 			{
@@ -51,6 +52,9 @@ namespace Lexplosion.Logic.FileSystem.Installers
 
 			foreach (string dirPath in Directory.GetDirectories(sourcePath, "*", SearchOption.AllDirectories))
 			{
+				if (IsExistingWorldPath(dirPath.Substring(sourcePath.Length), existingWorlds))
+					continue;
+
 				string dir = dirPath.Replace(sourcePath, destinationPath);
 				if (!Directory.Exists(dir))
 				{
@@ -60,6 +64,9 @@ namespace Lexplosion.Logic.FileSystem.Installers
 
 			foreach (string path in Directory.GetFiles(sourcePath, "*.*", SearchOption.AllDirectories))
 			{
+				if (IsExistingWorldPath(path.Substring(sourcePath.Length), existingWorlds))
+					continue;
+
 				if (Path.GetFileName(path) != "manifest.json")
 				{
 					string destPath = path.Replace(sourcePath, destinationPath);

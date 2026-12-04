@@ -36,6 +36,7 @@ namespace Lexplosion.Logic.FileSystem.Installers
 
 			string sourcePath = unzupArchivePath + "overrides/";
 			string destinationPath = withDirectory.GetInstancePath(instanceId);
+			var existingWorlds = GetExistingWorlds(destinationPath);
 
 			if (!Directory.Exists(destinationPath))
 			{
@@ -46,6 +47,9 @@ namespace Lexplosion.Logic.FileSystem.Installers
 			{
 				foreach (string dirPath in Directory.GetDirectories(sourcePath, "*", SearchOption.AllDirectories))
 				{
+					if (IsExistingWorldPath(dirPath.Substring(sourcePath.Length), existingWorlds))
+						continue;
+
 					string dir = dirPath.Replace(sourcePath, destinationPath);
 					if (!Directory.Exists(dir))
 					{
@@ -55,6 +59,9 @@ namespace Lexplosion.Logic.FileSystem.Installers
 
 				foreach (string newPath in Directory.GetFiles(sourcePath, "*.*", SearchOption.AllDirectories))
 				{
+					if (IsExistingWorldPath(newPath.Substring(sourcePath.Length), existingWorlds))
+						continue;
+
 					WithDirectory.ReplaceDownloadedFile(newPath, newPath.Replace(sourcePath, destinationPath));
 					files.Add(newPath.Replace(sourcePath, "/").Replace("\\", "/"));
 				}
@@ -356,9 +363,25 @@ namespace Lexplosion.Logic.FileSystem.Installers
 				}
 
 				var existsFiles = new HashSet<string>(compliteDownload.Files);
+				string instanceRoot = Path.GetFullPath(withDirectory.GetInstancePath(instanceId)).TrimEnd('\\', '/') + Path.DirectorySeparatorChar;
+				var existingWorlds = GetExistingWorlds(instanceRoot);
 				foreach (InstanceManifest.FileData fileData in unknownProjects)
 				{
 					if (cancelToken.IsCancellationRequested) break;
+
+					string destination = Path.GetFullPath(Path.Combine(instanceRoot, fileData.Path));
+					if (!destination.StartsWith(instanceRoot, StringComparison.OrdinalIgnoreCase))
+					{
+						errors.Add("File: " + fileData.Path);
+						continue;
+					}
+
+					if (IsExistingWorldPath(destination.Substring(instanceRoot.Length), existingWorlds))
+					{
+						Interlocked.Increment(ref downloadedCount);
+						AddonsDownloadEventInvoke(totalFilesCount, downloadedCount);
+						continue;
+					}
 
 					string fileName = Path.GetFileName(fileData.Path);
 					string folderName = "/instances/" + instanceId + "/" + Path.GetDirectoryName(fileData.Path) + "/";

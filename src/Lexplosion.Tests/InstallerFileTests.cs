@@ -139,6 +139,22 @@ namespace Lexplosion.Tests
         }
 
         [Test]
+        public void ExistingWorldsAreProtectedAsAWhole()
+        {
+            Directory.CreateDirectory(Path.Combine(_root, "saves", "My World"));
+            var existingWorlds = InstanceInstaller.GetExistingWorlds(_root);
+
+            // Новый мир, созданный при переносе, не должен считаться существовавшим до обновления.
+            Directory.CreateDirectory(Path.Combine(_root, "saves", "New World"));
+
+            Assert.That(InstanceInstaller.IsExistingWorldPath("saves/My World/level.dat", existingWorlds), Is.True);
+            Assert.That(InstanceInstaller.IsExistingWorldPath(@"\SAVES\my world\region\r.0.0.mca", existingWorlds), Is.True);
+            Assert.That(InstanceInstaller.IsExistingWorldPath("saves/My World/new-file.dat", existingWorlds), Is.True);
+            Assert.That(InstanceInstaller.IsExistingWorldPath("saves/New World/level.dat", existingWorlds), Is.False);
+            Assert.That(InstanceInstaller.IsExistingWorldPath("config/My World", existingWorlds), Is.False);
+        }
+
+        [Test]
         public void ArchiveCleanupKeepsCurrentFilesAndWorldSaves()
         {
             string instance = Path.Combine(_root, "instance");

@@ -88,6 +88,35 @@ namespace Lexplosion.Logic.FileSystem.Installers
             }
         }
 
+        /// <summary>
+        /// Запоминает существующие миры до переноса архива, чтобы не смешивать их с новой версией.
+        /// </summary>
+        internal static HashSet<string> GetExistingWorlds(string instancePath)
+        {
+            string saves = Path.Combine(instancePath, "saves");
+            var worlds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            if (Directory.Exists(saves))
+            {
+                foreach (string world in Directory.EnumerateDirectories(saves))
+                {
+                    worlds.Add(Path.GetFileName(world));
+                }
+            }
+
+            return worlds;
+        }
+
+        /// <summary>
+        /// Проверяет принадлежность относительного пути к существующему миру.
+        /// </summary>
+        internal static bool IsExistingWorldPath(string relativePath, HashSet<string> worlds)
+        {
+            string[] segments = relativePath.Replace('\\', '/').TrimStart('/').Split('/');
+            return segments.Length >= 2 &&
+                string.Equals(segments[0], "saves", StringComparison.OrdinalIgnoreCase) &&
+                worlds.Contains(segments[1]);
+        }
+
         public struct Assets
         {
             public struct AssetFile

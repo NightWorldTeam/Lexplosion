@@ -177,9 +177,13 @@ namespace Lexplosion.Logic.FileSystem.Installers
 				string unzipFolder = _extractedFilesDir + "dataDownload/";
 				string sourcePath = unzipFolder + "files/";
 				string destinationPath = withDirectory.GetInstancePath(instanceId);
+				var existingWorlds = GetExistingWorlds(destinationPath);
 
 				foreach (string dirPath in Directory.GetDirectories(sourcePath, "*", SearchOption.AllDirectories))
 				{
+					if (IsExistingWorldPath(dirPath.Substring(sourcePath.Length), existingWorlds))
+						continue;
+
 					string dir = dirPath.Replace(sourcePath, destinationPath);
 					if (!Directory.Exists(dir))
 					{
@@ -189,6 +193,9 @@ namespace Lexplosion.Logic.FileSystem.Installers
 
 				foreach (string path in Directory.GetFiles(sourcePath, "*.*", SearchOption.AllDirectories))
 				{
+					if (IsExistingWorldPath(path.Substring(sourcePath.Length), existingWorlds))
+						continue;
+
 					if (Path.GetFileName(path) != "manifest.jaon")
 					{
 						cancelToken.ThrowIfCancellationRequested();
