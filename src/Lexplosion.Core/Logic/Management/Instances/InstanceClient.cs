@@ -410,12 +410,15 @@ namespace Lexplosion.Logic.Management.Instances
 			CreatedLocally = true;
 		}
 
-		internal void DeleteLocalStruct()
+		internal bool DeleteLocalStruct()
 		{
-			_services.DirectoryService.DeleteInstance(_localId);
+			if (!_services.DirectoryService.TryDeleteInstance(_localId))
+				return false;
+
 			UpdateAvailable = false;
 			CreatedLocally = false;
 			IsInstalled = false;
+			return true;
 		}
 
 		internal void UpdateInfo(MinecraftServerInstance server, bool autoLogin)

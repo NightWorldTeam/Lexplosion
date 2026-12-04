@@ -1,5 +1,7 @@
 using System;
 using System.IO;
+using System.Collections.Concurrent;
+using Lexplosion.Logic.Management.Sources;
 using System.Linq;
 using System.Reflection;
 using System.Threading.Tasks;
@@ -135,6 +137,49 @@ namespace Lexplosion.Tests
 
             Assert.That(Directory.Exists(instance), Is.True);
             Assert.That(Directory.Exists(other), Is.True);
+        }
+
+        [Test]
+        public void FailedInstanceDeletionPreservesRegistryAndAssets()
+        {
+            var directories = new WithDirectory(null);
+            directories.Create(_root);
+            var files = new DataFilesManager(directories);
+            var services = new AppServiceContainer(null, null, directories, files, null, null, null, null, null, null);
+            var client = new InstanceClient(new LocalSource(services), services, () => { }, null, "modpack");
+            client.CreatedLocally = true;
+            client.IsInstalled = true;
+
+            var field = typeof(ClientsManager).GetField("_installedInstances", BindingFlags.Instance | BindingFlags.NonPublic);
+            var installed = (ConcurrentDictionary<string, InstanceClient>)field.GetValue(_clients);
+            installed[client.LocalId] = client;
+            _clients.DefineExistsGroups();
+            _clients.SaveInstalledInstancesList();
+
+            string instance = directories.GetInstancePath(client.LocalId);
+            string assets = Path.Combine(_root, "instances-assets", client.LocalId);
+            Directory.CreateDirectory(instance);
+            Directory.CreateDirectory(assets);
+            string world = Path.Combine(instance, "world.dat");
+            File.WriteAllText(world, "world");
+            File.WriteAllText(Path.Combine(assets, "assets.json"), "{}");
+
+            using (var stream = File.Open(world, FileMode.Open, FileAccess.Read, FileShare.Read))
+            {
+                Assert.That(_clients.TryDeleteFromLibrary(client), Is.False);
+                Assert.That(_clients.LibrarySize, Is.EqualTo(1));
+                Assert.That(_clients.GetExistsGroups().First().Clients, Does.Contain(client));
+                Assert.That(client.CreatedLocally, Is.True);
+                Assert.That(client.IsInstalled, Is.True);
+                Assert.That(File.Exists(Path.Combine(assets, "assets.json")), Is.True);
+                Assert.That(JsonConvert.DeserializeObject<InstalledInstancesFormat>(File.ReadAllText(_registry)).ContainsKey(client.LocalId), Is.True);
+            }
+
+            Assert.That(_clients.TryDeleteFromLibrary(client), Is.True);
+            Assert.That(_clients.LibrarySize, Is.Zero);
+            Assert.That(Directory.Exists(instance), Is.False);
+            Assert.That(Directory.Exists(assets), Is.False);
+            Assert.That(JsonConvert.DeserializeObject<InstalledInstancesFormat>(File.ReadAllText(_registry)), Is.Empty);
         }
 
         [Test]

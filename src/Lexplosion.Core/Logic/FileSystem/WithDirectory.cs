@@ -636,37 +636,45 @@ namespace Lexplosion.Logic.FileSystem
 
 		public void DeleteInstance(string instanceId)
 		{
+			TryDeleteInstance(instanceId);
+		}
+
+		/// <summary>
+		/// Удаляет сборку с диска. При ошибке удаления игровых файлов оставляет её метаданные для восстановления.
+		/// </summary>
+		internal bool TryDeleteInstance(string instanceId)
+		{
 			if (!IsValidInstanceId(instanceId))
 			{
 				Runtime.DebugWrite("Удаление сборки отменено: недопустимый идентификатор " + instanceId);
-				return;
+				return false;
 			}
 
+			if (!TryDeleteInstanceDirectory(InstancesPath + instanceId))
+				return false;
+
+			// Ошибка очистки ассетов не должна оставлять в библиотеке уже удалённую сборку.
+			TryDeleteInstanceDirectory(DirectoryPath + "/instances-assets/" + instanceId);
+			return true;
+		}
+
+		private static bool TryDeleteInstanceDirectory(string path)
+		{
 			try
 			{
-				string path = InstancesPath + instanceId;
-				if (Directory.Exists(path))
-				{
-					Directory.Delete(path, true);
-				}
+				Directory.Delete(path, true);
+				return true;
+			}
+			catch (DirectoryNotFoundException)
+			{
+				return true;
 			}
 			catch (Exception ex)
 			{
-				Runtime.DebugWrite("Не удалось удалить файлы сборки " + instanceId + ": " + ex);
-			}
-
-			try
-			{
-				string path = DirectoryPath + "/instances-assets/" + instanceId;
-				if (Directory.Exists(path))
-				{
-					Directory.Delete(path, true);
-				}
-			}
-			catch (Exception ex)
-			{
-				Runtime.DebugWrite("Не удалось удалить файлы сборки " + instanceId + ": " + ex);
+				Runtime.DebugWrite("Не удалось удалить каталог сборки " + path + ": " + ex);
+				return false;
 			}
 		}
+
 	}
 }

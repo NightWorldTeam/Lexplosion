@@ -513,6 +513,10 @@ namespace Lexplosion.Logic.Management.Instances
 			if (client.LocalId == null || !_installedInstances.TryGetValue(client.LocalId, out var registered) || !ReferenceEquals(client, registered))
 				return false;
 
+			// Запись остаётся в реестре, пока игровые файлы не удалены.
+			if (!client.DeleteLocalStruct())
+				return false;
+
 			if (!((ICollection<KeyValuePair<string, InstanceClient>>)_installedInstances).Remove(new KeyValuePair<string, InstanceClient>(client.LocalId, client)))
 				return false;
 			if (client.ExternalId != null)
@@ -525,7 +529,6 @@ namespace Lexplosion.Logic.Management.Instances
 				group.RemoveInstance(client);
 			}
 
-			client.DeleteLocalStruct();
 			SaveAllGroups();
 			SaveInstalledInstancesList();
 			return true;
