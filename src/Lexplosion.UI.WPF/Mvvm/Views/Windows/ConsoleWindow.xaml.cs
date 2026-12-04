@@ -305,7 +305,8 @@ namespace Lexplosion.UI.WPF.Mvvm.Views.Windows
                 if (_closed || generation != _generation)
                     return;
 
-                if (_logViewport != null && LogsContainer.ItemContainerGenerator.ContainerFromIndex(index) is ListBoxItem item)
+                if (_logViewport != null && LogsContainer.ItemContainerGenerator.ContainerFromIndex(index) is ListBoxItem item &&
+                    _logViewport.IsAncestorOf(item))
                 {
                     double top = item.TranslatePoint(new Point(), _logViewport).Y;
                     double offset = Math.Min(_rowOffset, Math.Max(0, item.ActualHeight - 1));
@@ -353,7 +354,7 @@ namespace Lexplosion.UI.WPF.Mvvm.Views.Windows
 
             foreach (UIElement child in _logPanel.Children)
             {
-                if (child is not ListBoxItem item)
+                if (child is not ListBoxItem item || !_logViewport.IsAncestorOf(item))
                     continue;
 
                 double top = item.TranslatePoint(new Point(), _logViewport).Y;
@@ -382,7 +383,7 @@ namespace Lexplosion.UI.WPF.Mvvm.Views.Windows
 
         private void OnLogScrollChanged(object sender, ScrollChangedEventArgs e)
         {
-            if (_publishingPage || _refreshPending || _page == null || e.VerticalChange == 0)
+            if (_publishingPage || _refreshPending || _page == null || !ReferenceEquals(e.OriginalSource, _logScrollViewer) || e.VerticalChange == 0)
                 return;
 
             ReadViewportAnchor();

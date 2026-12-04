@@ -7,7 +7,7 @@
     Unloaded="OnUnloaded">
 
     <UserControl.Resources>
-        <DrawingBrush x:Key="TransparencyPattern" TileMode="Tile" Viewport="0,0,12,12" ViewportUnits="Absolute">
+        <DrawingBrush x:Key="TransparencyPattern" TileMode="Tile" Viewport="0,0,12,12" ViewportUnits="Absolute" Viewbox="0,0,12,12" ViewboxUnits="Absolute" Stretch="None">
             <DrawingBrush.Drawing>
                 <DrawingGroup>
                     <GeometryDrawing Brush="#D4D4D4" Geometry="M0,0 H12 V12 H0 Z" />
@@ -37,10 +37,10 @@
                                    Minimum="{TemplateBinding Minimum}" Maximum="{TemplateBinding Maximum}"
                                    Value="{Binding Value, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}">
                                 <Track.DecreaseRepeatButton>
-                                    <RepeatButton Command="Slider.DecreaseLarge" Opacity="0" />
+                                    <RepeatButton Command="Slider.DecreaseLarge" Focusable="False" IsTabStop="False" Opacity="0" />
                                 </Track.DecreaseRepeatButton>
                                 <Track.IncreaseRepeatButton>
-                                    <RepeatButton Command="Slider.IncreaseLarge" Opacity="0" />
+                                    <RepeatButton Command="Slider.IncreaseLarge" Focusable="False" IsTabStop="False" Opacity="0" />
                                 </Track.IncreaseRepeatButton>
                                 <Track.Thumb>
                                     <Thumb Width="16" Height="16" Cursor="Hand">
@@ -139,8 +139,10 @@
                                         <Border x:Name="DraftSwatch" CornerRadius="4" />
                                     </Border>
                                     <controls:AdvancedTextBox x:Name="HexInput" Grid.Column="1" Margin="8,0" MaxLength="7"
+                                                              Background="Transparent"
                                                               Placeholder="HEX" TextChanged="OnHexChanged" />
                                     <controls:AdvancedTextBox x:Name="AlphaInput" Grid.Column="2" MaxLength="4"
+                                                              Background="Transparent"
                                                               TextChanged="OnAlphaTextChanged" />
                                 </Grid>
 

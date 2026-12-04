@@ -108,7 +108,7 @@ namespace Lexplosion.UI.WPF.Controls
 
         private void OnOwnerMouseDown(object sender, MouseButtonEventArgs e)
         {
-            if (!Swatch.IsMouseOver && !PaletteFrame.IsMouseOver && !ColorArea.IsMouseCaptured)
+            if (!Swatch.IsMouseOver && !PaletteFrame.IsMouseOver && !PaletteFrame.IsMouseCaptureWithin)
                 PalettePopup.IsOpen = false;
         }
 
@@ -247,7 +247,9 @@ namespace Lexplosion.UI.WPF.Controls
 
         private void OnColorAreaDown(object sender, MouseButtonEventArgs e)
         {
-            ColorArea.CaptureMouse();
+            if (!ColorArea.CaptureMouse())
+                return;
+
             ReadColorArea(e.GetPosition(ColorArea));
             e.Handled = true;
         }
