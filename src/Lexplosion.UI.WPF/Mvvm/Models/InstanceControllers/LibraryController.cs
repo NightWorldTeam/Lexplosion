@@ -158,8 +158,14 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.InstanceControllers
             InstanceModelBase? instanceModelBase = null;
             _appCore.UiDispatcher.Invoke(() =>
             {
-                var args = new InstanceModelArgs(_appCore, instanceClient, _exportFunc, _setRunningGame, addToLibrary: (ic, id) => Add(ic, id), importData: importData, group: SelectedGroup);
-                instanceModelBase = new InstanceModelBase(args);
+                instanceModelBase = _getInstanceModelByInstanceClient(instanceClient);
+                if (instanceModelBase == null)
+                {
+                    var args = new InstanceModelArgs(_appCore, instanceClient, _exportFunc, _setRunningGame, addToLibrary: (ic, id) => Add(ic, id), importData: importData, group: SelectedGroup);
+                    instanceModelBase = new InstanceModelBase(args);
+                    _addInstanceModel(instanceModelBase);
+                }
+
                 Add(instanceModelBase);
             });
 
@@ -223,8 +229,10 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.InstanceControllers
                 }
                 else
                 {
-                    int newIndex = Math.Min(e.NewStartingIndex, _instances.Count - 1);
-                    _instances.Move(_instances.IndexOf(instance), newIndex);
+                    // Пока событие ожидало UI-поток, позиция могла снова измениться.
+                    int newIndex = ((IList<InstanceClient>)group.Clients).IndexOf(client);
+                    if (newIndex >= 0)
+                        _instances.Move(_instances.IndexOf(instance), Math.Min(newIndex, _instances.Count - 1));
                 }
             });
         }
@@ -245,7 +253,8 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.InstanceControllers
 
         public void GroupItemsChanged(InstanceClient client)
         {
-            _appCore.UiDispatcher.Invoke(() =>
+            // Не блокируем изменение группы и даём вызову импорта создать модель с ImportData.
+            _appCore.UiDispatcher.Post(() =>
             {
                 if (SelectedGroup != null && SelectedGroup.Clients.Contains(client) &&
                     !_instances.Any(instance => instance.CheckInstanceClient(client)))

@@ -570,6 +570,7 @@ namespace Lexplosion.Logic.Management.Instances
 			}
 
 			_installedInstances[localId] = client;
+			AddToDefaultGroup(client);
 			SaveInstalledInstancesList();
 
 			client.CompleteInitialization(InstanceInit.Successful);
@@ -757,6 +758,7 @@ namespace Lexplosion.Logic.Management.Instances
 			newClient.DeployLocally(baseData.Modloader, baseData.IsNwClient, null, baseData.ModloaderVersion, baseData.OptifineVersion, false);
 
 			_installedInstances[id] = newClient;
+			AddToDefaultGroup(newClient);
 			SaveInstalledInstancesList();
 
 			new Thread(() =>
@@ -854,6 +856,7 @@ namespace Lexplosion.Logic.Management.Instances
 			newClient.DeployLocally(clientType, baseData.IsNwClient, null, modloaderVersion, baseData.OptifineVersion, false);
 
 			_installedInstances[id] = newClient;
+			AddToDefaultGroup(newClient);
 			SaveInstalledInstancesList();
 
 			new Thread(() =>
