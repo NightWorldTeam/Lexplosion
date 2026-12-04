@@ -72,6 +72,39 @@ namespace Lexplosion.Tests
             Assert.That(Directory.Exists(other), Is.True);
         }
 
+        [TestCase("mods/old.jar", false)]
+        [TestCase("mods/new.jar", true)]
+        [TestCase("MODS/NEW.JAR", true)]
+        public void ReplacedAddonDoesNotDeleteNewFile(string previousPath, bool samePath)
+        {
+            Directory.CreateDirectory(Path.Combine(_root, "mods"));
+            string old = Path.Combine(_root, previousPath);
+            string current = Path.Combine(_root, "mods", "new.jar");
+            File.WriteAllText(old, "old");
+            File.WriteAllText(current, "new");
+
+            var previous = new InstalledAddonInfo { Type = AddonType.Mods, Path = previousPath };
+            var replacement = new InstalledAddonInfo { Type = AddonType.Mods, Path = "mods/new.jar" };
+            previous.RemoveReplacedFile(_root + Path.DirectorySeparatorChar, replacement);
+
+            Assert.That(File.Exists(old), Is.EqualTo(samePath));
+            Assert.That(File.ReadAllText(current), Is.EqualTo("new"));
+        }
+
+        [Test]
+        public void MissingReplacementPreservesOldAddon()
+        {
+            Directory.CreateDirectory(Path.Combine(_root, "mods"));
+            string old = Path.Combine(_root, "mods", "old.jar");
+            File.WriteAllText(old, "old");
+
+            var previous = new InstalledAddonInfo { Type = AddonType.Mods, Path = "mods/old.jar" };
+            var replacement = new InstalledAddonInfo { Type = AddonType.Mods, Path = "mods/new.jar" };
+            previous.RemoveReplacedFile(_root + Path.DirectorySeparatorChar, replacement);
+
+            Assert.That(File.ReadAllText(old), Is.EqualTo("old"));
+        }
+
         [Test]
         public void MapRemovalDeletesOnlySpecifiedWorld()
         {

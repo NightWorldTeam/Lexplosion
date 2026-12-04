@@ -526,43 +526,15 @@ namespace Lexplosion.Logic.Management.Addons
 				{
 					IsInstalled = true;
 
-					if (_cancelTokenSource.Token.IsCancellationRequested)
-					{
-						stateHandler.ChangeState(new SetValues<InstanceAddon, DownloadAddonRes>
-						{
-							Value1 = this,
-							Value2 = DownloadAddonRes.Successful
-						}, InstallAddonState.EndDownload);
-
-						_synchronizer.AddonInstallingFinished();
-
-						IsLoading = false;
-						return;
-					}
-
 					// удаляем старый файл
 					if (installedAddons[_addonPrototype.ProjectId] != null)
 					{
-						if (installedAddons[_addonPrototype.ProjectId].ActualPath != ressult.Value1.ActualPath)
-						{
-							try
-							{
-								string path = _services.DirectoryService.InstancesPath + instanceId + "/";
-								InstalledAddonInfo installedAddon = installedAddons[_addonPrototype.ProjectId];
-								if (installedAddon.IsExists(path))
-								{
-									installedAddon.RemoveFromDir(path);
-								}
-							}
-							catch { }
-						}
-
 						if (installedAddons[_addonPrototype.ProjectId].IsDisable)
 						{
 							try
 							{
 								string dir = _services.DirectoryService.GetInstancePath(instanceId);
-								File.Move(dir + ressult.Value1.ActualPath, dir + ressult.Value1.Path + DISABLE_FILE_EXTENSION);
+								WithDirectory.ReplaceDownloadedFile(dir + ressult.Value1.ActualPath, dir + ressult.Value1.Path + DISABLE_FILE_EXTENSION);
 								ressult.Value1.IsDisable = true;
 
 								FileName = Path.GetFileName(ressult.Value1.ActualPath);
@@ -570,6 +542,7 @@ namespace Lexplosion.Logic.Management.Addons
 							catch { }
 						}
 
+						installedAddons[_addonPrototype.ProjectId].RemoveReplacedFile(_services.DirectoryService.GetInstancePath(instanceId), ressult.Value1);
 						installedAddons[_addonPrototype.ProjectId] = ressult.Value1;
 						_synchronizer.UpdateInstalledAddon(oldFileName, this);
 					}

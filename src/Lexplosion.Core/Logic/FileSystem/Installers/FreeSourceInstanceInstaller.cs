@@ -237,6 +237,11 @@ namespace Lexplosion.Logic.FileSystem.Installers
 
 			if (installedAddons != null)
 			{
+				foreach (var entry in installedAddons)
+				{
+					compliteDownload.InstalledAddons[entry.Key] = entry.Value;
+				}
+
 				foreach (InstalledAddonInfo addon in data.Addons.Values)
 				{
 					if (installedAddons.ContainsKey(addon.ProjectID))
@@ -257,12 +262,10 @@ namespace Lexplosion.Logic.FileSystem.Installers
 						{
 							if (addon.Source == ProjectSource.Curseforge)
 							{
-								localAddon.RemoveFromDir(instanceFolder); // TODO: если скачивания будет уотменено, а мод уже удален, то сборка будет сломана, и такой косяк не только здесь
 								cursefrogeAddons.Add(addon);
 							}
 							else if (addon.Source == ProjectSource.Modrinth)
 							{
-								localAddon.RemoveFromDir(instanceFolder);
 								modrinthAddons.Add(addon);
 							}
 						}
@@ -325,6 +328,9 @@ namespace Lexplosion.Logic.FileSystem.Installers
 				{
 					AddonsDownload?.Invoke(totalDataCount, nowDataCount);
 
+					if (installedAddons != null && installedAddons.TryGetValue(addon.ProjectID, out var previousAddon))
+						previousAddon?.RemoveReplacedFile(instanceFolder, result.Value1);
+
 					compliteDownload.InstalledAddons[addon.ProjectID] = result.Value1;
 					SaveInstanceContent(compliteDownload);
 				}
@@ -357,6 +363,9 @@ namespace Lexplosion.Logic.FileSystem.Installers
 				{
 					AddonsDownload?.Invoke(totalDataCount, nowDataCount);
 
+					if (installedAddons != null && installedAddons.TryGetValue(addon.ProjectID, out var previousAddon))
+						previousAddon?.RemoveReplacedFile(instanceFolder, result.Value1);
+
 					compliteDownload.InstalledAddons[addon.ProjectID] = result.Value1;
 					SaveInstanceContent(compliteDownload);
 				}
@@ -373,6 +382,15 @@ namespace Lexplosion.Logic.FileSystem.Installers
 
 			if (errors.Count == 0 && !cancelToken.IsCancellationRequested)
 			{
+				if (installedAddons != null)
+				{
+					foreach (string addonId in installedAddons.Keys)
+					{
+						if (!data.Addons.ContainsKey(addonId))
+							compliteDownload.InstalledAddons.Remove(addonId);
+					}
+				}
+
 				compliteDownload.FullClient = true;
 			}
 

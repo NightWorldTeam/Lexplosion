@@ -1,4 +1,6 @@
 ﻿using System.Collections.Generic;
+using System;
+using System.Collections.Concurrent;
 using System.IO;
 using System.Threading;
 using System.Linq;
@@ -220,20 +222,10 @@ namespace Lexplosion.Logic.FileSystem.Installers
 						}
 					}
 
-					foreach (string addonId in installedAddons.Keys) // проходимя по списку установленных аддонов
+					// Сохраняем прежние записи до успешной замены или завершения обновления.
+					foreach (var entry in installedAddons)
 					{
-						if (!existsAddons.Contains(addonId)) // если аддона нету в этом списке, значит его нету в списке, полученном с курсфорджа (ну или нам не подходит его версия, или же файла нету). Поэтому удаляем
-						{
-							if (installedAddons[addonId].ActualPath != null)
-							{
-								Runtime.DebugWrite("Delete file: " + withDirectory.GetInstancePath(instanceId) + installedAddons[addonId].ActualPath);
-								withDirectory.DelFile(withDirectory.GetInstancePath(instanceId) + installedAddons[addonId].ActualPath);
-							}
-						}
-						else
-						{
-							compliteDownload.InstalledAddons[addonId] = installedAddons[addonId];
-						}
+						compliteDownload.InstalledAddons[entry.Key] = entry.Value;
 					}
 				}
 				else
@@ -257,7 +249,7 @@ namespace Lexplosion.Logic.FileSystem.Installers
 					if (filesCount > 0)
 						perfomer = new TasksPerfomer(7, filesCount);
 
-					var noDownloaded = new List<SetValues<ModrinthProjectFile, AddonInstallingInfo>>();
+					var noDownloaded = new ConcurrentBag<SetValues<ModrinthProjectFile, AddonInstallingInfo>>();
 
 					Runtime.DebugWrite("СКАЧАТЬ БЛЯТЬ НАДО " + downloadList.Count + " ЗЛОЕБУЧИХ МОДОВ");
 					foreach (SetValues<ModrinthProjectFile, AddonInstallingInfo> addonData in downloadList)
@@ -287,6 +279,9 @@ namespace Lexplosion.Logic.FileSystem.Installers
 
 								lock (fileBlock)
 								{
+									if (installedAddons != null && installedAddons.TryGetValue(projectFile.ProjectId, out var previousAddon))
+										previousAddon?.RemoveReplacedFile(withDirectory.GetInstancePath(instanceId), result.Value1);
+
 									compliteDownload.InstalledAddons[projectFile.ProjectId] = result.Value1;
 									SaveInstanceContent(compliteDownload);
 								}
@@ -344,6 +339,9 @@ namespace Lexplosion.Logic.FileSystem.Installers
 							}
 							else
 							{
+								if (installedAddons != null && installedAddons.TryGetValue(projectFile.ProjectId, out var previousAddon))
+									previousAddon?.RemoveReplacedFile(withDirectory.GetInstancePath(instanceId), result.Value1);
+
 								compliteDownload.InstalledAddons[projectFile.ProjectId] = result.Value1;
 								SaveInstanceContent(compliteDownload);
 
@@ -396,6 +394,26 @@ namespace Lexplosion.Logic.FileSystem.Installers
 
 				if (errors.Count == 0 && !cancelToken.IsCancellationRequested)
 				{
+					if (installedAddons != null)
+					{
+						foreach (string addonId in installedAddons.Keys)
+						{
+							if (notableProjects.Values.Any(file => file.Value1.ProjectId == addonId))
+								continue;
+
+							var addon = installedAddons[addonId];
+							// Не удаляем файл, если он теперь указан в манифесте как обычная загрузка.
+							bool stillInManifest = data.files.Any(file => string.Equals(file.Path?.Replace('\\', '/').TrimStart('/'), addon?.Path?.Replace('\\', '/').TrimStart('/'), StringComparison.OrdinalIgnoreCase));
+							if (stillInManifest)
+								continue;
+
+							if (addon?.Type != AddonType.Maps)
+								addon?.RemoveFromDir(withDirectory.GetInstancePath(instanceId));
+
+							compliteDownload.InstalledAddons.Remove(addonId);
+						}
+					}
+
 					compliteDownload.FullClient = true;
 				}
 
@@ -407,7 +425,7 @@ namespace Lexplosion.Logic.FileSystem.Installers
 			catch
 			{
 				errors.Add("unknownError");
-				return null;
+				return errors;
 			}
 		}
 	}

@@ -129,6 +129,21 @@ namespace Lexplosion.Logic.Objects
 			return false;
 		}
 
+		/// <summary>
+		/// Удаляет предыдущий файл только после успешной установки другого файла.
+		/// Карты при обновлении сохраняются, поскольку могут содержать прогресс игрока.
+		/// </summary>
+		internal void RemoveReplacedFile(string instancePath, InstalledAddonInfo replacement)
+		{
+			if (replacement == null || Type == AddonType.Maps || !replacement.IsExists(instancePath))
+				return;
+
+			string oldPath = ActualPath?.Replace('\\', '/').TrimStart('/');
+			string newPath = replacement.ActualPath?.Replace('\\', '/').TrimStart('/');
+			if (!string.Equals(oldPath, newPath, StringComparison.OrdinalIgnoreCase))
+				RemoveFromDir(instancePath);
+		}
+
 		public void RemoveFromDir(string instancePath)
 		{
 			try
