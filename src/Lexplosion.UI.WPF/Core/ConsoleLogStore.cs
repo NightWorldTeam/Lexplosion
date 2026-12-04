@@ -131,8 +131,11 @@ namespace Lexplosion.UI.WPF.Core
         /// A reverse scan reads bounded blocks sequentially to avoid one disk seek per line.
         /// Boundary is inclusive for forward reads and exclusive for backward reads.
         /// </summary>
-        public ConsoleLogPage ReadPage(long boundary, bool backward, string query, CancellationToken cancellationToken)
+        public ConsoleLogPage? ReadPage(long boundary, bool backward, string query, CancellationToken cancellationToken)
         {
+            if (cancellationToken.IsCancellationRequested)
+                return null;
+
             long count = Count;
             boundary = Math.Max(0, Math.Min(boundary, count));
             var rows = new List<ConsoleLog>(PageSize);
@@ -150,7 +153,8 @@ namespace Lexplosion.UI.WPF.Core
             long cursor = boundary;
             while (rows.Count < PageSize && (backward ? cursor > 0 : cursor < count))
             {
-                cancellationToken.ThrowIfCancellationRequested();
+                if (cancellationToken.IsCancellationRequested)
+                    return null;
                 long start = backward ? Math.Max(0, cursor - ScanBlockSize) : cursor;
                 int length = (int)(backward ? cursor - start : Math.Min(ScanBlockSize, count - start));
 
@@ -162,7 +166,8 @@ namespace Lexplosion.UI.WPF.Core
                     var block = new string[length];
                     for (int i = 0; i < length; i++)
                     {
-                        cancellationToken.ThrowIfCancellationRequested();
+                        if (cancellationToken.IsCancellationRequested)
+                            return null;
                         block[i] = reader.ReadString();
                     }
 
@@ -177,7 +182,8 @@ namespace Lexplosion.UI.WPF.Core
                 {
                     for (int i = 0; i < length && rows.Count < PageSize; i++)
                     {
-                        cancellationToken.ThrowIfCancellationRequested();
+                        if (cancellationToken.IsCancellationRequested)
+                            return null;
                         AddMatch(reader.ReadString(), start + i);
                     }
 
@@ -214,11 +220,15 @@ namespace Lexplosion.UI.WPF.Core
         /// Builds a temporary disk index of matching message offsets. Search results
         /// are addressable by ordinal without retaining every match in memory.
         /// </summary>
-        public ConsoleSearchIndex CreateSearchIndex(string query, CancellationToken cancellationToken)
+        public ConsoleSearchIndex? CreateSearchIndex(string query, CancellationToken cancellationToken)
         {
             long count = Count;
             string path = Path.Combine(Path.GetTempPath(), "Lexplosion-search-" + Guid.NewGuid().ToString("N"));
+            if (cancellationToken.IsCancellationRequested)
+                return null;
+
             var matches = CreateFile(path);
+            bool completed = false;
 
             try
             {
@@ -229,7 +239,8 @@ namespace Lexplosion.UI.WPF.Core
                 {
                     for (long i = 0; i < count; i++)
                     {
-                        cancellationToken.ThrowIfCancellationRequested();
+                        if (cancellationToken.IsCancellationRequested)
+                            return null;
                         long offset = data.Position;
                         string message = reader.ReadString();
                         if (message.IndexOf(query, StringComparison.OrdinalIgnoreCase) < 0)
@@ -242,20 +253,24 @@ namespace Lexplosion.UI.WPF.Core
                     writer.Flush();
                 }
 
+                completed = true;
                 return new ConsoleSearchIndex(matches, matched, count);
             }
-            catch
+            finally
             {
-                matches.Dispose();
-                throw;
+                if (!completed)
+                    matches.Dispose();
             }
         }
 
         /// <summary>
         /// Reads a bounded contiguous range of matching rows from a search snapshot.
         /// </summary>
-        public ConsoleLogPage ReadSearchPage(ConsoleSearchIndex search, long start, CancellationToken cancellationToken)
+        public ConsoleLogPage? ReadSearchPage(ConsoleSearchIndex search, long start, CancellationToken cancellationToken)
         {
+            if (cancellationToken.IsCancellationRequested)
+                return null;
+
             long count = search.Count;
             start = Math.Max(0, Math.Min(start, count));
             var rows = new List<ConsoleLog>(PageSize);
@@ -268,7 +283,8 @@ namespace Lexplosion.UI.WPF.Core
 
             for (long row = start; row < count && rows.Count < PageSize; row++)
             {
-                cancellationToken.ThrowIfCancellationRequested();
+                if (cancellationToken.IsCancellationRequested)
+                    return null;
                 long offset = offsets.ReadInt64();
                 if (data.Position != offset)
                     data.Position = offset;

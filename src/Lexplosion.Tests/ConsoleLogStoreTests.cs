@@ -57,7 +57,12 @@ namespace Lexplosion.Tests
             Assert.That(SpinWait.SpinUntil(() => store.Count == 1, TimeSpan.FromSeconds(5)), Is.True);
             using var cancellation = new CancellationTokenSource();
             cancellation.Cancel();
-            Assert.Throws<OperationCanceledException>(() => store.ReadPage(0, false, "missing", cancellation.Token));
+            Assert.That(store.ReadPage(0, false, "missing", cancellation.Token), Is.Null);
+            Assert.That(store.ReadPage(1, true, "missing", cancellation.Token), Is.Null);
+            Assert.That(store.CreateSearchIndex("line", cancellation.Token), Is.Null);
+
+            using var search = store.CreateSearchIndex("line", CancellationToken.None);
+            Assert.That(store.ReadSearchPage(search, 0, cancellation.Token), Is.Null);
 
             store.Dispose();
             Assert.That(store.Append("late"), Is.False);

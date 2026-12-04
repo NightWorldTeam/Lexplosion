@@ -30,6 +30,7 @@ namespace Lexplosion.UI.WPF.Mvvm.Views.Windows
         private CancellationTokenSource _sessionCancellation = new();
         private string _query = string.Empty;
         private ConsoleSearchIndex _searchIndex;
+        private ConsoleSearchIndex _retiredSearchIndex;
         private ScrollViewer _logScrollViewer;
         private ScrollContentPresenter _logViewport;
         private VirtualizingStackPanel _logPanel;
@@ -144,8 +145,7 @@ namespace Lexplosion.UI.WPF.Mvvm.Views.Windows
 
             _generation++;
             _readCancellation?.Cancel();
-            _searchIndex?.Dispose();
-            _searchIndex = null;
+            ResetSearchIndex();
             _sessionCancellation.Cancel();
             _store?.Dispose();
         }
@@ -162,7 +162,6 @@ namespace Lexplosion.UI.WPF.Mvvm.Views.Windows
         private void RequestPosition(long position, bool follow, double rowOffset = 0)
         {
             _generation++;
-            _readCancellation?.Cancel();
             _position = Math.Max(0, position);
             _rowOffset = rowOffset;
             _follow = follow;
@@ -212,7 +211,7 @@ namespace Lexplosion.UI.WPF.Mvvm.Views.Windows
                     HistoryScrollBar.IsEnabled = false;
                     createdSearch = await Task.Run(() => store.CreateSearchIndex(query, cancellation.Token));
 
-                    if (_closed || generation != _generation)
+                    if (_closed || generation != _generation || createdSearch == null)
                         return;
 
                     _searchIndex = search = createdSearch;
@@ -240,7 +239,7 @@ namespace Lexplosion.UI.WPF.Mvvm.Views.Windows
                     ? store.ReadPage(start, false, string.Empty, cancellation.Token)
                     : store.ReadSearchPage(search, start, cancellation.Token));
 
-                if (_closed || generation != _generation)
+                if (_closed || generation != _generation || page == null)
                     return;
 
                 _publishingPage = true;
@@ -268,6 +267,8 @@ namespace Lexplosion.UI.WPF.Mvvm.Views.Windows
             finally
             {
                 createdSearch?.Dispose();
+                _retiredSearchIndex?.Dispose();
+                _retiredSearchIndex = null;
                 _readCancellation = null;
                 cancellation.Dispose();
                 _publishingPage = false;
@@ -381,7 +382,7 @@ namespace Lexplosion.UI.WPF.Mvvm.Views.Windows
 
         private void OnLogScrollChanged(object sender, ScrollChangedEventArgs e)
         {
-            if (_publishingPage || _page == null || e.VerticalChange == 0)
+            if (_publishingPage || _refreshPending || _page == null || e.VerticalChange == 0)
                 return;
 
             ReadViewportAnchor();
@@ -392,7 +393,6 @@ namespace Lexplosion.UI.WPF.Mvvm.Views.Windows
             if (_reading)
             {
                 _generation++;
-                _readCancellation?.Cancel();
                 _refreshPending = false;
             }
 
@@ -441,6 +441,8 @@ namespace Lexplosion.UI.WPF.Mvvm.Views.Windows
                 HistoryScrollBar.Maximum = Math.Max(0, count - (long)viewport);
                 HistoryScrollBar.IsEnabled = count > 0;
                 HistoryScrollBar.Value = _follow ? HistoryScrollBar.Maximum : Math.Min(_position, HistoryScrollBar.Maximum);
+                ScrollToEndButton.Visibility = count > 0 && (!_follow || _query.Length != 0 && _position + _visibleRows < count)
+                    ? Visibility.Visible : Visibility.Collapsed;
                 string status = count == 0 ? ResourceText("ConsoleNoMatches")
                     : $"{Math.Min(count, (long)HistoryScrollBar.Value + 1):N0} / {count:N0}";
                 if (StatusText.Text != status)
@@ -463,11 +465,7 @@ namespace Lexplosion.UI.WPF.Mvvm.Views.Windows
 
         private void LivePage_Click(object sender, RoutedEventArgs e)
         {
-            // Rebuild the search snapshot explicitly to include newly arrived lines.
-            _searchIndex?.Dispose();
-            _searchIndex = null;
-            _page = null;
-            RequestPosition(0, true);
+            RequestPosition(Math.Max(0, AvailableRows - 1), true);
         }
 
         private void SearchBox_TextChanged(object sender, TextChangedEventArgs e)
@@ -476,12 +474,25 @@ namespace Lexplosion.UI.WPF.Mvvm.Views.Windows
                 return;
 
             _query = box.Text ?? string.Empty;
-            _searchIndex?.Dispose();
-            _searchIndex = null;
+            _readCancellation?.Cancel();
+            ResetSearchIndex();
             _page = null;
             HistoryScrollBar.IsEnabled = false;
             _searchAfter = DateTime.UtcNow.AddMilliseconds(250);
             RequestPosition(0, true);
+        }
+
+        private void ResetSearchIndex()
+        {
+            if (_searchIndex == null)
+                return;
+
+            if (_reading)
+                _retiredSearchIndex = _searchIndex;
+            else
+                _searchIndex.Dispose();
+
+            _searchIndex = null;
         }
 
         private void LogsContainer_SelectionChanged(object sender, SelectionChangedEventArgs e)

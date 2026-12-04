@@ -268,14 +268,18 @@
                             VirtualizingPanel.ScrollUnit="Pixel" />
                         <ScrollBar x:Name="HistoryScrollBar" Grid.Column="1" Orientation="Vertical"
                                    SmallChange="3" ValueChanged="HistoryScrollBar_ValueChanged" />
+                        <controls:BackTop x:Name="ScrollToEndButton" Style="{StaticResource sm-backtop-default}"
+                                          HorizontalAlignment="Right" VerticalAlignment="Bottom"
+                                          Margin="0,0,12,4" RenderTransformOrigin="0.5,0.5"
+                                          Click="LivePage_Click" ToolTip="{DynamicResource ConsoleLatest}">
+                            <controls:BackTop.RenderTransform>
+                                <RotateTransform Angle="180" />
+                            </controls:BackTop.RenderTransform>
+                        </controls:BackTop>
                     </Grid>
                 </Border>
 
                 <DockPanel Grid.Row="2" Margin="0,8,16,8">
-                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-                        <controls:AdvancedButton Style="{StaticResource sm-default}"
-                                                 Text="{DynamicResource ConsoleLatest}" Click="LivePage_Click" />
-                    </StackPanel>
                     <TextBlock x:Name="StatusText" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
                                Foreground="{DynamicResource SecondaryForegroundSolidColorBrush}" />
                 </DockPanel>

@@ -97,9 +97,12 @@ namespace Lexplosion.UI.WPF.Controls
 
         protected override void OnClick()
         {
-            ScrollViewerExtensions.ScroollToPosAnimated(
-                TargetScroll,
-                ScrollViewerExtensions.GetScrollBar(TargetScroll).Minimum);
+            if (TargetScroll != null)
+            {
+                ScrollViewerExtensions.ScroollToPosAnimated(
+                    TargetScroll,
+                    ScrollViewerExtensions.GetScrollBar(TargetScroll).Minimum);
+            }
 
             base.OnClick();
         }
