@@ -38,15 +38,16 @@ namespace Lexplosion.UI.WPF.Controls
 
             search.Text = string.Empty;
             var scroll = combo.Template.FindName("PART_ResultsScroll", combo) as ScrollViewer;
+            var empty = combo.Template.FindName("PART_NoResults", combo) as FrameworkElement;
             TextChangedEventHandler changed = (s, args) =>
             {
-                FilterItems(combo, search.Text);
+                UpdateSearchResults(combo, search.Text, empty);
                 scroll?.ScrollToTop();
             };
             EventHandler generated = (s, args) =>
             {
                 if (combo.ItemContainerGenerator.Status == GeneratorStatus.ContainersGenerated)
-                    FilterItems(combo, search.Text);
+                    UpdateSearchResults(combo, search.Text, empty);
             };
 
             // ComboBoxItem normally takes keyboard focus on mouse hover.
@@ -88,7 +89,7 @@ namespace Lexplosion.UI.WPF.Controls
                 search.PreviewKeyDown -= key;
                 combo.ItemContainerGenerator.StatusChanged -= generated;
                 combo.DropDownClosed -= closed;
-                FilterItems(combo, string.Empty);
+                UpdateSearchResults(combo, string.Empty, empty);
                 search.Text = string.Empty;
             };
 
@@ -99,6 +100,7 @@ namespace Lexplosion.UI.WPF.Controls
             {
                 if (combo.IsDropDownOpen)
                 {
+                    UpdateSearchResults(combo, search.Text, empty);
                     Keyboard.Focus(search);
                     scroll?.ScrollToTop();
                 }
@@ -108,17 +110,24 @@ namespace Lexplosion.UI.WPF.Controls
         /// <summary>
         /// Filters only visual containers so typing never changes the selected item.
         /// </summary>
-        private static void FilterItems(ComboBox combo, string text)
+        private static void UpdateSearchResults(ComboBox combo, string text, FrameworkElement empty)
         {
+            string query = text.Trim();
+            bool hasMatches = false;
+
             for (int i = 0; i < combo.Items.Count; i++)
             {
-                if (combo.ItemContainerGenerator.ContainerFromIndex(i) is not ComboBoxItem container)
-                    continue;
+                var item = combo.Items[i];
+                string label = (item is ComboBoxItem option ? option.Content : item)?.ToString() ?? string.Empty;
+                bool matches = label.IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0;
+                hasMatches |= matches;
 
-                bool matches = string.IsNullOrWhiteSpace(text) ||
-                    (combo.Items[i]?.ToString() ?? string.Empty).IndexOf(text.Trim(), StringComparison.OrdinalIgnoreCase) >= 0;
-                container.SetCurrentValue(VisibilityProperty, matches ? Visibility.Visible : Visibility.Collapsed);
+                if (combo.ItemContainerGenerator.ContainerFromIndex(i) is ComboBoxItem container)
+                    container.SetCurrentValue(VisibilityProperty, matches ? Visibility.Visible : Visibility.Collapsed);
             }
+
+            if (empty != null)
+                empty.Visibility = hasMatches ? Visibility.Collapsed : Visibility.Visible;
         }
 
         public static readonly DependencyProperty IsLoadingProperty

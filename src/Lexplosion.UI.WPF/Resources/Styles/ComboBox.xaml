@@ -136,18 +136,24 @@
                             <Grid
                                 x:Name="DropDown"
                                 Width="{TemplateBinding ActualWidth}"
-                                MaxHeight="{TemplateBinding MaxDropDownHeight}" MinHeight="32"
+                                MaxHeight="{TemplateBinding MaxDropDownHeight}"
                                 SnapsToDevicePixels="True">
                                 <Border
                                     x:Name="DropDownBorder"
                                     Background="{DynamicResource PrimarySolidColorBrush}"
-                                    BorderBrush="{DynamicResource SeparateSolidColorBrush}"
                                     BorderThickness="1"
-                                    CornerRadius="5" />
-                                <ScrollViewer x:Name="PART_ResultsScroll" Margin="1" HorizontalScrollBarVisibility="Disabled"
+                                    CornerRadius="6">
+                                    <Border.BorderBrush>
+                                        <SolidColorBrush Color="{DynamicResource SecondaryForegroundColor}" Opacity="0.35" />
+                                    </Border.BorderBrush>
+                                </Border>
+                                <ScrollViewer x:Name="PART_ResultsScroll" Margin="5" HorizontalScrollBarVisibility="Disabled"
                                               VerticalScrollBarVisibility="Auto" CanContentScroll="False">
                                     <StackPanel IsItemsHost="True" KeyboardNavigation.DirectionalNavigation="Contained" />
                                 </ScrollViewer>
+                                <TextBlock x:Name="PART_NoResults" Margin="10,8" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                           Text="{DynamicResource SearchNoResults}" TextWrapping="Wrap" TextAlignment="Center"
+                                           Foreground="{DynamicResource SecondaryForegroundSolidColorBrush}" Visibility="Collapsed" IsHitTestVisible="False" />
                             </Grid>
                         </Popup>
                     </Grid>
@@ -160,15 +166,13 @@
                             <Setter TargetName="PART_Search" Property="Visibility" Value="Visible" />
                             <Setter TargetName="ContentSite" Property="Visibility" Value="Hidden" />
                             <Setter TargetName="ToggleButton" Property="IsTabStop" Value="False" />
+                            <Setter TargetName="DropDown" Property="MinHeight" Value="100" />
                         </MultiTrigger>
                         <Trigger Property="HasItems" Value="false">
-                            <Setter TargetName="DropDownBorder" Property="MinHeight" Value="95" />
+                            <Setter TargetName="PART_NoResults" Property="Visibility" Value="Visible" />
                         </Trigger>
                         <Trigger Property="IsGrouping" Value="true">
                             <Setter Property="ScrollViewer.CanContentScroll" Value="false" />
-                        </Trigger>
-                        <Trigger SourceName="PART_Popup" Property="AllowsTransparency" Value="true">
-                            <Setter TargetName="DropDownBorder" Property="CornerRadius" Value="4" />
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
@@ -192,7 +196,8 @@
                             x:Name="Border"
                             Padding="12,6,4,6"
                             HorizontalAlignment="Stretch"
-                            Background="{DynamicResource PrimarySolidColorBrush}"
+                            Background="Transparent"
+                            CornerRadius="4"
                             SnapsToDevicePixels="true">
                             <Grid>
                                 <Grid.ColumnDefinitions>
@@ -232,12 +237,12 @@
                         <Trigger Property="IsMouseOver" Value="True">
                             <Setter Property="TextBlock.Foreground" Value="{DynamicResource ActivitySolidColorBrush}" />
                             <Setter Property="TextBlock.FontWeight" Value="Medium" />
-                            <Setter TargetName="Border" Property="CornerRadius" Value="5" />
+                            <Setter TargetName="Border" Property="Background" Value="{DynamicResource SeparateSolidColorBrush}" />
                         </Trigger>
                         <Trigger Property="IsSelected" Value="True">
                             <Setter TargetName="Check" Property="Visibility" Value="Visible" />
                             <Setter TargetName="Marker" Property="Visibility" Value="Visible" />
-                            <Setter TargetName="Border" Property="CornerRadius" Value="5" />
+                            <Setter TargetName="Border" Property="Background" Value="{DynamicResource SeparateSolidColorBrush}" />
                             <Setter Property="Cursor" Value="Arrow" />
                             <Setter Property="FontWeight" Value="Medium" />
                         </Trigger>

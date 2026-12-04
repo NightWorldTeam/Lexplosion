@@ -38,6 +38,20 @@ namespace Lexplosion.Tests
             Assert.That(color.Brush.Color, Is.EqualTo(Color.FromArgb((byte)alpha, 0x12, 0x34, 0x56)));
         }
 
+        [TestCase(true)]
+        [TestCase(false)]
+        public void PaletteSelectionNotifiesTheBoundProperty(bool selected)
+        {
+            var color = new ActivityColor(Colors.Red, !selected);
+            string property = null;
+            color.PropertyChanged += (sender, args) => property = args.PropertyName;
+
+            color.IsSelected = selected;
+
+            Assert.That(property, Is.EqualTo(nameof(ActivityColor.IsSelected)));
+            Assert.That(color.IsSelected, Is.EqualTo(selected));
+        }
+
         [Test]
         public void HexPadsEveryChannel()
         {

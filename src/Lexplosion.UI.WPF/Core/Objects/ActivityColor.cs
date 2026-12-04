@@ -57,7 +57,7 @@ namespace Lexplosion.UI.WPF.Core.Objects
         private void OnIsSelectedChanged()
         {
             SelectedEvent?.Invoke(this, IsSelected);
-            OnPropertyChanged();
+            OnPropertyChanged(nameof(IsSelected));
         }
 
         public static bool TryCreateColor(string value, out ActivityColor? color) 

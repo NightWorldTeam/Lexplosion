@@ -63,8 +63,13 @@ namespace Lexplosion.UI.WPF.Core
             bool openAbove = below < 96 && above > below;
             popup.SetCurrentValue(Popup.PlacementProperty, openAbove ? PlacementMode.Top : PlacementMode.Bottom);
             popup.SetCurrentValue(Popup.VerticalOffsetProperty, openAbove ? -2d : 2d);
-            child.SetCurrentValue(FrameworkElement.MaxHeightProperty,
-                Math.Max(0, Math.Min(combo.MaxDropDownHeight, openAbove ? above : below)));
+            double maxHeight = Math.Max(0, Math.Min(combo.MaxDropDownHeight, openAbove ? above : below));
+            child.SetCurrentValue(FrameworkElement.MaxHeightProperty, maxHeight);
+            double minHeight = combo.HasItems ? 0 : 64;
+            if (Lexplosion.UI.WPF.Controls.AdvancedComboBox.GetIsSearchEnabled(combo))
+                minHeight = 100;
+
+            child.SetCurrentValue(FrameworkElement.MinHeightProperty, Math.Min(minHeight, maxHeight));
         }
 
         private static readonly DependencyProperty OriginalSizeProperty = DependencyProperty.RegisterAttached(
