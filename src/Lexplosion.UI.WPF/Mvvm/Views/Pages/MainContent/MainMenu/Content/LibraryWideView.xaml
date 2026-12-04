@@ -1,0 +1,497 @@
+﻿<local:LibraryViewBase
+    x:Class="Lexplosion.UI.WPF.Mvvm.Views.Pages.MainContent.MainMenu.LibraryWideView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="clr-namespace:Lexplosion.UI.WPF.Controls"
+    xmlns:controls1="clr-namespace:WpfToolkit.Controls;assembly=VirtualizingWrapPanel"
+    xmlns:converters="clr-namespace:Lexplosion.UI.WPF.Core.Converters"
+    xmlns:core="clr-namespace:Lexplosion.UI.WPF.Core"
+    xmlns:coreObjects="clr-namespace:Lexplosion.UI.WPF.Core.Objects"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:extensions="clr-namespace:Lexplosion.UI.WPF.Extensions"
+    xmlns:instanceModel="clr-namespace:Lexplosion.UI.WPF.Mvvm.Models.Mvvm.InstanceModel"
+    xmlns:instances="clr-namespace:Lexplosion.Logic.Management.Instances;assembly=Lexplosion.Core"
+    xmlns:local="clr-namespace:Lexplosion.UI.WPF.Mvvm.Views.Pages.MainContent.MainMenu"
+    xmlns:maincontent="clr-namespace:Lexplosion.UI.WPF.Mvvm.ViewModels.MainContent.MainMenu"
+    xmlns:mainmenu="clr-namespace:Lexplosion.UI.WPF.Mvvm.ViewModels.MainContent.MainMenu"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:objects="clr-namespace:Lexplosion.Logic.Objects;assembly=Lexplosion.Core"
+    xmlns:oldinstanceform="clr-namespace:Lexplosion.UI.WPF.Controls.OldInstanceForm"
+    xmlns:translatable="clr-namespace:Lexplosion.UI.WPF.Core.Objects.TranslatableObjects"
+    d:DataContext="{d:DesignInstance Type=mainmenu:LibraryViewModel}"
+    d:DesignHeight="450"
+    d:DesignWidth="800"
+    mc:Ignorable="d">
+
+    <local:LibraryViewBase.Resources>
+        <Style x:Key="LibrarySourceItem" TargetType="{x:Type ListBoxItem}">
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="{x:Type ListBoxItem}">
+                        <Border x:Name="Surface" Width="32" Height="32" Padding="4" Background="Transparent" CornerRadius="5">
+                            <Viewbox Width="22" Height="22">
+                                <Path x:Name="SourceIcon" extensions:PathExtensions.StringKeyData="{Binding Value, Converter={converters:ToStringConverter}}"
+                                      Fill="{DynamicResource PrimaryForegroundSolidColorBrush}" Stretch="Uniform" />
+                            </Viewbox>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Surface" Property="Background" Value="{DynamicResource SeparateSolidColorBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="Surface" Property="Background" Value="{DynamicResource ActivitySolidColorBrush}" />
+                                <Setter TargetName="SourceIcon" Property="Fill" Value="{DynamicResource DefaultButtonForegroundColorBrush}" />
+                            </Trigger>
+                            <DataTrigger Binding="{Binding Value}" Value="None">
+                                <Setter TargetName="SourceIcon" Property="extensions:PathExtensions.StringKeyData" Value="FilterNone" />
+                            </DataTrigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <core:BindingProxy x:Key="LibraryViewModelProxy" Data="{Binding}" />
+
+        <DataTemplate DataType="{x:Type instanceModel:InstanceModelBase}">
+            <oldinstanceform:OldInstanceForm
+                Margin="0,0,0,16"
+                CanBeDeleted="True"
+                StretchToAvailableWidth="True"
+                LogoButtonCommand="{Binding Data.OpenInstanceProfileMenuCommand, Source={StaticResource LibraryViewModelProxy}}"
+                LogoButtonCommandParameter="{Binding}"
+                OpenAddonsPageCommand="{Binding Data.OpenAddonsPageCommand, Source={StaticResource LibraryViewModelProxy}}" />
+        </DataTemplate>
+
+        <ContextMenu x:Key="GroupItemContextMenu" StaysOpen="False">
+            <ContextMenu.Template>
+                <ControlTemplate>
+                    <Border
+                        Padding="4,8"
+                        Background="{DynamicResource PrimarySolidColorBrush}"
+                        BorderBrush="{DynamicResource SeparateSolidColorBrush}"
+                        BorderThickness="1"
+                        CornerRadius="5">
+                        <StackPanel>
+                            <StackPanel.Resources>
+                                <ControlTemplate x:Key="DropDownButton" TargetType="{x:Type controls:AdvancedButton}">
+                                    <Border
+                                        x:Name="border"
+                                        Margin="1"
+                                        Padding="5,2,5,2"
+                                        Background="Transparent"
+                                        CornerRadius="5">
+
+                                        <Grid Margin="5,3,5,3" ShowGridLines="False">
+
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="30" />
+                                                <ColumnDefinition Width="*" />
+                                            </Grid.ColumnDefinitions>
+
+                                            <Border
+                                                Padding="2"
+                                                Background="Transparent"
+                                                CornerRadius="5">
+                                                <Viewbox Width="20" Height="20">
+                                                    <Path
+                                                        x:Name="Path"
+                                                        HorizontalAlignment="Center"
+                                                        extensions:PathExtensions.StringData="{TemplateBinding IconData}"
+                                                        Fill="{DynamicResource PrimaryForegroundSolidColorBrush}"
+                                                        Stretch="Fill" />
+                                                </Viewbox>
+                                            </Border>
+
+                                            <TextBlock
+                                                x:Name="TextBlock"
+                                                Grid.Column="1"
+                                                Margin="7,0,5,0"
+                                                FontSize="12pt"
+                                                Foreground="{DynamicResource PrimaryForegroundSolidColorBrush}"
+                                                Text="{TemplateBinding Text}"
+                                                TextAlignment="Justify" />
+                                        </Grid>
+                                    </Border>
+
+                                    <ControlTemplate.Triggers>
+                                        <Trigger Property="IsMouseOver" Value="True">
+                                            <Setter TargetName="border" Property="Background">
+                                                <Setter.Value>
+                                                    <SolidColorBrush Opacity="0.1" Color="{DynamicResource ActivityColor}" />
+                                                </Setter.Value>
+                                            </Setter>
+                                            <Setter TargetName="TextBlock" Property="TextElement.Foreground" Value="{DynamicResource ActivitySolidColorBrush}" />
+
+                                            <Setter TargetName="Path" Property="Fill" Value="{DynamicResource ActivitySolidColorBrush}" />
+                                        </Trigger>
+                                    </ControlTemplate.Triggers>
+                                </ControlTemplate>
+                            </StackPanel.Resources>
+
+                            <controls:AdvancedButton
+                                Click="Edit_Click"
+                                Command="{Binding Data.EditInstancesGroupCommand, Source={StaticResource LibraryViewModelProxy}}"
+                                CommandParameter="{Binding}"
+                                IconData="{DynamicResource PDEditNote}"
+                                Template="{StaticResource DropDownButton}"
+                                Text="{DynamicResource Edit}" />
+                            <controls:AdvancedButton
+                                Click="Remove_Click"
+                                Command="{Binding Data.DeleteInstancesGroupCommand, Source={StaticResource LibraryViewModelProxy}}"
+                                CommandParameter="{Binding}"
+                                IconData="{DynamicResource PDDelete}"
+                                Template="{StaticResource DropDownButton}"
+                                Text="{DynamicResource Delete}" />
+                        </StackPanel>
+                    </Border>
+                </ControlTemplate>
+            </ContextMenu.Template>
+        </ContextMenu>
+
+        <DataTemplate DataType="{x:Type instances:InstancesGroup}">
+            <RadioButton Command="{Binding DataContext.SelectGroupCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                         CommandParameter="{Binding}" Cursor="Hand" GroupName="InstanceGroup" IsChecked="{Binding IsSelected, Mode=OneWay}">
+                <RadioButton.Template>
+                    <ControlTemplate TargetType="{x:Type RadioButton}">
+                        <Border x:Name="BodyBorder" Margin="0,0,0,3" Padding="8,7" Background="Transparent" CornerRadius="5">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <Grid Width="16" Height="16" Margin="0,0,8,0" VerticalAlignment="Center">
+                                    <Viewbox x:Name="GroupIcon">
+                                        <Path x:Name="GroupIconPath" extensions:PathExtensions.StringData="{StaticResource PDFolder}"
+                                              Fill="{DynamicResource PrimaryForegroundSolidColorBrush}" Stretch="Uniform" />
+                                    </Viewbox>
+                                    <Border x:Name="GroupLogo" CornerRadius="3" Background="{Binding Logo, Converter={converters:ImageSourceNullValidateConverter}}" />
+                                </Grid>
+                                <TextBlock x:Name="GroupName" Grid.Column="1" VerticalAlignment="Center" Text="{Binding Name}"
+                                           TextTrimming="CharacterEllipsis" Foreground="{DynamicResource PrimaryForegroundSolidColorBrush}" />
+                                <TextBlock Grid.Column="2" Margin="8,0,0,0" VerticalAlignment="Center"
+                                           Text="{Binding Clients.Count, Mode=OneWay}" Foreground="{DynamicResource SecondaryForegroundSolidColorBrush}" />
+                            </Grid>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="BodyBorder" Property="Background" Value="{DynamicResource SecondarySolidColorBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="BodyBorder" Property="Background">
+                                    <Setter.Value>
+                                        <SolidColorBrush Opacity="0.18" Color="{DynamicResource ActivityColor}" />
+                                    </Setter.Value>
+                                </Setter>
+                                <Setter TargetName="GroupName" Property="Foreground" Value="{DynamicResource ActivitySolidColorBrush}" />
+                            </Trigger>
+                            <DataTrigger Binding="{Binding Logo}" Value="{x:Null}">
+                                <Setter TargetName="GroupLogo" Property="Visibility" Value="Collapsed" />
+                            </DataTrigger>
+                            <DataTrigger Binding="{Binding IsDefaultGroup}" Value="True">
+                                <Setter TargetName="GroupName" Property="Text" Value="{DynamicResource AllInstanceGroupName}" />
+                                <Setter TargetName="GroupIconPath" Property="extensions:PathExtensions.StringData" Value="{StaticResource PDGroupList}" />
+                                <Setter TargetName="GroupLogo" Property="Visibility" Value="Collapsed" />
+                            </DataTrigger>
+                            <DataTrigger Binding="{Binding IsDefaultGroup}" Value="False">
+                                <Setter Property="ContextMenu" Value="{StaticResource GroupItemContextMenu}" />
+                            </DataTrigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </RadioButton.Template>
+            </RadioButton>
+        </DataTemplate>
+    </local:LibraryViewBase.Resources>
+
+    <Grid>
+
+        <Grid
+            AllowDrop="True"
+            Background="Transparent"
+            DragEnter="Grid_DragEnter">
+
+            <Grid Margin="32,40,32,16">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="326" />
+                </Grid.ColumnDefinitions>
+
+                <!-- Instances: the toolbar stays fixed while the virtualized list scrolls. -->
+                <Grid Margin="0,0,20,0">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+                    <Grid Margin="0,0,0,16">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <controls:AdvancedButton Margin="0,0,12,0" Command="{Binding OpenInstanceFactoryCommand}"
+                                                 IconData="{StaticResource PDAddCircle}" Style="{StaticResource sm-default}"
+                                                 VerticalAlignment="Center"
+                                                 Text="{DynamicResource CreateInstance}" />
+                        <controls:SearchBox Grid.Column="1" Height="38" MinWidth="0" Placeholder="{DynamicResource Search}"
+                                            Text="{Binding Model.SearchText, UpdateSourceTrigger=PropertyChanged}" />
+                    </Grid>
+
+                    <core:If Grid.Row="1" Condition="{Binding Model.IsEmpty}">
+                        <core:If.False>
+                            <ListBox
+                                x:Name="InstanceList"
+                                Background="Transparent"
+                                BorderThickness="0"
+                                ItemContainerStyle="{StaticResource InstanceFormListBoxItem}"
+                                ItemsSource="{Binding Model.InstancesCollectionViewSource.Filtered}"
+                                KeyboardNavigation.IsTabStop="False"
+                                ScrollViewer.CanContentScroll="True"
+                                ScrollViewer.ScrollChanged="ListBox_ScrollChanged"
+                                ScrollViewer.VerticalScrollBarVisibility="Auto"
+                                ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                VirtualizingPanel.CacheLength="0.5,0.5"
+                                VirtualizingPanel.CacheLengthUnit="Page"
+                                VirtualizingPanel.IsVirtualizing="True"
+                                VirtualizingPanel.VirtualizationMode="Recycling"
+                                VirtualizingPanel.ScrollUnit="Pixel">
+                                <ListBox.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <VirtualizingStackPanel
+                                            Margin="0,0,8,0"
+                                            ScrollViewer.CanContentScroll="True" />
+                                    </ItemsPanelTemplate>
+                                </ListBox.ItemsPanel>
+                            </ListBox>
+                        </core:If.False>
+                        <core:If.True>
+                            <core:If Condition="{Binding Model.IsSelectedGroupDefault}">
+                                <core:If.False>
+                                    <controls:Empty
+                                        Title="{DynamicResource LibraryGroupEmpty}"
+                                        Description="{DynamicResource LibraryGroupEmptyDescription}"
+                                        TitleForeground="{DynamicResource PrimaryForegroundSolidColorBrush}">
+                                        <WrapPanel Margin="0,16,0,0">
+                                            <controls:AdvancedButton
+                                                Command="{Binding OpenInstanceFactoryCommand}"
+                                                FontSize="12"
+                                                IconData="{StaticResource PDAddCircle}"
+                                                Style="{StaticResource sm-default}"
+                                                Text="{DynamicResource CreateNewInstance}" />
+                                        </WrapPanel>
+                                    </controls:Empty>
+                                </core:If.False>
+                                <core:If.True>
+                                    <controls:Empty
+                                        Title="{DynamicResource LibraryEmpty}"
+                                        Description="{DynamicResource LibraryEmptyDescription}"
+                                        TitleForeground="{DynamicResource PrimaryForegroundSolidColorBrush}">
+                                        <WrapPanel Margin="0,16,0,0">
+                                            <controls:AdvancedButton
+                                                Margin="0,0,8,0"
+                                                Command="{Binding MoveToCatalogCommand}"
+                                                FontSize="12"
+                                                IconData="{StaticResource PDCatalog}"
+                                                Style="{StaticResource sm-ghost}"
+                                                Text="{DynamicResource GoToCatalog}" />
+                                            <controls:AdvancedButton
+                                                Command="{Binding OpenInstanceFactoryCommand}"
+                                                FontSize="12"
+                                                IconData="{StaticResource PDAddCircle}"
+                                                Style="{StaticResource sm-default}"
+                                                Text="{DynamicResource CreateNewInstance}" />
+                                        </WrapPanel>
+                                    </controls:Empty>
+                                </core:If.True>
+                            </core:If>
+                        </core:If.True>
+                    </core:If>
+
+                    <TextBlock Grid.Row="1" HorizontalAlignment="Center" VerticalAlignment="Center"
+                               FontSize="14" Text="{DynamicResource SearchNoResults}" Foreground="{DynamicResource SecondaryForegroundSolidColorBrush}">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Setter Property="Visibility" Value="Collapsed" />
+                                <Style.Triggers>
+                                    <MultiDataTrigger>
+                                        <MultiDataTrigger.Conditions>
+                                            <Condition Binding="{Binding Model.IsEmpty}" Value="False" />
+                                            <Condition Binding="{Binding Model.InstancesCollectionViewSource.Count}" Value="0" />
+                                        </MultiDataTrigger.Conditions>
+                                        <Setter Property="Visibility" Value="Visible" />
+                                    </MultiDataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+
+                    <controls:BackTop x:Name="BackTopButton" Grid.Row="1" Margin="0,0,12,12"
+                                      HorizontalAlignment="Right" VerticalAlignment="Bottom" Style="{StaticResource sm-backtop-default}" />
+                </Grid>
+
+                <!-- Groups and filters use independent scrolling. -->
+                <Grid Grid.Column="1">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+
+                    <Border Margin="0,0,0,12" Padding="14" MaxHeight="260"
+                            Background="{DynamicResource InstancesFilterSolidColorBrush}"
+                            BorderBrush="{DynamicResource InstancesFilterBorderSolidColorBrush}" BorderThickness="1" CornerRadius="8">
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="*" />
+                            </Grid.RowDefinitions>
+                            <DockPanel Margin="0,0,0,8">
+                                <controls:AdvancedButton DockPanel.Dock="Right" Width="28" Height="28" FontSize="18"
+                                                         Command="{Binding OpenInstancesGroupFactoryModalCommand}"
+                                                         IconData="{StaticResource PDAddCircle}"
+                                                         Style="{StaticResource sm-icon-button}" ToolTip="{DynamicResource CreateNewGroup}" />
+                                <TextBlock VerticalAlignment="Center" FontSize="13" FontWeight="Medium"
+                                           Text="{DynamicResource InstanceGroups}" Foreground="{DynamicResource PrimaryForegroundSolidColorBrush}" />
+                            </DockPanel>
+                            <controls:SearchBox Grid.Row="1" Margin="0,0,0,8" MinWidth="0" Height="38"
+                                                Placeholder="{DynamicResource Search}"
+                                                Text="{Binding Model.GroupSearchText, UpdateSourceTrigger=PropertyChanged}" />
+                            <ListBox Grid.Row="2" ItemsSource="{Binding Model.Groups.Filtered}" Style="{StaticResource TransparentListBox}"
+                                     HorizontalContentAlignment="Stretch" ScrollViewer.VerticalScrollBarVisibility="Auto"
+                                     VirtualizingPanel.ScrollUnit="Pixel" />
+                        </Grid>
+                    </Border>
+
+                    <Border Grid.Row="1" Padding="14"
+                            Background="{DynamicResource InstancesFilterSolidColorBrush}"
+                            BorderBrush="{DynamicResource InstancesFilterBorderSolidColorBrush}" BorderThickness="1" CornerRadius="8">
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="*" />
+                            </Grid.RowDefinitions>
+                            <TextBlock Margin="0,0,0,12" FontSize="13" FontWeight="Medium"
+                                       Text="{DynamicResource Filters}" Foreground="{DynamicResource PrimaryForegroundSolidColorBrush}" />
+                            <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                                <StackPanel>
+                                    <DockPanel Margin="0,0,0,8">
+                                        <TextBlock DockPanel.Dock="Right" Margin="6,0,0,0"
+                                                   extensions:TextBlockExtensions.TextByKey="{Binding Model.FilterPanel.SelectedSource.TranslateKey}"
+                                                   Foreground="{DynamicResource SecondaryForegroundSolidColorBrush}" />
+                                        <TextBlock FontSize="11.5" FontWeight="SemiBold" Text="{DynamicResource Source}"
+                                                   Foreground="{DynamicResource PrimaryForegroundSolidColorBrush}" />
+                                    </DockPanel>
+                                    <ListBox ItemsSource="{Binding Model.FilterPanel.Sources}" SelectedItem="{Binding Model.FilterPanel.SelectedSource}"
+                                             ItemContainerStyle="{StaticResource LibrarySourceItem}"
+                                             Background="{DynamicResource SecondarySolidColorBrush}" BorderBrush="{DynamicResource SeparateSolidColorBrush}"
+                                             BorderThickness="1" ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Disabled">
+                                        <ListBox.ItemsPanel>
+                                            <ItemsPanelTemplate>
+                                                <WrapPanel />
+                                            </ItemsPanelTemplate>
+                                        </ListBox.ItemsPanel>
+                                    </ListBox>
+
+                                    <TextBlock Margin="0,16,0,8" FontSize="11.5" FontWeight="SemiBold" Text="{DynamicResource Version}"
+                                               Foreground="{DynamicResource PrimaryForegroundSolidColorBrush}" />
+                                    <ComboBox controls:AdvancedComboBox.IsSearchEnabled="True"
+                                              ItemsSource="{Binding Model.FilterPanel.Versions}"
+                                              IsSynchronizedWithCurrentItem="False"
+                                              SelectedItem="{Binding Model.FilterPanel.SelectedVersion, UpdateSourceTrigger=PropertyChanged}" />
+
+                                    <DockPanel Margin="0,16,0,8">
+                                        <controls:TextSwitcherButton DockPanel.Dock="Right" FirstText="{DynamicResource Or}" FontSize="14"
+                                                                     IsChecked="{Binding Model.FilterPanel.IsOperatorAnd}" SecondText="{DynamicResource And}" />
+                                        <TextBlock FontSize="11.5" FontWeight="SemiBold" Text="{DynamicResource Categories}"
+                                                   Foreground="{DynamicResource PrimaryForegroundSolidColorBrush}" />
+                                    </DockPanel>
+                                    <ItemsControl ItemsSource="{Binding Model.FilterPanel.AvailableCategories}">
+                                        <ItemsControl.ItemsPanel>
+                                            <ItemsPanelTemplate>
+                                                <WrapPanel IsItemsHost="true" />
+                                            </ItemsPanelTemplate>
+                                        </ItemsControl.ItemsPanel>
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate DataType="{x:Type objects:CategoryBase}">
+                                                <ToggleButton
+                                                    Margin="0,4,4,0"
+                                                    Command="{Binding DataContext.SelectCategoryCommand, RelativeSource={RelativeSource AncestorType={x:Type UserControl}}}"
+                                                    CommandParameter="{Binding}"
+                                                    Content="{Binding Name}"
+                                                    Style="{StaticResource CategoryToggleButton}" />
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </StackPanel>
+                            </ScrollViewer>
+                        </Grid>
+                    </Border>
+                </Grid>
+            </Grid>
+        </Grid>
+
+        <!--
+            AvailableFileExtensions="{Binding Model.AvailableImportFileExtensions}"
+            ImportAction="{Binding Model.ImportAction}"
+        -->
+
+        <controls:DragDropBoard
+            x:Name="DragDropField"
+            Panel.ZIndex="10000000"
+            AllowFolder="True"
+            AvailableFileExtensions="{Binding Model.AvailableImportFileExtensions}"
+            DragDrop.Drop="DragDropField_Drop"
+            DragLeave="DragDropField_DragLeave"
+            ImportAction="{Binding Model.ImportAction}"
+            Visibility="Collapsed">
+
+            <Border
+                Margin="0,2,3,2"
+                AllowDrop="True"
+                BorderThickness="3"
+                CornerRadius="5">
+
+                <Border.Background>
+                    <SolidColorBrush Opacity="0.8" Color="{DynamicResource PrimaryColor}" />
+                </Border.Background>
+
+                <Border.BorderBrush>
+                    <DrawingBrush
+                        TileMode="Tile"
+                        Viewport="0,0,20,23"
+                        ViewportUnits="Absolute">
+                        <DrawingBrush.Drawing>
+                            <DrawingGroup>
+                                <GeometryDrawing Brush="{DynamicResource ActivitySolidColorBrush}">
+                                    <GeometryDrawing.Geometry>
+                                        <GeometryGroup>
+                                            <RectangleGeometry Rect="0,0,100,100" />
+                                            <RectangleGeometry Rect="100,100,100,100" />
+                                        </GeometryGroup>
+                                    </GeometryDrawing.Geometry>
+                                </GeometryDrawing>
+                            </DrawingGroup>
+                        </DrawingBrush.Drawing>
+                    </DrawingBrush>
+                </Border.BorderBrush>
+
+                <Grid Background="Transparent" IsEnabled="False">
+                    <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                        <Viewbox Width="64" Height="64">
+                            <Path
+                                extensions:PathExtensions.StringData="M440-200h80v-167l64 64 56-57-160-160-160 160 57 56 63-63v167ZM240-80q-33 0-56.5-23.5T160-160v-640q0-33 23.5-56.5T240-880h320l240 240v480q0 33-23.5 56.5T720-80H240Zm280-520v-200H240v640h480v-440H520ZM240-800v200-200 640-640Z"
+                                Fill="{DynamicResource PrimaryForegroundSolidColorBrush}"
+                                Stretch="Fill" />
+                        </Viewbox>
+
+                        <TextBlock
+                            FontSize="20"
+                            Foreground="{DynamicResource PrimaryForegroundSolidColorBrush}"
+                            IsEnabled="False"
+                            Text="{DynamicResource LibraryImportDragAndDropDescription}" />
+                    </StackPanel>
+                </Grid>
+            </Border>
+        </controls:DragDropBoard>
+    </Grid>
+</local:LibraryViewBase>

@@ -32,7 +32,7 @@ namespace Lexplosion.UI.WPF.Mvvm.Views.Pages.MainContent.MainMenu
         private object _displayedModel;
         private Grid _cachedPages;
         private UserControl _catalogView;
-        private LibraryView _libraryView;
+        private LibraryViewBase _libraryView;
         private MainMenuLayoutViewModel _preparingLibrary;
 
         public object DisplayedContent
@@ -125,14 +125,13 @@ namespace Lexplosion.UI.WPF.Mvvm.Views.Pages.MainContent.MainMenu
         private void UpdateResponsiveContent()
         {
             var content = _selectedContent;
-            if (content is CatalogViewModel && _observedModel != null)
-            {
-                var threshold = _displayedModel is HomeViewModel ? HomeExitContentWidth : HomeEnterContentWidth;
-                if (ActualWidth - LeftPanelColumn.ActualWidth >= threshold)
-                    content = _observedModel.Home;
-            }
+            if (content is CatalogViewModel && _observedModel != null && ShouldUseWidePresentation(_displayedModel is HomeViewModel))
+                content = _observedModel.Home;
 
-            if (!ReferenceEquals(_displayedModel, content))
+            bool libraryLayoutChanged = content is LibraryViewModel && _libraryView != null &&
+                ShouldUseWidePresentation(_libraryView is LibraryWideView) != (_libraryView is LibraryWideView);
+
+            if (!ReferenceEquals(_displayedModel, content) || libraryLayoutChanged)
             {
                 _displayedModel = content;
                 DisplayedContent = GetPageContent(content);
@@ -175,14 +174,35 @@ namespace Lexplosion.UI.WPF.Mvvm.Views.Pages.MainContent.MainMenu
             return content;
         }
 
-        private LibraryView GetLibraryView(LibraryViewModel model)
+        /// <summary>
+        /// Uses the same content-width breakpoint and hysteresis for both sections.
+        /// </summary>
+        private bool ShouldUseWidePresentation(bool currentlyWide)
         {
+            double threshold = currentlyWide ? HomeExitContentWidth : HomeEnterContentWidth;
+            return ActualWidth - LeftPanelColumn.ActualWidth >= threshold;
+        }
+
+        private LibraryViewBase GetLibraryView(LibraryViewModel model)
+        {
+            bool wide = ShouldUseWidePresentation(_libraryView is LibraryWideView);
+            if (_libraryView != null && wide != (_libraryView is LibraryWideView))
+            {
+                _libraryView.RememberScrollPosition();
+                _cachedPages?.Children.Remove(_libraryView);
+                _libraryView = null;
+            }
+
             if (_libraryView == null)
             {
 #if DEBUG
                 using var trace = UiDebugTrace.Measure("library.create-view", 3);
 #endif
-                _libraryView = new LibraryView { DataContext = model };
+                if (wide && model.Model.IsGroupDrawerOpen)
+                    model.Model.ChangeOpenStateGroupDrawer(false);
+
+                _libraryView = wide ? (LibraryViewBase)new LibraryWideView() : new LibraryView();
+                _libraryView.DataContext = model;
                 AutomationProperties.SetAutomationId(_libraryView, "qa.page.library");
             }
 

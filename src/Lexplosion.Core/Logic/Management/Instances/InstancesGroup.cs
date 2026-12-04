@@ -77,6 +77,7 @@ namespace Lexplosion.Logic.Management.Instances
                 if (_isSelected == value) return;
                 _isSelected = value;
                 SelectedChanged?.Invoke(_isSelected);
+                OnPropertyChanged(nameof(IsSelected));
             }
         }
 

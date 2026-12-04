@@ -209,6 +209,7 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.InstanceControllers
             if (SelectedGroup != null)
             {
                 SelectedGroup.NewInstanceAdded -= GroupItemsChanged;
+                SelectedGroup.IsSelected = false;
             }
 
             SelectedGroup = instancesGroup;

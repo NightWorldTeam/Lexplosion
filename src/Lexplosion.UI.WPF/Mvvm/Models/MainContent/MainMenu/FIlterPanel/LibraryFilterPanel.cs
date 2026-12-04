@@ -15,6 +15,8 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.MainContent.MainMenu
     {
         public event Action FilterChanged;
 
+        private readonly IInstanceController _instanceController;
+
         public IList<MinecraftVersion> Versions { get; set; } = new ObservableCollection<MinecraftVersion>();
 
         /// <summary>
@@ -63,7 +65,7 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.MainContent.MainMenu
         {
             get => _selectedSource; set
             {
-                if (Equals(_selectedSource, value))
+                if (value == null || Equals(_selectedSource, value))
                     return;
 
                 _selectedSource = value;
@@ -95,6 +97,7 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.MainContent.MainMenu
 
         public LibraryFilterPanel(IInstanceController instanceController)
         {
+            _instanceController = instanceController;
             instanceController.InstanceAdded += InstanceModelBase_GlobalAddedToLibrary;
 
             Versions.Add(AllVersion);
@@ -109,6 +112,7 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.MainContent.MainMenu
 
             SelectedSource = NoneSource;
 
+            Sources.Add(NoneSource);
             Sources.Add(new InstanceSourceObject("NightWorld", InstanceSource.Nightworld));
             Sources.Add(new InstanceSourceObject("Curseforge", InstanceSource.Curseforge));
             Sources.Add(new InstanceSourceObject("Modrinth", InstanceSource.Modrinth));
@@ -123,6 +127,16 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.MainContent.MainMenu
 
         #region Public Methods
 
+
+        /// <summary>
+        /// Releases subscriptions when switching to another library group.
+        /// </summary>
+        public void Detach()
+        {
+            _instanceController.InstanceAdded -= InstanceModelBase_GlobalAddedToLibrary;
+            InstanceModelBase.GlobalAddedToLibrary -= InstanceModelBase_GlobalAddedToLibrary;
+            InstanceModelBase.GlobalDeletedEvent -= InstanceModelBase_GlobalDeletedEvent;
+        }
 
         public void FilterChangedExecuteEvent()
         {

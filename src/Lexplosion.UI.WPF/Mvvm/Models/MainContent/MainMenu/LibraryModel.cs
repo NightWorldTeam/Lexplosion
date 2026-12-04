@@ -157,10 +157,16 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.MainContent
 
         public void OpenInstanceGroup(InstancesGroup instancesGroup)
         {
+            if (ReferenceEquals(SelectedGroup, instancesGroup) && FilterPanel != null)
+                return;
+
             if (FilterPanel != null)
             {
                 FilterPanel.FilterChanged -= OnFilterChanged;
+                FilterPanel.Detach();
             }
+
+            InstancesCollectionViewSource.Filter = null;
 
             if (SelectedGroup != null && SelectedGroup.Clients is INotifyCollectionChanged oldNotifyChangeCollection)
             {
@@ -171,6 +177,7 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.MainContent
 
             FilterPanel = new(_instanceController);
             FilterPanel.FilterChanged += OnFilterChanged;
+            OnPropertyChanged(nameof(FilterPanel));
 
 
             if (instancesGroup.Clients is INotifyCollectionChanged notifyChangeCollection)
@@ -185,6 +192,7 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.MainContent
             OnPropertyChanged(nameof(IsEmpty));
             OnPropertyChanged(nameof(IsSelectedGroupDefault));
             InstancesCollectionViewSource.Source = _instanceController.Instances;
+            OnFilterChanged();
         }
 
         /// <summary>
@@ -206,7 +214,7 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.MainContent
         {
             if (SelectedGroup == instancesGroup)
             {
-                _instanceController.SelectGroup(_defaultGroup);
+                OpenInstanceGroup(_defaultGroup);
             }
             _instanceController.RemoveGroup(instancesGroup);
         }
@@ -218,16 +226,7 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.MainContent
 
         private void OnInstancesCollectionChanged(object sender, NotifyCollectionChangedEventArgs e)
         {
-            if (e.Action == NotifyCollectionChangedAction.Remove || e.Action == NotifyCollectionChangedAction.Reset)
-            {
-                if (e.OldItems.Count == _instanceController.Instances.Count)
-                    IsEmpty = true;
-            }
-            else if (e.Action == NotifyCollectionChangedAction.Add)
-            {
-                if (_instanceController.Instances.Count == 0)
-                    IsEmpty = false;
-            }
+            IsEmpty = SelectedGroup.Clients.Count == 0;
 
             OnPropertyChanged(nameof(IsEmpty));
         }
