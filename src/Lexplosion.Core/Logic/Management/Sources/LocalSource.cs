@@ -5,6 +5,7 @@ using Lexplosion.Logic.Network.Services;
 using Lexplosion.Logic.Objects;
 using Lexplosion.Logic.Objects.CommonClientData;
 using System.Threading;
+using System.Threading.Tasks;
 
 namespace Lexplosion.Logic.Management.Sources
 {
@@ -24,9 +25,14 @@ namespace Lexplosion.Logic.Management.Sources
 			return new LocalInstallManager(localId, _services, updateCancelToken);
 		}
 
-		public CatalogResult<InstanceInfo> GetCatalog(InstanceSource type, ISearchParams searchParams)
+		public CatalogResult<InstanceInfo> GetCatalog(ISearchParams searchParams)
 		{
 			return new();
+		}
+
+		public Task<CatalogResult<InstanceInfo>> GetCatalogAsync(ISearchParams searchParams, CancellationToken cancellationToken = default)
+		{
+			return Task.FromResult(new CatalogResult<InstanceInfo>());
 		}
 
 		public InstancePlatformData CreateInstancePlatformData(string externalId, string localId, string instanceVersion)

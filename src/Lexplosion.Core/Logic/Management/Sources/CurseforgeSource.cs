@@ -11,7 +11,7 @@ using System.Threading.Tasks;
 
 namespace Lexplosion.Logic.Management.Sources
 {
-	class CurseforgeSource : IInstanceSource, IAsyncInstanceSource
+	class CurseforgeSource : IInstanceSource
 	{
 		// чтобы не создавать объект каждый вызов метода GetCatalog 
 		private readonly IProjectCategory _modpacksAllCategory = new SimpleCategory()
@@ -36,7 +36,7 @@ namespace Lexplosion.Logic.Management.Sources
 			return new CurseforgeInstallManager(localId, updateOnlyBase, _services, updateCancelToken);
 		}
 
-		public CatalogResult<InstanceInfo> GetCatalog(InstanceSource type, ISearchParams searchParams)
+		public CatalogResult<InstanceInfo> GetCatalog(ISearchParams searchParams)
 		{
 			IProjectCategory category = _modpacksAllCategory;
 
@@ -92,11 +92,10 @@ namespace Lexplosion.Logic.Management.Sources
 			return new(result, catalogResult.TotalCount);
 		}
 
-        public async Task<CatalogResult<InstanceInfo>> GetCatalogAsync(InstanceSource type, ISearchParams searchParams,
-            CancellationToken cancellationToken = default(CancellationToken))
+        public async Task<CatalogResult<InstanceInfo>> GetCatalogAsync(ISearchParams searchParams, CancellationToken cancellationToken = default)
         {
-            var parameters = searchParams is CurseforgeSearchParams
-                ? (CurseforgeSearchParams)searchParams : new CurseforgeSearchParams();
+            var parameters = searchParams is CurseforgeSearchParams ? (CurseforgeSearchParams)searchParams : new CurseforgeSearchParams();
+
             var catalog = await _services.CfApi.GetInstancesAsync(parameters, cancellationToken).ConfigureAwait(false);
             cancellationToken.ThrowIfCancellationRequested();
 

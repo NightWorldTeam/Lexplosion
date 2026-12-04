@@ -9,6 +9,7 @@ using Lexplosion.Logic.Objects.CommonClientData;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using System;
+using System.Collections;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.IO;
@@ -249,7 +250,7 @@ namespace Lexplosion.Logic.Management.Instances
 			IInstanceSource source = CreateSourceFactory(type);
 
 			var instances = new List<InstanceClient>();
-			CatalogResult<InstanceInfo> catalog = source.GetCatalog(type, searchParams);
+			CatalogResult<InstanceInfo> catalog = source.GetCatalog(searchParams);
 
 			foreach (var instance in catalog)
 			{
@@ -278,62 +279,93 @@ namespace Lexplosion.Logic.Management.Instances
 			return new(instances, catalog.TotalCount);
 		}
 
-        public async Task<CatalogResult<InstanceClient>> GetOutsideInstancesAsync(InstanceSource type, ISearchParams searchParams,
-            CancellationToken cancellationToken = default(CancellationToken))
-        {
-            Runtime.DebugWrite("UploadInstances async " + searchParams.PageIndex);
-            cancellationToken.ThrowIfCancellationRequested();
+		public async Task<CatalogResult<InstanceClient>> GetSuggestedInstancesAsync(CancellationToken cancellationToken = default)
+		{
+			cancellationToken.ThrowIfCancellationRequested();
 
-            IInstanceSource source = CreateSourceFactory(type);
-            CatalogResult<InstanceInfo> catalog;
-            if (source is IAsyncInstanceSource asyncSource)
-            {
-                catalog = await asyncSource.GetCatalogAsync(type, searchParams, cancellationToken).ConfigureAwait(false);
-            }
-            else
-            {
-                // The NightWorld source still uses a synchronous catalog endpoint.
-                catalog = await Task.Run(delegate
-                {
-                    return source.GetCatalog(type, searchParams);
-                }, cancellationToken).ConfigureAwait(false);
-            }
+			IInstanceSource curseforgeSource = CreateSourceFactory(InstanceSource.Curseforge);
+			IInstanceSource modrinthSource = CreateSourceFactory(InstanceSource.Modrinth);
 
-            cancellationToken.ThrowIfCancellationRequested();
+			var cfParams = new CurseforgeSearchParams(null, null, [], 20, 0, CfSortField.LastUpdated);
+			CatalogResult<InstanceInfo> curseforge = await curseforgeSource.GetCatalogAsync(cfParams);
 
-            // InstanceClient creation remains synchronous; logo requests are bounded async I/O.
-            return await Task.Run(delegate
-            {
-                var instances = new List<InstanceClient>();
-                foreach (var instance in catalog)
-                {
-                    cancellationToken.ThrowIfCancellationRequested();
-                    if (string.IsNullOrWhiteSpace(instance.ExternalId))
-                        continue;
+			var mdParams = new ModrinthSearchParams(null, null, [], 20, 0, ModrinthSortField.Updated);
+			CatalogResult<InstanceInfo> modrinth = await modrinthSource.GetCatalogAsync(mdParams);
 
-                    InstanceClient instanceClient;
-                    if (_idsPairs.ContainsKey(instance.ExternalId))
-                    {
-                        instanceClient = _installedInstances[_idsPairs[instance.ExternalId]];
-                        instanceClient.CheckUpdates();
-                        instanceClient.UpdateInfo(instance.Name, null, instance.Categories, instance.Summary, instance.Description, instance.Author, instance.WebsiteUrl);
-                        _ = instanceClient.DownloadLogoAsync(instance.LogoUrl, instanceClient.SaveAssets, cancellationToken);
-                    }
-                    else
-                    {
-                        instanceClient = new InstanceClient(instance.Name, source, _services, SaveInstalledInstancesList,
-                            instance.GameVersion, instance.ExternalId, null);
-                        instanceClient.UpdateInfo(instance.Name, null, instance.Categories, instance.Summary, instance.Description, instance.Author, instance.WebsiteUrl);
-                        _ = instanceClient.DownloadLogoAsync(instance.LogoUrl, null, cancellationToken);
-                    }
+			var catalog = new List<(InstanceInfo info, IInstanceSource source)>(curseforge.Select(x => (x, curseforgeSource)));
+			catalog.AddRange(modrinth.Select(x => (x, modrinthSource)));
+			catalog.Sort((a, b) => b.info.DownloadCounts.CompareTo(a.info.DownloadCounts));
+			catalog.RemoveRange(10, catalog.Count - 10);
 
-                    instances.Add(instanceClient);
-                    instanceClient.DownloadCounts = instance.DownloadCounts;
-                }
+			return await Task.Run(delegate
+			{
+				var instances = new List<InstanceClient>();
+				foreach (var instance in catalog)
+				{
+					var res = InstanceInfoToInstanceClient(instance.source, instance.info, cancellationToken);
+					if (res == null) continue;
+					instances.Add(res);
+				}
 
-                return new CatalogResult<InstanceClient>(instances, catalog.TotalCount);
-            }, cancellationToken).ConfigureAwait(false);
-        }
+				return new CatalogResult<InstanceClient>(instances, instances.Count);
+			}, cancellationToken).ConfigureAwait(false);
+		}
+
+		public async Task<CatalogResult<InstanceClient>> GetOutsideInstancesAsync(InstanceSource type, ISearchParams searchParams,
+			CancellationToken cancellationToken = default)
+		{
+			Runtime.DebugWrite("UploadInstances async " + searchParams.PageIndex);
+			cancellationToken.ThrowIfCancellationRequested();
+
+			IInstanceSource source = CreateSourceFactory(type);
+
+			CatalogResult<InstanceInfo> catalog = await source.GetCatalogAsync(searchParams, cancellationToken).ConfigureAwait(false);
+
+			cancellationToken.ThrowIfCancellationRequested();
+
+			// InstanceClient creation remains synchronous; logo requests are bounded async I/O.
+			return await Task.Run(delegate
+			{
+				var instances = new List<InstanceClient>();
+				foreach (var instance in catalog)
+				{
+					var res = InstanceInfoToInstanceClient(source, instance, cancellationToken);
+					if (res == null) continue;
+					instances.Add(res);
+				}
+
+				return new CatalogResult<InstanceClient>(instances, catalog.TotalCount);
+			}, cancellationToken).ConfigureAwait(false);
+		}
+
+
+		private InstanceClient? InstanceInfoToInstanceClient(IInstanceSource source, InstanceInfo instance, CancellationToken cancellationToken)
+		{
+			cancellationToken.ThrowIfCancellationRequested();
+			if (string.IsNullOrWhiteSpace(instance.ExternalId))
+				return null;
+
+			InstanceClient instanceClient;
+			if (_idsPairs.ContainsKey(instance.ExternalId))
+			{
+				instanceClient = _installedInstances[_idsPairs[instance.ExternalId]];
+				instanceClient.CheckUpdates();
+				instanceClient.UpdateInfo(instance.Name, null, instance.Categories, instance.Summary, instance.Description, instance.Author, instance.WebsiteUrl);
+				_ = instanceClient.DownloadLogoAsync(instance.LogoUrl, instanceClient.SaveAssets, cancellationToken);
+			}
+			else
+			{
+				instanceClient = new InstanceClient(instance.Name, source, _services, SaveInstalledInstancesList,
+					instance.GameVersion, instance.ExternalId, null);
+				instanceClient.UpdateInfo(instance.Name, null, instance.Categories, instance.Summary, instance.Description, instance.Author, instance.WebsiteUrl);
+				_ = instanceClient.DownloadLogoAsync(instance.LogoUrl, null, cancellationToken);
+			}
+
+			instanceClient.DownloadCounts = instance.DownloadCounts;
+
+			return instanceClient;
+
+		}
 
 		/// <summary>
 		/// Получает внешнюю сборку по id
