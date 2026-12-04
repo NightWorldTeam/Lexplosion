@@ -29,8 +29,9 @@ namespace Lexplosion.UI.WPF.Controls
 
         public AnimatedSidebarItemsControl()
         {
-            AddHandler(ToggleButton.CheckedEvent, new RoutedEventHandler(OnItemChecked));
-            Loaded += (sender, args) => QueuePositionUpdate();
+            AddHandler(ToggleButton.CheckedEvent, new RoutedEventHandler(OnItemChecked), true);
+            AddHandler(ToggleButton.UncheckedEvent, new RoutedEventHandler(OnItemUnchecked), true);
+            Loaded += OnLoaded;
             SizeChanged += (sender, args) => QueuePositionUpdate();
             IsVisibleChanged += (sender, args) =>
             {
@@ -45,8 +46,15 @@ namespace Lexplosion.UI.WPF.Controls
             };
         }
 
+        private void OnLoaded(object sender, RoutedEventArgs e)
+        {
+            LayoutUpdated += OnLayoutUpdated;
+            QueuePositionUpdate();
+        }
+
         private void OnUnloaded(object sender, RoutedEventArgs e)
         {
+            LayoutUpdated -= OnLayoutUpdated;
             CancelMotion();
             _positionInitialized = false;
             _selectedItem = null;
@@ -79,50 +87,74 @@ namespace Lexplosion.UI.WPF.Controls
             // updating the selected ViewModel. Start the caret on this input
             // event instead of queuing it behind page layout and DataTemplates.
             _selectedItem = selected;
-            bool canMoveNow = IsLoaded && selected.ActualHeight > 0 && _position != null;
-            if (canMoveNow)
+            if (IsLoaded)
                 MoveCaret(selected, true);
-            else
+
+            QueuePositionUpdate();
+        }
+
+        private void OnItemUnchecked(object sender, RoutedEventArgs e)
+        {
+            if (ReferenceEquals(e.OriginalSource, _selectedItem))
                 QueuePositionUpdate();
         }
 
         private void QueuePositionUpdate()
         {
-            if (_updatePending) return;
+            if (_updatePending)
+                return;
+
             _updatePending = true;
             Dispatcher.BeginInvoke(new Action(() =>
             {
                 _updatePending = false;
-                if (!IsLoaded) return;
+                UpdatePosition();
+            }), DispatcherPriority.Loaded);
+        }
 
-                if (_selectedItem != null && _selectedItem.IsChecked == true &&
-                    _selectedItem.IsLoaded && IsAncestorOf(_selectedItem))
-                {
-                    if (_selectedItem.ActualHeight > 0)
-                        MoveCaret(_selectedItem, _positionInitialized);
+        /// <summary>
+        /// Reconciles the caret with the final layout, including deferred item
+        /// templates and item movement that does not resize the sidebar itself.
+        /// </summary>
+        private void OnLayoutUpdated(object sender, EventArgs e)
+        {
+            UpdatePosition();
+        }
 
-                    return;
-                }
+        private void UpdatePosition()
+        {
+            if (!IsLoaded || !IsVisible || _caret == null || _position == null)
+                return;
 
+            if (_selectedItem == null || _selectedItem.IsChecked != true || !IsAncestorOf(_selectedItem))
+            {
                 _selectedItem = null;
                 foreach (var item in Items)
                 {
                     var container = ItemContainerGenerator.ContainerFromItem(item);
-                    if (container == null) continue;
+                    if (container == null)
+                        continue;
+
                     var selected = FindSelectedItem(container);
-                    if (selected == null) continue;
+                    if (selected == null)
+                        continue;
 
                     _selectedItem = selected;
-                    if (selected.ActualHeight > 0)
-                        MoveCaret(selected, _positionInitialized);
-                    return;
+                    break;
                 }
+            }
 
+            if (_selectedItem != null)
+            {
+                MoveCaret(_selectedItem, false);
+                return;
+            }
+
+            if (_positionInitialized)
                 CancelMotion();
-                if (_caret != null)
-                    _caret.Visibility = Visibility.Collapsed;
-                _positionInitialized = false;
-            }), DispatcherPriority.Loaded);
+
+            _caret.Visibility = Visibility.Collapsed;
+            _positionInitialized = false;
         }
 
         private static DefaultMainMenuTabItem FindSelectedItem(DependencyObject root)
@@ -141,31 +173,29 @@ namespace Lexplosion.UI.WPF.Controls
 
         private void MoveCaret(DefaultMainMenuTabItem selected, bool animate)
         {
-#if DEBUG
-            using var trace = UiDebugTrace.Measure("sidebar.caret", 3);
-#endif
-            if (_caret == null || _position == null || !IsLoaded)
+            if (_caret == null || _position == null || !IsLoaded || !IsVisible ||
+                !selected.IsVisible || selected.ActualHeight <= 0 || !IsAncestorOf(selected) ||
+                VisualTreeHelper.GetParent(_caret) is not UIElement host)
                 return;
 
-            double target;
-            try
-            {
-                target = selected.TranslatePoint(new Point(0, 0), this).Y;
-            }
-            catch (InvalidOperationException)
-            {
+            // The caret and the selected item must use the same layout coordinates,
+            // regardless of the window scale or padding applied to the template.
+            double target = selected.TranslatePoint(new Point(), host).Y;
+            if (double.IsNaN(target) || double.IsInfinity(target))
                 return;
-            }
-
-            _caret.Visibility = Visibility.Visible;
 
             var current = _position.Y;
             var destination = (double)_position.GetAnimationBaseValue(TranslateTransform.YProperty);
+            _caret.Visibility = Visibility.Visible;
 
-            // A layout refresh must not restart or cancel motion to the same item.
+            // Layout notifications must not restart or interrupt an existing motion.
             if (_positionInitialized && Math.Abs(destination - target) < 0.5 &&
-                AnimationPreferences.Enabled)
+                (AnimationPreferences.Enabled || Math.Abs(current - target) < 0.5))
                 return;
+
+#if DEBUG
+            using var trace = UiDebugTrace.Measure("sidebar.caret", 3);
+#endif
 
             var animation = Template.Resources["SelectionMotion"] as DoubleAnimation;
             if (!_positionInitialized || !animate || !AnimationPreferences.Enabled ||

@@ -26,6 +26,7 @@
                             Background="{DynamicResource ActivitySolidColorBrush}"
                             CornerRadius="0,5,5,0"
                             IsHitTestVisible="False"
+                            Panel.ZIndex="1"
                             Visibility="Collapsed">
                             <Border.RenderTransform>
                                 <TranslateTransform Y="0" />
@@ -35,5 +36,19 @@
                 </ControlTemplate>
             </Setter.Value>
         </Setter>
+    </Style>
+
+    <Style x:Key="MainSidebarItemsControl" TargetType="{x:Type local:AnimatedSidebarItemsControl}"
+           BasedOn="{StaticResource {x:Type local:AnimatedSidebarItemsControl}}">
+        <Setter Property="Margin" Value="0,32,0,0" />
+        <Setter Property="Padding" Value="15,0,0,0" />
+        <Style.Triggers>
+            <!-- Maximized WindowChrome can clip the outer resize border.
+                 Inset only the caret, keeping the menu items in place. -->
+            <DataTrigger Binding="{Binding WindowState, RelativeSource={RelativeSource AncestorType={x:Type Window}}}" Value="Maximized">
+                <Setter Property="Margin" Value="12,32,0,0" />
+                <Setter Property="Padding" Value="3,0,0,0" />
+            </DataTrigger>
+        </Style.Triggers>
     </Style>
 </ResourceDictionary>
