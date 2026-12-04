@@ -125,23 +125,12 @@ namespace Lexplosion.Logic.FileSystem
 			return path_;
 		}
 
-		private Random random = new Random();
-
-		public string CreateTempDir() // TODO: пр использовании этого метода разными потоками может создаться одна папка на два вызова. Так же сделать try
+		public string CreateTempDir()
 		{
-			string dirName = DirectoryPath + "/temp";
-			string dirName_ = dirName;
-
-			const string chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
-
-			do
-			{
-				dirName_ = dirName + "/" + new string(Enumerable.Repeat(chars, 10).Select(s => s[random.Next(s.Length)]).ToArray());
-			} while (Directory.Exists(dirName_));
-
-			Directory.CreateDirectory(dirName_);
-
-			return (dirName_ + "/").Replace("//", "/");
+			// Каждая операция получает свою папку, даже при одновременном запуске загрузок.
+			string path = DirectoryPath + "/temp/" + Guid.NewGuid().ToString("N") + "/";
+			Directory.CreateDirectory(path);
+			return path;
 		}
 
 		/// <summary>

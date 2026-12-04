@@ -1,5 +1,7 @@
 using System;
 using System.IO;
+using System.Linq;
+using System.Threading.Tasks;
 using System.Threading;
 using Lexplosion.Logic.FileSystem.Installers;
 using Lexplosion.Logic.FileSystem;
@@ -24,6 +26,22 @@ namespace Lexplosion.Tests
         public void TearDown()
         {
             Directory.Delete(_root, true);
+        }
+
+        [Test]
+        public void ParallelOperationsGetSeparateTemporaryDirectories()
+        {
+            var directories = new WithDirectory(null);
+            directories.Create(_root);
+            var paths = new string[64];
+
+            Parallel.For(0, paths.Length, index =>
+            {
+                paths[index] = directories.CreateTempDir();
+            });
+
+            Assert.That(paths.Distinct(StringComparer.OrdinalIgnoreCase).Count(), Is.EqualTo(paths.Length));
+            Assert.That(paths.All(Directory.Exists), Is.True);
         }
 
         [Test]

@@ -688,6 +688,7 @@ namespace Lexplosion.Logic.FileSystem.Installers
                     };
 
                     string assetsTemp = withDirectory.CreateTempDir();
+                    var scheduledHashes = new ConcurrentDictionary<string, byte>(StringComparer.OrdinalIgnoreCase);
 
                     int i = 0;
                     foreach (string asset in _assets.objects.Keys)
@@ -702,7 +703,8 @@ namespace Lexplosion.Logic.FileSystem.Installers
                             {
                                 string assetPath = assetHash.Substring(0, 2);
                                 string filePath = $"{withDirectory.DirectoryPath}/assets/objects/{assetPath}/";
-                                if (!File.Exists($"{filePath}/{assetHash}"))
+                                // Несколько ресурсов могут ссылаться на один и тот же объект.
+                                if (!File.Exists($"{filePath}/{assetHash}") && scheduledHashes.TryAdd(assetHash, 0))
                                 {
                                     string url = "https://resources.download.minecraft.net/" + assetPath + "/" + assetHash;
 
@@ -725,7 +727,10 @@ namespace Lexplosion.Logic.FileSystem.Installers
                             else
                             {
                                 CallFileDownloadEvent("asstes: " + asset, 100, DownloadFileProgress.Error);
-                                errors.Add("asstes: " + asset);
+                                lock (errors)
+                                {
+                                    errors.Add("asstes: " + asset);
+                                }
                             }
 
                             int completedAssets = Interlocked.Increment(ref i);
@@ -991,8 +996,8 @@ namespace Lexplosion.Logic.FileSystem.Installers
                 }
             }
 
-            updated++;
-            CallBaseDownloadEvent(_updatesCount, updated);
+            int completed = Interlocked.Increment(ref updated);
+            CallBaseDownloadEvent(_updatesCount, completed);
         }
 
 
