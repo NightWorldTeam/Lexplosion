@@ -500,4 +500,59 @@
     </Style>
 
 
+
+    <ControlTemplate x:Key="ContextActionButtonTemplate" TargetType="{x:Type controls:AdvancedButton}">
+        <Border
+            x:Name="border"
+            Margin="1"
+            Padding="9,6"
+            Background="Transparent"
+            CornerRadius="5">
+
+            <Grid>
+
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="22" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+
+                <Border
+                    Padding="0"
+                    Background="Transparent"
+                    CornerRadius="5">
+                    <Viewbox Width="15" Height="15">
+                        <Path
+                            x:Name="Path"
+                            HorizontalAlignment="Center"
+                            extensions:PathExtensions.StringData="{TemplateBinding IconData}"
+                            Fill="{DynamicResource PrimaryForegroundSolidColorBrush}"
+                            Stretch="Fill" />
+                    </Viewbox>
+                </Border>
+
+                <TextBlock
+                    x:Name="TextBlock"
+                    Grid.Column="1"
+                    Margin="9,0,5,0"
+                    VerticalAlignment="Center"
+                    FontSize="15"
+                    Foreground="{DynamicResource PrimaryForegroundSolidColorBrush}"
+                    Text="{TemplateBinding Text}"
+                    TextAlignment="Justify" />
+            </Grid>
+        </Border>
+
+        <ControlTemplate.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="border" Property="Background">
+                    <Setter.Value>
+                        <SolidColorBrush Opacity="0.1" Color="{DynamicResource ActivityColor}" />
+                    </Setter.Value>
+                </Setter>
+                <Setter TargetName="TextBlock" Property="TextElement.Foreground" Value="{DynamicResource ActivitySolidColorBrush}" />
+
+                <Setter TargetName="Path" Property="Fill" Value="{DynamicResource ActivitySolidColorBrush}" />
+            </Trigger>
+        </ControlTemplate.Triggers>
+    </ControlTemplate>
 </ResourceDictionary>
