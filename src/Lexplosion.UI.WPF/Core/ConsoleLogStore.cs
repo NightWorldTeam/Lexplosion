@@ -89,14 +89,14 @@ namespace Lexplosion.UI.WPF.Core
 
         private void WritePending(FileStream data, FileStream index)
         {
-            using (data)
-            using (index)
-            using (var writer = new BinaryWriter(data, Encoding.UTF8, true))
-            using (var offsets = new BinaryWriter(index, Encoding.UTF8, true))
+            try
             {
-                long written = 0;
-                try
+                using (data)
+                using (index)
+                using (var writer = new BinaryWriter(data, Encoding.UTF8, true))
+                using (var offsets = new BinaryWriter(index, Encoding.UTF8, true))
                 {
+                    long written = 0;
                     while (_pending.TryTake(out var message, Timeout.Infinite, _stop.Token))
                     {
                         int batch = 0;
@@ -115,14 +115,14 @@ namespace Lexplosion.UI.WPF.Core
                         Interlocked.Exchange(ref _count, written);
                     }
                 }
-                catch (OperationCanceledException) when (_stop.IsCancellationRequested)
-                {
-                }
-                catch (Exception error)
-                {
-                    Volatile.Write(ref _failure, error);
-                    _stop.Cancel();
-                }
+            }
+            catch (OperationCanceledException) when (_stop.IsCancellationRequested)
+            {
+            }
+            catch (Exception error)
+            {
+                Volatile.Write(ref _failure, error);
+                _stop.Cancel();
             }
         }
 

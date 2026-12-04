@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Diagnostics;
 using System.Linq;
 using System.Threading;
 using Lexplosion.UI.WPF.Core;
@@ -63,21 +64,49 @@ namespace Lexplosion.Tests
             Assert.That(store.Completion.Wait(TimeSpan.FromSeconds(5)), Is.True);
         }
 
-        [Test, Explicit("Disk and throughput stress test")]
+        [Test]
+        public void SearchCanPageInBothDirectionsWithoutSkippingMatches()
+        {
+            using var store = new ConsoleLogStore();
+            const int count = 2500;
+            for (int i = 0; i < count; i++)
+                store.Append(i % 2 == 0 ? $"match {i}" : $"other {i}");
+
+            Assert.That(SpinWait.SpinUntil(() => store.Count == count, TimeSpan.FromSeconds(5)), Is.True);
+            var last = store.ReadPage(long.MaxValue, true, "match", CancellationToken.None);
+            var previous = store.ReadPage(last.Start, true, "match", CancellationToken.None);
+            var next = store.ReadPage(previous.End, false, "match", CancellationToken.None);
+
+            Assert.That(last.Rows.Count, Is.EqualTo(ConsoleLogStore.PageSize));
+            Assert.That(previous.End, Is.LessThanOrEqualTo(last.Start));
+            Assert.That(next.Rows.Select(row => row.Message), Is.EqualTo(last.Rows.Select(row => row.Message)));
+        }
+
+        [Test]
         public void MillionRowsRemainPageable()
         {
             const int count = 1_000_000;
+            string payload = new string('x', 120);
             using var store = new ConsoleLogStore();
+            long before = GC.GetTotalMemory(true);
+            var stopwatch = Stopwatch.StartNew();
+
             for (int i = 0; i < count; i++)
             {
-                if (!store.Append($"line {i}"))
+                if (!store.Append($"line {i} {payload}"))
                     Assert.Fail("Log writer stopped.");
             }
 
             Assert.That(SpinWait.SpinUntil(() => store.Count == count, TimeSpan.FromSeconds(60)), Is.True);
-            var page = store.ReadPage(0, false, "line 999999", CancellationToken.None);
-            Assert.That(page.Rows.Single().Message, Is.EqualTo("line 999999"));
+            long writeMilliseconds = stopwatch.ElapsedMilliseconds;
+            stopwatch.Restart();
+            var page = store.ReadPage(0, false, "line 999999 ", CancellationToken.None);
+            Assert.That(page.Rows.Single().Message, Is.EqualTo($"line 999999 {payload}"));
             Assert.That(page.Total, Is.EqualTo(count));
+
+            long searchMilliseconds = stopwatch.ElapsedMilliseconds;
+            long retained = GC.GetTotalMemory(true) - before;
+            TestContext.WriteLine($"Console stress: {count:N0} rows, write {writeMilliseconds} ms, full search {searchMilliseconds} ms, managed heap delta {retained:N0} bytes.");
         }
     }
 }

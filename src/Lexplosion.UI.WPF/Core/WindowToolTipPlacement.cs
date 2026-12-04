@@ -18,6 +18,9 @@ namespace Lexplosion.UI.WPF.Core
         private static readonly DependencyProperty OriginalSizeProperty = DependencyProperty.RegisterAttached(
             "OriginalSize", typeof(Size), typeof(WindowToolTipPlacement), new PropertyMetadata(Size.Empty));
 
+        private static readonly DependencyProperty DetachOwnerProperty = DependencyProperty.RegisterAttached(
+            "DetachOwner", typeof(Action), typeof(WindowToolTipPlacement), new PropertyMetadata(null));
+
         public static bool GetIsEnabled(DependencyObject element) => (bool)element.GetValue(IsEnabledProperty);
 
         public static void SetIsEnabled(DependencyObject element, bool value)
@@ -64,6 +67,24 @@ namespace Lexplosion.UI.WPF.Core
             tooltip.SetValue(OriginalSizeProperty, new Size(tooltip.MaxWidth, tooltip.MaxHeight));
             tooltip.SetCurrentValue(FrameworkElement.MaxWidthProperty, Math.Min(tooltip.MaxWidth, bounds.Width));
             tooltip.SetCurrentValue(FrameworkElement.MaxHeightProperty, Math.Min(tooltip.MaxHeight, bounds.Height));
+
+            // Popups are independent HWNDs. Close on owner movement or resizing
+            // instead of leaving a tooltip at its old screen position.
+            var owner = Window.GetWindow(tooltip.PlacementTarget);
+            if (owner == null)
+                return;
+
+            EventHandler close = (s, args) => tooltip.IsOpen = false;
+            SizeChangedEventHandler resize = (s, args) => tooltip.IsOpen = false;
+            owner.LocationChanged += close;
+            owner.Deactivated += close;
+            owner.SizeChanged += resize;
+            tooltip.SetValue(DetachOwnerProperty, (Action)(() =>
+            {
+                owner.LocationChanged -= close;
+                owner.Deactivated -= close;
+                owner.SizeChanged -= resize;
+            }));
         }
 
         private static void OnClosed(object sender, RoutedEventArgs e)
@@ -73,6 +94,9 @@ namespace Lexplosion.UI.WPF.Core
 
         private static void RestoreSize(ToolTip tooltip)
         {
+            (tooltip.GetValue(DetachOwnerProperty) as Action)?.Invoke();
+            tooltip.ClearValue(DetachOwnerProperty);
+
             var size = (Size)tooltip.GetValue(OriginalSizeProperty);
             if (size.IsEmpty)
                 return;
@@ -90,7 +114,8 @@ namespace Lexplosion.UI.WPF.Core
                 return false;
 
             var source = PresentationSource.FromVisual(target);
-            if (source?.CompositionTarget == null || root.ActualWidth <= 0 || root.ActualHeight <= 0)
+            if (source?.CompositionTarget == null || PresentationSource.FromVisual(root) == null ||
+                root.ActualWidth <= 0 || root.ActualHeight <= 0)
                 return false;
 
             // Screen coordinates are device pixels; popup placement is expressed in DIPs.

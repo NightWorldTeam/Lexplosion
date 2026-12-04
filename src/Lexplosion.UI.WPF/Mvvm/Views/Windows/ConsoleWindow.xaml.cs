@@ -33,6 +33,7 @@ namespace Lexplosion.UI.WPF.Mvvm.Views.Windows
         private bool _follow = true;
         private bool _refreshPending = true;
         private bool _reading;
+        private bool _publishingPage;
         private bool _exporting;
         private bool _closed;
         private DateTime _searchAfter;
@@ -48,6 +49,7 @@ namespace Lexplosion.UI.WPF.Mvvm.Views.Windows
             Loaded += ConsoleWindow_Loaded;
             Closed += OnClosed;
             LogsContainer.SelectionChanged += LogsContainer_SelectionChanged;
+            LogsContainer.AddHandler(ScrollViewer.ScrollChangedEvent, new ScrollChangedEventHandler(OnLogScrollChanged));
 
             _uiUpdateTimer = new DispatcherTimer(DispatcherPriority.Background)
             {
@@ -90,8 +92,23 @@ namespace Lexplosion.UI.WPF.Mvvm.Views.Windows
             if (ReferenceEquals(_gameManager, gameManager))
                 return;
 
-            var store = new ConsoleLogStore();
             ReleaseSession();
+
+            ConsoleLogStore store;
+            try
+            {
+                store = new ConsoleLogStore();
+            }
+            catch (Exception error)
+            {
+                _store = null;
+                _page = null;
+                LogsContainer.ItemsSource = null;
+                StatusText.Text = ResourceText("ConsoleStorageError");
+                UpdateButtons();
+                Runtime.DebugWrite("Console storage creation failed: " + error.GetType().Name);
+                return;
+            }
 
             _store = store;
             _sessionCancellation = new CancellationTokenSource();
@@ -159,7 +176,12 @@ namespace Lexplosion.UI.WPF.Mvvm.Views.Windows
 
             bool liveUpdate = _follow && _query.Length == 0 && (_page == null || _store.Count != _page.Total);
             if (!_refreshPending && !liveUpdate)
+            {
+                if (!_follow && _query.Length == 0)
+                    UpdateButtons();
+
                 return;
+            }
 
             // Do not invalidate a user's selection while they are copying a fragment.
             if (!_refreshPending && LogsContainer.SelectedItems.Count != 0)
@@ -195,6 +217,7 @@ namespace Lexplosion.UI.WPF.Mvvm.Views.Windows
                     return;
                 }
 
+                _publishingPage = true;
                 _page = page;
                 LogsContainer.ItemsSource = page.Rows;
                 StatusText.Text = page.Rows.Count == 0
@@ -205,6 +228,9 @@ namespace Lexplosion.UI.WPF.Mvvm.Views.Windows
                     LogsContainer.ScrollIntoView(_follow ? page.Rows[page.Rows.Count - 1] : page.Rows[0]);
 
                 UpdateButtons();
+                // Let the virtualized list finish its layout and programmatic scroll
+                // before interpreting scroll events as a user action.
+                await Dispatcher.Yield(DispatcherPriority.Loaded);
             }
             catch (OperationCanceledException)
             {
@@ -220,8 +246,26 @@ namespace Lexplosion.UI.WPF.Mvvm.Views.Windows
             {
                 _readCancellation = null;
                 cancellation.Dispose();
+                _publishingPage = false;
                 _reading = false;
             }
+        }
+
+        private void OnLogScrollChanged(object sender, ScrollChangedEventArgs e)
+        {
+            if (_publishingPage || !_follow || _page == null || _query.Length != 0 ||
+                e.VerticalChange >= 0 || e.VerticalOffset >= e.ExtentHeight - e.ViewportHeight - 1)
+            {
+                return;
+            }
+
+            // Keep the current page stable when the reader scrolls up.
+            // Only the explicit Latest action resumes following the stream.
+            _follow = false;
+            _generation++;
+            _readCancellation?.Cancel();
+            _refreshPending = false;
+            UpdateButtons();
         }
 
         private void UpdateButtons()

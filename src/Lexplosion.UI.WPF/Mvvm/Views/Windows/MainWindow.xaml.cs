@@ -101,6 +101,7 @@ namespace Lexplosion.UI.WPF.Mvvm.Views.Windows
                 if (version != _themeTransitionVersion)
                     return;
 
+                _themeTransitionVersion++;
                 PaintArea.Visibility = Visibility.Hidden;
                 PaintArea.Background = null;
                 CircleReveal.BeginAnimation(EllipseGeometry.RadiusXProperty, null);

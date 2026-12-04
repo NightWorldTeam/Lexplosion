@@ -222,6 +222,9 @@ namespace Lexplosion.UI.WPF.Core.Services
             }
 
             SelectedTheme = theme;
+            foreach (var availableTheme in _themes)
+                availableTheme.IsSelected = ReferenceEquals(availableTheme, theme);
+
             UpdateSelectedColor(color);
             ColorThemeChanged?.Invoke();
 
