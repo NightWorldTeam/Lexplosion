@@ -44,11 +44,15 @@ namespace Lexplosion.UI.WPF.Mvvm.Views.Pages.AddonDetails
         private void OnLoaded(object sender, RoutedEventArgs e)
         {
             SetModel((DataContext as AddonDetailsViewModel)?.Model);
+            UpdateBrowserVisibility();
+            TryRenderDescription();
         }
 
-        private void OnUnloaded(object sender, RoutedEventArgs e)
+        private async void OnUnloaded(object sender, RoutedEventArgs e)
         {
-            SetModel(null);
+            await Dispatcher.Yield(DispatcherPriority.Background);
+            if (!IsLoaded)
+                SetModel(null);
         }
 
         private void OnDataContextChanged(object sender, DependencyPropertyChangedEventArgs e)
@@ -386,7 +390,9 @@ namespace Lexplosion.UI.WPF.Mvvm.Views.Pages.AddonDetails
 #endif
             if (e.NavigationId != _currentNavigationId ||
                 _pendingDocumentGeneration != _generation) return;
-            if (!IsLoaded || _model == null) return;
+            if (!IsLoaded || _model == null || LoadingOverlay.Visibility == Visibility.Collapsed)
+                return;
+
             if (!e.IsSuccess)
             {
                 if (e.WebErrorStatus != CoreWebView2WebErrorStatus.OperationCanceled)

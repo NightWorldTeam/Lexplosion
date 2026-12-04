@@ -272,7 +272,8 @@ namespace Lexplosion.UI.WPF.Controls
             Dispatcher.BeginInvoke(new Action(() =>
             {
                 _contentUpdatePending = false;
-                ApplyDisplayedContent(SelectedContent);
+                if (IsLoaded)
+                    ApplyDisplayedContent(SelectedContent);
             }), DispatcherPriority.Loaded);
         }
 
@@ -303,8 +304,11 @@ namespace Lexplosion.UI.WPF.Controls
         /// </summary>
         private void ShowCachedContent(object content)
         {
-            foreach (var presenter in _cachedContent.Values)
-                presenter.Visibility = Visibility.Collapsed;
+            foreach (var pair in _cachedContent)
+            {
+                if (!ReferenceEquals(pair.Key, content))
+                    pair.Value.Visibility = Visibility.Collapsed;
+            }
 
             if (content == null)
                 return;

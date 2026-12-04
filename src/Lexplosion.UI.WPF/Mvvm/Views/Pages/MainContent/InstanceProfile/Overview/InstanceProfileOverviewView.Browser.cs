@@ -89,12 +89,8 @@ namespace Lexplosion.UI.WPF.Mvvm.Views.Pages.MainContent.InstanceProfile
 
 		private async Task EnsureBrowserAsync()
 		{
-			if (_browserReady)
-			{
-				RequestRender();
+			if (_browserReady || _initializing)
 				return;
-			}
-			if (_initializing) return;
 			_initializing = true;
 			int generation = ++_generation;
 
@@ -173,7 +169,6 @@ namespace Lexplosion.UI.WPF.Mvvm.Views.Pages.MainContent.InstanceProfile
 				browser.CoreWebView2.SetVirtualHostNameToFolderMapping(
 					VirtualHost, HtmlFolder, CoreWebView2HostResourceAccessKind.DenyCors);
 				_browserReady = true;
-				SetStatus("Подготовка описания…");
 				RequestRender();
 			}
 			catch (Exception exception)
@@ -194,7 +189,9 @@ namespace Lexplosion.UI.WPF.Mvvm.Views.Pages.MainContent.InstanceProfile
 
 		private void RequestRender()
 		{
-			if (!IsLoaded) return;
+			if (!IsLoaded || !IsVisible)
+				return;
+
 			if (_model == null)
 			{
 				ShowFailure("Описание не подключено: проверьте DataContext страницы Overview.");
@@ -205,9 +202,14 @@ namespace Lexplosion.UI.WPF.Mvvm.Views.Pages.MainContent.InstanceProfile
 				SetStatus("Загрузка полного описания…");
 				return;
 			}
-			if (!_browserReady || _browser?.CoreWebView2 == null)
+			if (!_browserReady)
 			{
-				SetStatus("Ожидание WebView2…");
+				if (!_initializing)
+				{
+					SetStatus("Инициализация WebView2…");
+					_ = EnsureBrowserAsync();
+				}
+
 				return;
 			}
 

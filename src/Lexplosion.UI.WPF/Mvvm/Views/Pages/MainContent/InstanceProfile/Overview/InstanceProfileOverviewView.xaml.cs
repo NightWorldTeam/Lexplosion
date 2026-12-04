@@ -16,6 +16,7 @@ namespace Lexplosion.UI.WPF.Mvvm.Views.Pages.MainContent.InstanceProfile
 			Loaded += OnLoaded;
 			Unloaded += OnUnloaded;
 			DataContextChanged += OnDataContextChanged;
+			IsVisibleChanged += OnVisibilityChanged;
 			OverviewDiagnostics.Info("NavigationFullDataFix: view constructed");
 		}
 
@@ -44,17 +45,24 @@ namespace Lexplosion.UI.WPF.Mvvm.Views.Pages.MainContent.InstanceProfile
 		private void OnDataContextChanged(object sender, DependencyPropertyChangedEventArgs e)
 		{
 			OverviewDiagnostics.Info("DataContextChanged; type=" + (e.NewValue?.GetType().FullName ?? "null"));
+			if (!IsLoaded)
+				return;
+
 			AttachModel();
 			RequestRender();
 		}
 
 		private void AttachModel()
 		{
+			var vm = DataContext as InstanceProfileOverviewViewModel;
+			var model = vm?.Model ?? DataContext as InstanceProfileOverviewModel;
+			if (ReferenceEquals(_model, model))
+				return;
+
 			if (_model != null)
 				_model.PropertyChanged -= OnModelPropertyChanged;
 
-			var vm = DataContext as InstanceProfileOverviewViewModel;
-			_model = vm?.Model ?? DataContext as InstanceProfileOverviewModel;
+			_model = model;
 			_lastDescription = null;
 			_renderPending = false;
 			++_renderVersion;
@@ -87,23 +95,28 @@ namespace Lexplosion.UI.WPF.Mvvm.Views.Pages.MainContent.InstanceProfile
 			RequestRender();
 		}
 
-		private async void OnLoaded(object sender, RoutedEventArgs e)
+		private void OnLoaded(object sender, RoutedEventArgs e)
 		{
 			OverviewDiagnostics.Info("View Loaded; size=" + ActualWidth + "x" + ActualHeight);
 			AttachModel();
 			UpdateScrollbarInset();
-			SetStatus("Инициализация WebView2…");
-			int generation = _generation;
-			await Dispatcher.Yield(DispatcherPriority.Background);
-
-			if (!IsLoaded || generation != _generation)
-				return;
-
-			await EnsureBrowserAsync();
+			RequestRender();
 		}
 
-		private void OnUnloaded(object sender, RoutedEventArgs e)
+		private void OnVisibilityChanged(object sender, DependencyPropertyChangedEventArgs e)
 		{
+			if (IsVisible)
+				RequestRender();
+		}
+
+		private async void OnUnloaded(object sender, RoutedEventArgs e)
+		{
+			// WPF can briefly detach and reattach a view during layout/template changes.
+			// Only release its browser when the view actually leaves the visual tree.
+			await Dispatcher.Yield(DispatcherPriority.Background);
+			if (IsLoaded)
+				return;
+
 			OverviewDiagnostics.Info("View Unloaded");
 			++_generation;
 			++_renderVersion;
