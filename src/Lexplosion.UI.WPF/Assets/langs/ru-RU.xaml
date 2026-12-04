@@ -1120,4 +1120,5 @@
     <s:String x:Key="ConsoleSelectPage">Выделить загруженные строки</s:String>
     <s:String x:Key="ConsoleCopyLimit">Лог слишком большой для буфера обмена. Сохраните его в файл.</s:String>
     <s:String x:Key="ConsoleStorageError">Не удалось прочитать или записать историю консоли.</s:String>
+    <s:String x:Key="ColorPickerRandom">Случайный</s:String>
 </ResourceDictionary>

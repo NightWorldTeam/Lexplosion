@@ -36,7 +36,7 @@ namespace Lexplosion.UI.WPF.NWColorTools
             Min = Math.Min(Math.Min(r, g), b);
 
             Hue = CalculateHue();
-            Saturation = (double)(Max - Min) / Max;
+            Saturation = Max == 0 ? 0 : (double)(Max - Min) / Max;
         }
 
 
@@ -51,6 +51,8 @@ namespace Lexplosion.UI.WPF.NWColorTools
             double hue;
 
             double maxMinDiff = Max - Min;
+            if (maxMinDiff == 0)
+                return 0;
 
             if (Max == R)
             {
@@ -69,7 +71,7 @@ namespace Lexplosion.UI.WPF.NWColorTools
             if (hue < 0)
                 hue += 360;
 
-            return (int)Math.Round(hue);
+            return hue % 360;
         }
 
 
@@ -78,11 +80,7 @@ namespace Lexplosion.UI.WPF.NWColorTools
 
         public string ToHex(bool hasNumberSign = true)
         {
-            var r = string.Format("{0:x}", R);
-            var g = string.Format("{0:x}", G);
-            var b = string.Format("{0:x}", B);
-
-            var hexResult = $"{r}{g}{b}";
+            var hexResult = $"{R:x2}{G:x2}{B:x2}";
 
             return hasNumberSign ? $"#{hexResult}" : hexResult;
         }

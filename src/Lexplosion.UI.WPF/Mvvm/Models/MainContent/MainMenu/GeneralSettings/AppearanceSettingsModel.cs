@@ -2,6 +2,9 @@
 using Lexplosion.UI.WPF.Core.Objects;
 using Lexplosion.UI.WPF.Core.Services;
 using System.Collections.Generic;
+using System.ComponentModel;
+using System.Windows;
+using System.Windows.Media;
 using Lexplosion.Global;
 
 namespace Lexplosion.UI.WPF.Mvvm.Models.MainContent.Content.GeneralSettings
@@ -43,18 +46,21 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.MainContent.Content.GeneralSettings
         public IEnumerable<string> HeaderTemplates { get => _themeService.HeaderTemplateNames; }
 
 
-        private string _newHexActivityColor;
+        public Color SelectedAccentColor
+        {
+            get => SelectedColor.Brush.Color; set
+            {
+                if (SelectedAccentColor != value)
+                    _themeService.SelectedColorChanged(new ActivityColor(value, false), true);
+            }
+        }
+
         public string NewHexActivityColor
         {
-            get => _newHexActivityColor; set
+            get => $"#{SelectedAccentColor.R:X2}{SelectedAccentColor.G:X2}{SelectedAccentColor.B:X2}"; set
             {
-                _newHexActivityColor = value;
-
                 if (ActivityColor.TryCreateColor(value, out var color))
-                {
-                    _themeService.SelectedColorChanged(color, true);
-                }
-                OnPropertyChanged();
+                    SelectedAccentColor = color.Brush.Color;
             }
         }
 
@@ -155,9 +161,17 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.MainContent.Content.GeneralSettings
             _isScalingAnimationEnabled = _appCore.Settings.Core.IsScalingAnimationEnabled;
             _isCenterWindowAuto = _appCore.Settings.Core.IsCenterWindowAuto;
             _themeService = _appCore.Settings.ThemeService;
+            PropertyChangedEventManager.AddHandler(_themeService, OnAccentColorChanged, nameof(AppColorThemeService.SelectedActivityColor));
             _isSidebarBannerEnabled = GlobalData.GeneralSettings.DisplayPremiumBanner;
         }
 
+
+        private void OnAccentColorChanged(object sender, PropertyChangedEventArgs e)
+        {
+            OnPropertyChanged(nameof(SelectedColor));
+            OnPropertyChanged(nameof(SelectedAccentColor));
+            OnPropertyChanged(nameof(NewHexActivityColor));
+        }
 
         #region Private Methods
 

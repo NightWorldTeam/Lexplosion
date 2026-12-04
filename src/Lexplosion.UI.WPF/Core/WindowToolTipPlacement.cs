@@ -3,6 +3,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Media;
+using System.Windows.Input;
 
 namespace Lexplosion.UI.WPF.Core
 {
@@ -41,7 +42,14 @@ namespace Lexplosion.UI.WPF.Core
                     if (!TryGetWindowBounds(tooltip, out var bounds))
                         return new[] { new CustomPopupPlacement(new Point(0, targetSize.Height + 6), PopupPrimaryAxis.None) };
 
-                    var point = Calculate(bounds, popupSize, targetSize, offset);
+                    var target = tooltip.PlacementTarget;
+                    var source = PresentationSource.FromVisual(target);
+                    var transform = source.CompositionTarget.TransformFromDevice;
+                    var placement = tooltip.PlacementRectangle;
+                    var origin = transform.Transform(target.PointToScreen(placement.IsEmpty ? new Point() : placement.Location));
+                    var pointer = target.IsMouseOver ? Mouse.GetPosition(target) : new Point(target.RenderSize.Width / 2, target.RenderSize.Height);
+                    var anchor = transform.Transform(target.PointToScreen(pointer)) - (Vector)origin;
+                    var point = CalculateNearPointer(bounds, popupSize, anchor);
                     return new[] { new CustomPopupPlacement(point, PopupPrimaryAxis.None) };
                 };
                 tooltip.Opened += OnOpened;
@@ -131,6 +139,27 @@ namespace Lexplosion.UI.WPF.Core
 
             bounds.Inflate(-4, -4);
             return true;
+        }
+
+        /// <summary>
+        /// Anchors the tooltip to the hovered point, independent of legacy
+        /// placement offsets and the size of the hovered control.
+        /// </summary>
+        public static Point CalculateNearPointer(Rect bounds, Size popup, Point anchor)
+        {
+            const double gap = 8;
+            double x = anchor.X + gap;
+            double y = anchor.Y + gap;
+
+            if (x + popup.Width > bounds.Right)
+                x = anchor.X - popup.Width - gap;
+
+            if (y + popup.Height > bounds.Bottom)
+                y = anchor.Y - popup.Height - gap;
+
+            x = Math.Max(bounds.Left, Math.Min(x, bounds.Right - popup.Width));
+            y = Math.Max(bounds.Top, Math.Min(y, bounds.Bottom - popup.Height));
+            return new Point(x, y);
         }
 
         /// <summary>

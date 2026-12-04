@@ -67,11 +67,15 @@ namespace Lexplosion.UI.WPF.Mvvm.Views.Windows
         /// </summary>
         private void CaptureTheme(Point center)
         {
-            _themeTransitionVersion++;
-            // Capture the current visual state, including an interrupted transition.
+            bool interrupted = PaintArea.Background != null;
+            ClearThemeTransition();
+
+            // Do not capture another full-window bitmap while a transition is
+            // already running. The most recent requested theme wins immediately.
+            if (interrupted || !IsLoaded || ContainerGrid.ActualWidth <= 0 || ContainerGrid.ActualHeight <= 0)
+                return;
+
             var snapshot = CreateBrushFromVisual(ContainerGrid);
-            CircleReveal.BeginAnimation(EllipseGeometry.RadiusXProperty, null);
-            CircleReveal.BeginAnimation(EllipseGeometry.RadiusYProperty, null);
             CircleReveal.Center = center;
             double x = Math.Max(center.X, ContainerGrid.ActualWidth - center.X);
             double y = Math.Max(center.Y, ContainerGrid.ActualHeight - center.Y);
@@ -94,23 +98,29 @@ namespace Lexplosion.UI.WPF.Mvvm.Views.Windows
             var animation = new DoubleAnimation(CircleReveal.RadiusX, 0, new Duration(duration))
             {
                 EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut },
-                FillBehavior = FillBehavior.Stop
+                FillBehavior = FillBehavior.HoldEnd
             };
+            var verticalAnimation = animation.Clone();
             animation.Completed += (sender, args) =>
             {
                 if (version != _themeTransitionVersion)
                     return;
 
-                _themeTransitionVersion++;
-                PaintArea.Visibility = Visibility.Hidden;
-                PaintArea.Background = null;
-                CircleReveal.BeginAnimation(EllipseGeometry.RadiusXProperty, null);
-                CircleReveal.BeginAnimation(EllipseGeometry.RadiusYProperty, null);
+                ClearThemeTransition();
                 complete?.Invoke();
             };
 
             CircleReveal.BeginAnimation(EllipseGeometry.RadiusXProperty, animation);
-            CircleReveal.BeginAnimation(EllipseGeometry.RadiusYProperty, animation);
+            CircleReveal.BeginAnimation(EllipseGeometry.RadiusYProperty, verticalAnimation);
+        }
+
+        private void ClearThemeTransition()
+        {
+            _themeTransitionVersion++;
+            PaintArea.Visibility = Visibility.Hidden;
+            PaintArea.Background = null;
+            CircleReveal.BeginAnimation(EllipseGeometry.RadiusXProperty, null);
+            CircleReveal.BeginAnimation(EllipseGeometry.RadiusYProperty, null);
         }
 
         private void OmWindowClosing(object sender, System.ComponentModel.CancelEventArgs e)

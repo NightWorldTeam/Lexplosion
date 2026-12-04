@@ -185,12 +185,10 @@ namespace Lexplosion.UI.WPF.Core.Services
 
             foreach (var md in App.Current.Resources.MergedDictionaries)
             {
-                if (md.TryGetValue<string, string>("type", out var result))
+                if (ReferenceEquals(md, _selectedThemeResourceDictionary) ||
+                    md.TryGetValue<string, string>("__Type", out var result) && result == "_ColorTheme")
                 {
-                    if (result.Contains("_ColorTheme"))
-                    {
-                        resourceDictionaries.Add(md);
-                    }
+                    resourceDictionaries.Add(md);
                 }
             }
 

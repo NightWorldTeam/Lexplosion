@@ -23,6 +23,24 @@ namespace Lexplosion.Tests
             Assert.That(point.Y + popup.Height, Is.LessThanOrEqualTo(bounds.Bottom));
         }
 
+        [TestCase(10, 10)]
+        [TestCase(290, 10)]
+        [TestCase(10, 190)]
+        [TestCase(290, 190)]
+        public void PointerPlacementStaysNearPointerAndInsideWindow(double x, double y)
+        {
+            var bounds = new Rect(0, 0, 300, 200);
+            var popup = new Size(100, 40);
+            var point = WindowToolTipPlacement.CalculateNearPointer(bounds, popup, new Point(x, y));
+
+            Assert.That(point.X, Is.GreaterThanOrEqualTo(bounds.Left));
+            Assert.That(point.Y, Is.GreaterThanOrEqualTo(bounds.Top));
+            Assert.That(point.X + popup.Width, Is.LessThanOrEqualTo(bounds.Right));
+            Assert.That(point.Y + popup.Height, Is.LessThanOrEqualTo(bounds.Bottom));
+            Assert.That(System.Math.Min(System.Math.Abs(point.X - x), System.Math.Abs(point.X + popup.Width - x)), Is.LessThanOrEqualTo(8));
+            Assert.That(System.Math.Min(System.Math.Abs(point.Y - y), System.Math.Abs(point.Y + popup.Height - y)), Is.LessThanOrEqualTo(8));
+        }
+
         [Test]
         public void PopupFlipsAboveWhenThereIsNoRoomBelow()
         {

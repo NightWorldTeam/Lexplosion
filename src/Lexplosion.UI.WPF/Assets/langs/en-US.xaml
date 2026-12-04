@@ -576,8 +576,8 @@
     <!--  endregion Authorization  -->
 
 
-    <s:String x:Key="CustomColor">Свой цвет</s:String>
-    <s:String x:Key="CustomColorDescription">Выберите свой акцентный цвет</s:String>
+    <s:String x:Key="CustomColor">Custom color</s:String>
+    <s:String x:Key="CustomColorDescription">Choose your accent color</s:String>
 
 
     <!--  Instance Configuration  -->
@@ -1120,4 +1120,5 @@
     <s:String x:Key="ConsoleSelectPage">Select loaded lines</s:String>
     <s:String x:Key="ConsoleCopyLimit">The log is too large for the clipboard. Save it to a file instead.</s:String>
     <s:String x:Key="ConsoleStorageError">Unable to read or write the console history.</s:String>
+    <s:String x:Key="ColorPickerRandom">Random</s:String>
 </ResourceDictionary>

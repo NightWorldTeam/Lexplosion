@@ -263,16 +263,10 @@
                                         Width="80"
                                         Margin="8,0,8,0"
                                         Placeholder="#167FFC"
-                                        Text="{Binding Model.NewHexActivityColor, UpdateSourceTrigger=PropertyChanged}" />
+                                        Text="{Binding Model.NewHexActivityColor, UpdateSourceTrigger=LostFocus}" />
 
-                                    <Border
-                                        Width="28"
-                                        Height="28"
-                                        VerticalAlignment="Center"
-                                        Background="{DynamicResource ActivitySolidColorBrush}"
-                                        BorderBrush="{DynamicResource SeparateSolidColorBrush}"
-                                        BorderThickness="2"
-                                        CornerRadius="5" />
+                                    <controls:ColorPicker Width="28" Height="28" VerticalAlignment="Center"
+                                                          SelectedColor="{Binding Model.SelectedAccentColor, Mode=TwoWay}" />
                                 </StackPanel>
                             </Grid>
                         </StackPanel>
