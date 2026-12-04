@@ -9,6 +9,8 @@ using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Media.Animation;
+using Lexplosion.Global;
 
 namespace Lexplosion.UI.WPF.Controls
 {
@@ -316,8 +318,12 @@ namespace Lexplosion.UI.WPF.Controls
 
         private void ShowCustom(object sender, RoutedEventArgs e)
         {
+            bool changed = CustomPanel.Visibility != Visibility.Visible;
             CustomPanel.Visibility = Visibility.Visible;
-            SaveButton.Visibility = Visibility.Visible;
+            LibraryPanel.Visibility = Visibility.Collapsed;
+            EditorActions.Visibility = Visibility.Visible;
+            if (changed)
+                AnimatePanel(CustomPanel);
             CustomTab.SetResourceReference(BackgroundProperty, "PrimarySolidColorBrush");
             LibraryTab.Background = Brushes.Transparent;
             CustomTab.SetResourceReference(ForegroundProperty, "PrimaryForegroundSolidColorBrush");
@@ -327,12 +333,32 @@ namespace Lexplosion.UI.WPF.Controls
 
         private void ShowLibrary(object sender, RoutedEventArgs e)
         {
+            if (LibraryPanel.Visibility == Visibility.Visible)
+                return;
+
             CustomPanel.Visibility = Visibility.Collapsed;
+            LibraryPanel.Visibility = Visibility.Visible;
+            EditorActions.Visibility = Visibility.Hidden;
+            AnimatePanel(LibraryPanel);
             LibraryTab.SetResourceReference(BackgroundProperty, "PrimarySolidColorBrush");
             CustomTab.Background = Brushes.Transparent;
             LibraryTab.SetResourceReference(ForegroundProperty, "PrimaryForegroundSolidColorBrush");
             CustomTab.SetResourceReference(ForegroundProperty, "SecondaryForegroundSolidColorBrush");
-            SaveButton.Visibility = Visibility.Collapsed;
+        }
+
+        /// <summary>
+        /// Fades in the active tab without animating layout or popup placement.
+        /// </summary>
+        private static void AnimatePanel(FrameworkElement panel)
+        {
+            panel.BeginAnimation(OpacityProperty, null);
+            if (!AnimationPreferences.Enabled)
+                return;
+
+            panel.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(140))
+            {
+                FillBehavior = FillBehavior.Stop
+            });
         }
 
         private void SelectSavedColor(object sender, RoutedEventArgs e)
@@ -340,6 +366,7 @@ namespace Lexplosion.UI.WPF.Controls
             if (sender is FrameworkElement element && element.DataContext is ActivityColor color)
             {
                 SetDraft(color.Brush.Color);
+                ApplyColor(sender, e);
             }
         }
 
