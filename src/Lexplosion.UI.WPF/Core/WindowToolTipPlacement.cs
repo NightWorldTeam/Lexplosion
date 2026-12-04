@@ -25,6 +25,64 @@ namespace Lexplosion.UI.WPF.Core
 
         public static bool GetIsBelow(DependencyObject element) => (bool)element.GetValue(IsBelowProperty);
 
+        public static readonly DependencyProperty ConstrainDropDownProperty = DependencyProperty.RegisterAttached(
+            "ConstrainDropDown", typeof(bool), typeof(WindowToolTipPlacement), new PropertyMetadata(false, OnConstrainDropDownChanged));
+
+        public static bool GetConstrainDropDown(DependencyObject element) => (bool)element.GetValue(ConstrainDropDownProperty);
+
+        public static void SetConstrainDropDown(DependencyObject element, bool value)
+        {
+            element.SetValue(ConstrainDropDownProperty, value);
+        }
+
+        private static void OnConstrainDropDownChanged(DependencyObject sender, DependencyPropertyChangedEventArgs e)
+        {
+            if (sender is not Popup popup)
+                return;
+
+            if ((bool)e.NewValue)
+            {
+                popup.Placement = PlacementMode.Custom;
+                popup.CustomPopupPlacementCallback = (size, target, offset) =>
+                {
+                    if (!TryGetWindowBounds(popup.PlacementTarget, out var bounds, out var targetSize))
+                        return new[] { new CustomPopupPlacement(new Point(0, target.Height + 4), PopupPrimaryAxis.None) };
+
+                    return new[] { new CustomPopupPlacement(CalculateDropDown(bounds, size, targetSize), PopupPrimaryAxis.None) };
+                };
+                popup.Opened += OnDropDownOpened;
+            }
+            else
+            {
+                popup.Opened -= OnDropDownOpened;
+                popup.CustomPopupPlacementCallback = null;
+            }
+        }
+
+        private static void OnDropDownOpened(object sender, EventArgs e)
+        {
+            var popup = (Popup)sender;
+            if (popup.Child is not FrameworkElement child || popup.PlacementTarget is not ComboBox combo ||
+                !TryGetWindowBounds(combo, out var bounds, out var target))
+                return;
+
+            double available = Math.Max(bounds.Bottom - target.Height - 4, -bounds.Top - 4);
+            child.SetCurrentValue(FrameworkElement.MaxHeightProperty, Math.Max(0, Math.Min(combo.MaxDropDownHeight, available)));
+            child.SetCurrentValue(FrameworkElement.MaxWidthProperty, bounds.Width);
+        }
+
+        /// <summary>
+        /// Aligns a dropdown with its owner and opens above if there is more room there.
+        /// </summary>
+        public static Point CalculateDropDown(Rect bounds, Size popup, Size target)
+        {
+            double below = bounds.Bottom - target.Height - 4;
+            double above = -bounds.Top - 4;
+            double y = popup.Height <= below || below >= above ? target.Height + 4 : -popup.Height - 4;
+            return new Point(Math.Max(bounds.Left, Math.Min(0, bounds.Right - popup.Width)),
+                Math.Max(bounds.Top, Math.Min(y, bounds.Bottom - popup.Height)));
+        }
+
         private static readonly DependencyProperty OriginalSizeProperty = DependencyProperty.RegisterAttached(
             "OriginalSize", typeof(Size), typeof(WindowToolTipPlacement), new PropertyMetadata(Size.Empty));
 

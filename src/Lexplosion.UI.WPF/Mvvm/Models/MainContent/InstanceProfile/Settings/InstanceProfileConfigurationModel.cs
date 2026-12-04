@@ -46,7 +46,17 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.MainContent.InstanceProfile.Settings
         /// <summary>ы
         /// Список версий майнкрафта
         /// </summary>
-        public MinecraftVersion[] GameVersions { get => IsShowSnapshots ? MainViewModel.AllGameVersions : MainViewModel.ReleaseGameVersions; }
+        public MinecraftVersion[] GameVersions
+        {
+            get
+            {
+                var versions = IsShowSnapshots ? MainViewModel.AllGameVersions : MainViewModel.ReleaseGameVersions;
+                if (Version != null && versions != null && !versions.Any(item => item.Id == Version.Id))
+                    return new[] { Version }.Concat(versions).ToArray();
+
+                return versions;
+            }
+        }
         /// <summary>
         /// Если ли хоть одна версия майнкрафта.
         /// </summary>
@@ -60,9 +70,23 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.MainContent.InstanceProfile.Settings
         {
             get => _version; set
             {
+                if (value == null || _version?.Id == value.Id)
+                    return;
+
                 _version = value;
                 VersionChanged();
                 OnPropertyChanged();
+                OnPropertyChanged(nameof(SelectedVersionId));
+            }
+        }
+
+        public string SelectedVersionId
+        {
+            get => Version?.Id;
+            set
+            {
+                if (!string.IsNullOrEmpty(value) && value != Version?.Id)
+                    Version = GameVersions?.FirstOrDefault(item => item.Id == value);
             }
         }
 
@@ -74,15 +98,14 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.MainContent.InstanceProfile.Settings
         {
             get => _isShowSnapshots; set
             {
+                if (_isShowSnapshots == value)
+                    return;
+
                 _isShowSnapshots = value;
                 OnPropertyChanged();
-
-                // Убираем пролаг при клике
-                Lexplosion.Runtime.TaskRun(() =>
-                {
-                    OnPropertyChanged(nameof(GameVersions));
-                    OnPropertyChanged(nameof(IsGameVersionsAvaliable));
-                });
+                OnPropertyChanged(nameof(GameVersions));
+                OnPropertyChanged(nameof(IsGameVersionsAvaliable));
+                OnPropertyChanged(nameof(SelectedVersionId));
             }
         }
 

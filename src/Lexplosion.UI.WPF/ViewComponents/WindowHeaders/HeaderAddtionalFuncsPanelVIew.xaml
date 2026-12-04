@@ -98,9 +98,7 @@
             CornerRadius="2"
             MouseDown="ChangeOrintation"
             ToolTip="{DynamicResource ChangeMenuPosition}"
-            ToolTipService.BetweenShowDelay="0"
-            ToolTipService.InitialShowDelay="0"
-            ToolTipService.PlacementRectangle="7,40,0,0">
+            ToolTipService.Placement="Custom">
             <Viewbox Height="14">
                 <Path
                     extensions:PathExtensions.StringKeyData="IndentDecrease"

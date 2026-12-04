@@ -2,7 +2,9 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:converters="clr-namespace:Lexplosion.UI.WPF.Core.Converters"
-    xmlns:extensions="clr-namespace:Lexplosion.UI.WPF.Extensions">
+    xmlns:extensions="clr-namespace:Lexplosion.UI.WPF.Extensions"
+    xmlns:core="clr-namespace:Lexplosion.UI.WPF.Core"
+    xmlns:controls="clr-namespace:Lexplosion.UI.WPF.Controls">
 
     <ControlTemplate x:Key="ComboBoxTextBox" TargetType="{x:Type TextBox}">
         <Border
@@ -111,13 +113,13 @@
                             Template="{StaticResource ComboBoxTextBox}"
                             Visibility="Hidden" />
                         <Popup
-                            x:Name="Popup"
+                            x:Name="PART_Popup"
+                            core:WindowToolTipPlacement.ConstrainDropDown="True"
+                            PlacementTarget="{Binding RelativeSource={RelativeSource TemplatedParent}}"
                             AllowsTransparency="True"
                             Focusable="False"
                             IsOpen="{TemplateBinding IsDropDownOpen}"
-                            Placement="Bottom"
-                            PopupAnimation="Slide"
-                            VerticalOffset="4">
+                            PopupAnimation="Fade">
                             <Grid
                                 x:Name="DropDown"
                                 MinWidth="{TemplateBinding ActualWidth}"
@@ -129,20 +131,27 @@
                                     BorderBrush="{DynamicResource SeparateSolidColorBrush}"
                                     BorderThickness="1"
                                     CornerRadius="5" />
-                                <ScrollViewer Margin="1,3,1,1" SnapsToDevicePixels="True">
-                                    <StackPanel IsItemsHost="True" KeyboardNavigation.DirectionalNavigation="Contained" />
-                                </ScrollViewer>
+                                <DockPanel Margin="1,3,1,1">
+                                    <controls:SearchBox x:Name="PART_Search" DockPanel.Dock="Top" Margin="5,3,5,5"
+                                                        Style="{DynamicResource sm-searchbox-default}" Visibility="Collapsed" />
+                                    <ScrollViewer SnapsToDevicePixels="True">
+                                        <StackPanel IsItemsHost="True" KeyboardNavigation.DirectionalNavigation="Contained" />
+                                    </ScrollViewer>
+                                </DockPanel>
                             </Grid>
                         </Popup>
                     </Grid>
                     <ControlTemplate.Triggers>
+                        <Trigger Property="controls:AdvancedComboBox.IsSearchEnabled" Value="True">
+                            <Setter TargetName="PART_Search" Property="Visibility" Value="Visible" />
+                        </Trigger>
                         <Trigger Property="HasItems" Value="false">
                             <Setter TargetName="DropDownBorder" Property="MinHeight" Value="95" />
                         </Trigger>
                         <Trigger Property="IsGrouping" Value="true">
                             <Setter Property="ScrollViewer.CanContentScroll" Value="false" />
                         </Trigger>
-                        <Trigger SourceName="Popup" Property="AllowsTransparency" Value="true">
+                        <Trigger SourceName="PART_Popup" Property="AllowsTransparency" Value="true">
                             <Setter TargetName="DropDownBorder" Property="CornerRadius" Value="4" />
                             <Setter TargetName="DropDownBorder" Property="Margin" Value="0,2,0,0" />
                         </Trigger>

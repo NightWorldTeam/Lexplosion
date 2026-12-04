@@ -36,14 +36,17 @@
                                 </ContentPresenter.Resources>
                             </ContentPresenter>
                         </Border>
-                        <Path x:Name="Arrow" HorizontalAlignment="Left" VerticalAlignment="Bottom"
-                              Margin="{Binding Path=(core:WindowToolTipPlacement.ArrowOffset), RelativeSource={RelativeSource TemplatedParent}}"
-                              Data="M 0,0 L 10,0 L 5,6 Z" Fill="{DynamicResource PrimarySolidColorBrush}" />
+                        <Canvas IsHitTestVisible="False">
+                            <Path x:Name="Arrow" Canvas.Bottom="0"
+                                  Canvas.Left="{Binding Path=(core:WindowToolTipPlacement.ArrowOffset).Left, RelativeSource={RelativeSource TemplatedParent}}"
+                                  Data="M 0,0 L 10,0 L 5,6 Z" Fill="{DynamicResource PrimarySolidColorBrush}" />
+                        </Canvas>
                     </Grid>
                     <ControlTemplate.Triggers>
                         <Trigger Property="core:WindowToolTipPlacement.IsBelow" Value="True">
                             <Setter TargetName="Body" Property="Margin" Value="0,6,0,0" />
-                            <Setter TargetName="Arrow" Property="VerticalAlignment" Value="Top" />
+                            <Setter TargetName="Arrow" Property="Canvas.Bottom" Value="NaN" />
+                            <Setter TargetName="Arrow" Property="Canvas.Top" Value="0" />
                             <Setter TargetName="Arrow" Property="Data" Value="M 0,6 L 10,6 L 5,0 Z" />
                         </Trigger>
                     </ControlTemplate.Triggers>
