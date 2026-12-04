@@ -794,6 +794,7 @@
     <s:String x:Key="SuccessDirectoryTransfer">
         Daten des alten Verzeichnisses erfolgreich in das neue Verzeichnis kopiert.
     </s:String>
+    <s:String x:Key="DirectoryTransferFailed">Das Spielverzeichnis konnte nicht geändert werden. Der bisherige Pfad bleibt erhalten.</s:String>
     <s:String x:Key="DirectoryTransfer">
         Vollständiges Kopieren des alten Verzeichnisses
     </s:String>

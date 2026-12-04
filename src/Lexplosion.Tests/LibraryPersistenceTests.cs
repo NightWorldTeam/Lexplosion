@@ -138,6 +138,70 @@ namespace Lexplosion.Tests
         }
 
         [Test]
+        public void FailedDirectoryCopyKeepsOriginalDirectory()
+        {
+            var directories = new WithDirectory(null);
+            directories.Create(_root);
+            var target = _root + "-copy";
+            string file = Path.Combine(_root, "world.dat");
+            File.WriteAllText(file, "world");
+
+            try
+            {
+                using (var stream = File.Open(file, FileMode.Open, FileAccess.Write, FileShare.None))
+                {
+                    Assert.That(directories.TryCopyGameDirectory(target), Is.False);
+                    directories.SetNewDirectory(target);
+                }
+
+                Assert.That(directories.DirectoryPath, Is.EqualTo(_root.Replace('\\', '/')));
+                Assert.That(File.ReadAllText(file), Is.EqualTo("world"));
+            }
+            finally
+            {
+                if (Directory.Exists(target))
+                    Directory.Delete(target, true);
+            }
+        }
+
+        [Test]
+        public void SuccessfulDirectoryCopyKeepsOriginalFiles()
+        {
+            var directories = new WithDirectory(null);
+            directories.Create(_root);
+            var target = _root + "-copy";
+            var source = Path.Combine(_root, "instances", "modpack");
+            Directory.CreateDirectory(source);
+            File.WriteAllText(Path.Combine(source, "world.dat"), "world");
+
+            try
+            {
+                directories.SetNewDirectory(target);
+
+                Assert.That(directories.DirectoryPath, Is.EqualTo(target.Replace('\\', '/')));
+                Assert.That(File.ReadAllText(Path.Combine(target, "instances", "modpack", "world.dat")), Is.EqualTo("world"));
+                Assert.That(File.ReadAllText(Path.Combine(source, "world.dat")), Is.EqualTo("world"));
+            }
+            finally
+            {
+                if (Directory.Exists(target))
+                    Directory.Delete(target, true);
+            }
+        }
+
+        [Test]
+        public void DirectoryCopyRejectsNestedDestination()
+        {
+            var directories = new WithDirectory(null);
+            directories.Create(_root);
+            string target = Path.Combine(_root, "nested");
+
+            Assert.That(directories.TryCopyGameDirectory(target), Is.False);
+            Assert.That(Directory.Exists(target), Is.False);
+            Assert.That(directories.DirectoryPath, Is.EqualTo(_root.Replace('\\', '/')));
+        }
+
+        [Test]
         public void NewLibraryCanSaveRegistry()
         {
             _clients.DefineInstalledInstances();

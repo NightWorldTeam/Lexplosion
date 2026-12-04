@@ -64,10 +64,43 @@ namespace Lexplosion.Logic.FileSystem
 
 		public void SetNewDirectory(string path)
 		{
-			string oldDir = DirectoryPath;
-			Create(path);
+			if (TryCopyGameDirectory(path))
+				ActivateDirectory(path);
+		}
 
-			CopyDirectory(oldDir, path);
+		/// <summary>
+		/// Копирует игровые данные, не меняя рабочую директорию до успешного завершения.
+		/// </summary>
+		internal bool TryCopyGameDirectory(string path)
+		{
+			try
+			{
+				string source = Path.GetFullPath(DirectoryPath).TrimEnd('\\', '/');
+				string target = Path.GetFullPath(path).TrimEnd('\\', '/');
+				if (string.Equals(source, target, StringComparison.OrdinalIgnoreCase))
+					return true;
+
+				// Не допускаем копирование в родительскую или вложенную директорию.
+				if (target.StartsWith(source + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase) ||
+					source.StartsWith(target + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
+					return false;
+
+				if (Directory.Exists(target) && !DirectoryHelper.IsDirectoryEmpty(target))
+					return false;
+
+				Directory.CreateDirectory(target);
+				return CopyDirectory(source, target);
+			}
+			catch (Exception ex)
+			{
+				Runtime.DebugWrite("Не удалось скопировать игровой каталог: " + ex);
+				return false;
+			}
+		}
+
+		internal void ActivateDirectory(string path)
+		{
+			DirectoryPath = path.Replace('\\', '/').TrimEnd('/');
 		}
 
 		/// <summary>
@@ -142,20 +175,25 @@ namespace Lexplosion.Logic.FileSystem
 		{
 			try
 			{
+				from = Path.GetFullPath(from).TrimEnd('\\', '/') + Path.DirectorySeparatorChar;
+				to = Path.GetFullPath(to).TrimEnd('\\', '/') + Path.DirectorySeparatorChar;
+				Directory.CreateDirectory(to);
+
 				foreach (string dirPath in Directory.GetDirectories(from, "*", SearchOption.AllDirectories))
 				{
-					Directory.CreateDirectory(dirPath.Replace(from, to));
+					Directory.CreateDirectory(Path.Combine(to, dirPath.Substring(from.Length)));
 				}
 
 				foreach (string sourcePath in Directory.GetFiles(from, "*.*", SearchOption.AllDirectories))
 				{
-					File.Copy(sourcePath, sourcePath.Replace(from, to), true);
+					File.Copy(sourcePath, Path.Combine(to, sourcePath.Substring(from.Length)), true);
 				}
 
 				return true;
 			}
-			catch
+			catch (Exception ex)
 			{
+				Runtime.DebugWrite("Ошибка копирования каталога: " + ex);
 				return false;
 			}
 		}

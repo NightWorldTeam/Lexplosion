@@ -795,6 +795,7 @@
     <s:String x:Key="SuccessDirectoryTransfer">
         Копіювання даних старої директорії до нової успішно завершено.
     </s:String>
+    <s:String x:Key="DirectoryTransferFailed">Не вдалося змінити ігровий каталог. Попередній шлях збережено.</s:String>
     <s:String x:Key="DirectoryTransfer">
         Повне копіювання старої директорії
     </s:String>

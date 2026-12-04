@@ -883,6 +883,7 @@
     <s:String x:Key="SuccessDirectoryTransfer">
         The directory data transfer to the new directory has been completed successfully.
     </s:String>
+    <s:String x:Key="DirectoryTransferFailed">Could not change the game directory. The previous path has been retained.</s:String>
     <s:String x:Key="DirectoryTransfer">
         Entire directory transfer
     </s:String>

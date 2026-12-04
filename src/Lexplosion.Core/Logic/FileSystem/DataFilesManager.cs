@@ -37,15 +37,17 @@ namespace Lexplosion.Logic.FileSystem
 
         public void SaveSettings(Settings data, string instanceId = "")
         {
+            TrySaveSettings(data, instanceId);
+        }
+
+        private bool TrySaveSettings(Settings data, string instanceId = "")
+        {
             string file;
             data.ItIsNotShit = true;
 
             if (instanceId == "")
             {
                 string path = LaunсherSettings.LauncherDataPath;
-                if (!Directory.Exists(path))
-                    Directory.CreateDirectory(path);
-
                 file = path + "/settings.json";
             }
             else
@@ -53,9 +55,6 @@ namespace Lexplosion.Logic.FileSystem
                 data.GamePath = null;
 
                 string path = _withDirectory.GetInstancePath(instanceId);
-                if (!Directory.Exists(path))
-                    Directory.CreateDirectory(path);
-
                 file = path + "instanceSettings.json";
             }
 
@@ -66,13 +65,34 @@ namespace Lexplosion.Logic.FileSystem
                     // Если настройки не удалось прочитать, не заменяем их значениями по умолчанию.
                     Settings settings = ReadSettings(file, instanceId);
                     settings.Merge(data);
-                    SaveFileWithBackup(file, JsonConvert.SerializeObject(settings));
+                    return SaveFileWithBackup(file, JsonConvert.SerializeObject(settings));
                 }
                 catch (Exception ex)
                 {
                     Runtime.DebugWrite("Не удалось сохранить настройки " + file + ": " + ex);
+                    return false;
                 }
             }
+        }
+
+        /// <summary>
+        /// Меняет игровой путь только после успешного копирования (если запрошено) и сохранения настроек.
+        /// </summary>
+        public bool TryChangeGamePath(Settings settings, string path, bool copyDirectory)
+        {
+            if (copyDirectory && !_withDirectory.TryCopyGameDirectory(path))
+                return false;
+
+            var updatedSettings = settings.Copy();
+            updatedSettings.GamePath = path;
+            if (!TrySaveSettings(updatedSettings))
+                return false;
+
+            settings.GamePath = path;
+            if (copyDirectory)
+                _withDirectory.ActivateDirectory(path);
+
+            return true;
         }
 
         public Settings GetSettings(string instanceId = "")
@@ -185,7 +205,9 @@ namespace Lexplosion.Logic.FileSystem
                 if (!SaveFile(file, content))
                     return false;
 
-                return SaveFile(file + ".bak", content);
+                // Основной файл уже сохранён. Ошибка обновления копии не отменяет запись.
+                SaveFile(file + ".bak", content);
+                return true;
             }
         }
 
@@ -529,9 +551,7 @@ namespace Lexplosion.Logic.FileSystem
                 int directoryCount = Directory.GetDirectories(instancesPath).Length;
                 if (directoryCount < 1) return _withDirectory.CreateValidPath(path);
 
-                if (!File.Exists(path + "/instanesList.json")) return _withDirectory.CreateValidPath(path);
-
-                var data = GetFile<InstalledInstancesFormat>(path + "/instanesList.json");
+                var data = ReadJsonWithBackup<InstalledInstancesFormat>(path + "/instanesList.json");
                 if (data == null) return _withDirectory.CreateValidPath(path);
 
                 newDirIsEmpty = false;
