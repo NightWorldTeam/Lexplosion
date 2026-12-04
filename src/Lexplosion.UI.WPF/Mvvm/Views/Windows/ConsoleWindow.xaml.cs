@@ -27,7 +27,7 @@ namespace Lexplosion.UI.WPF.Mvvm.Views.Windows
         private ConsoleLogStore _store;
         private ConsoleLogPage _page;
         private CancellationTokenSource _readCancellation;
-        private CancellationTokenSource _sessionCancellation = new();
+        private CancellationTokenSource _sessionCancellation;
         private string _query = string.Empty;
         private ConsoleSearchIndex _searchIndex;
         private ConsoleSearchIndex _retiredSearchIndex;
@@ -146,8 +146,13 @@ namespace Lexplosion.UI.WPF.Mvvm.Views.Windows
             _generation++;
             _readCancellation?.Cancel();
             ResetSearchIndex();
-            _sessionCancellation.Cancel();
+            _sessionCancellation?.Cancel();
+            _sessionCancellation?.Dispose();
+            _sessionCancellation = null;
             _store?.Dispose();
+            _store = null;
+            _gameManager = null;
+            _receiveLog = null;
         }
 
         private void OnClosed(object sender, EventArgs e)
@@ -182,14 +187,16 @@ namespace Lexplosion.UI.WPF.Mvvm.Views.Windows
             if (_reading || DateTime.UtcNow < _searchAfter)
                 return;
 
-            bool liveUpdate = _follow && _query.Length == 0 && (_page == null || _store.Count != _page.Total);
-            if (!_refreshPending && !liveUpdate)
+            bool searchUpdate = _query.Length != 0 && (_searchIndex == null || _store.Count > _searchIndex.SourceCount);
+            bool liveUpdate = _follow && (_page == null || AvailableRows != _page.Total);
+            if (!_refreshPending && !liveUpdate && !searchUpdate)
             {
                 UpdateScrollBar();
                 return;
             }
 
-            if (!_refreshPending && LogsContainer.SelectedItems.Count != 0)
+            bool preserveSelection = !_refreshPending && LogsContainer.SelectedItems.Count != 0;
+            if (preserveSelection && !searchUpdate)
                 return;
 
             _reading = true;
@@ -217,8 +224,21 @@ namespace Lexplosion.UI.WPF.Mvvm.Views.Windows
                     _searchIndex = search = createdSearch;
                     createdSearch = null;
                 }
+                else if (search != null && searchUpdate)
+                {
+                    bool updated = await Task.Run(() => store.UpdateSearchIndex(search, cancellation.Token));
+                    if (!updated || _closed || generation != _generation)
+                        return;
+                }
 
                 long count = search?.Count ?? store.Count;
+                // New search matches update the history size without jumping away from
+                // the reader's current position or replacing selected text.
+                if (!requested && (preserveSelection || (!_follow && _page != null) || (_page != null && _page.Total == count)))
+                {
+                    UpdateScrollBar();
+                    return;
+                }
                 long position = _follow ? Math.Max(0, count - 1) : Math.Min(_position, Math.Max(0, count - 1));
                 long start = Math.Max(0, Math.Min(position - ConsoleLogStore.PageSize / 2, count - ConsoleLogStore.PageSize));
 

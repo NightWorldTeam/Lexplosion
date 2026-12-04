@@ -105,6 +105,51 @@ namespace Lexplosion.Tests
             Assert.That(tail.Rows.Last().Message, Is.EqualTo("match 2498"));
         }
 
+        [TestCase(false)]
+        [TestCase(true)]
+        public void SearchIndexAppendsNewMatchesWithoutDuplicatingOldRows(bool startsEmpty)
+        {
+            using var store = new ConsoleLogStore();
+            if (!startsEmpty)
+            {
+                store.Append("match first");
+                store.Append("other");
+                Assert.That(SpinWait.SpinUntil(() => store.Count == 2, TimeSpan.FromSeconds(5)), Is.True);
+            }
+
+            using var search = store.CreateSearchIndex("MATCH", CancellationToken.None);
+            long originalCount = search.Count;
+            long originalSourceCount = search.SourceCount;
+            store.Append("other new");
+            store.Append("match new");
+            Assert.That(SpinWait.SpinUntil(() => store.Count == originalSourceCount + 2, TimeSpan.FromSeconds(5)), Is.True);
+
+            using var cancellation = new CancellationTokenSource();
+            cancellation.Cancel();
+            Assert.That(store.UpdateSearchIndex(search, cancellation.Token), Is.False);
+            Assert.That(search.SourceCount, Is.EqualTo(originalSourceCount));
+            Assert.That(search.Count, Is.EqualTo(originalCount));
+
+            Assert.That(store.UpdateSearchIndex(search, CancellationToken.None), Is.True);
+            Assert.That(store.UpdateSearchIndex(search, CancellationToken.None), Is.True);
+            Assert.That(search.SourceCount, Is.EqualTo(store.Count));
+            Assert.That(search.Count, Is.EqualTo(originalCount + 1));
+            Assert.That(store.ReadSearchPage(search, originalCount, CancellationToken.None).Rows.Single().Message,
+                Is.EqualTo("match new"));
+        }
+
+        [Test]
+        public void OversizedMessageIsPreserved()
+        {
+            using var store = new ConsoleLogStore();
+            string message = new string('x', ConsoleLogStore.QueueCharacterLimit + 1);
+            Assert.That(store.Append(message), Is.True);
+            Assert.That(store.Append("next"), Is.True);
+            Assert.That(SpinWait.SpinUntil(() => store.Count == 2, TimeSpan.FromSeconds(10)), Is.True);
+            var page = store.ReadPage(0, false, "", CancellationToken.None);
+            Assert.That(page.Rows.Select(row => row.Message), Is.EqualTo(new[] { message, "next" }));
+        }
+
         [Test]
         public void MillionRowsRemainPageable()
         {

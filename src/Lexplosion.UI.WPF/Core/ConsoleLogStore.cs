@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.IO;
 using System.Text;
@@ -16,13 +15,15 @@ namespace Lexplosion.UI.WPF.Core
     {
         public const int PageSize = 500;
         public const int QueueCapacity = 4096;
+        public const int QueueCharacterLimit = 4 * 1024 * 1024;
         public const int CopyCharacterLimit = 4_000_000;
         private const int ScanBlockSize = 512;
 
         private readonly string _dataPath;
         private readonly string _indexPath;
-        private readonly BlockingCollection<string> _pending = new(QueueCapacity);
-        private readonly CancellationTokenSource _stop = new();
+        private readonly object _queueLock = new();
+        private readonly Queue<string> _pending = new();
+        private long _pendingCharacters;
         private long _count;
         private Exception? _failure;
         private int _disposed;
@@ -69,21 +70,48 @@ namespace Lexplosion.UI.WPF.Core
         /// </summary>
         public bool Append(string message)
         {
-            if (Volatile.Read(ref _disposed) != 0 || Failure != null)
-                return false;
+            if (message == null)
+                throw new ArgumentNullException(nameof(message));
 
-            try
+            lock (_queueLock)
             {
-                _pending.Add(message, _stop.Token);
+                // A single oversized message is accepted when the queue is empty.
+                // Never drop or truncate a log line to enforce the queue budget.
+                while (_disposed == 0 && Failure == null && _pending.Count != 0 &&
+                    (_pending.Count >= QueueCapacity || _pendingCharacters + message.Length > QueueCharacterLimit))
+                {
+                    Monitor.Wait(_queueLock);
+                }
+
+                if (_disposed != 0 || Failure != null)
+                    return false;
+
+                _pending.Enqueue(message);
+                _pendingCharacters += message.Length;
+                Monitor.PulseAll(_queueLock);
                 return true;
             }
-            catch (OperationCanceledException)
+        }
+
+        private bool TryTake(out string message, bool wait)
+        {
+            lock (_queueLock)
             {
-                return false;
-            }
-            catch (InvalidOperationException)
-            {
-                return false;
+                while (wait && _disposed == 0 && _pending.Count == 0)
+                {
+                    Monitor.Wait(_queueLock);
+                }
+
+                if (_disposed != 0 || _pending.Count == 0)
+                {
+                    message = string.Empty;
+                    return false;
+                }
+
+                message = _pending.Dequeue();
+                _pendingCharacters -= message.Length;
+                Monitor.PulseAll(_queueLock);
+                return true;
             }
         }
 
@@ -97,7 +125,7 @@ namespace Lexplosion.UI.WPF.Core
                 using (var offsets = new BinaryWriter(index, Encoding.UTF8, true))
                 {
                     long written = 0;
-                    while (_pending.TryTake(out var message, Timeout.Infinite, _stop.Token))
+                    while (TryTake(out var message, true))
                     {
                         int batch = 0;
                         do
@@ -107,7 +135,7 @@ namespace Lexplosion.UI.WPF.Core
                             written++;
                             batch++;
                         }
-                        while (batch < 256 && _pending.TryTake(out message));
+                        while (batch < 256 && TryTake(out message, false));
 
                         // Readers may only see rows for which both streams have been flushed.
                         writer.Flush();
@@ -116,13 +144,10 @@ namespace Lexplosion.UI.WPF.Core
                     }
                 }
             }
-            catch (OperationCanceledException) when (_stop.IsCancellationRequested)
-            {
-            }
             catch (Exception error)
             {
                 Volatile.Write(ref _failure, error);
-                _stop.Cancel();
+                StopQueue();
             }
         }
 
@@ -222,44 +247,81 @@ namespace Lexplosion.UI.WPF.Core
         /// </summary>
         public ConsoleSearchIndex? CreateSearchIndex(string query, CancellationToken cancellationToken)
         {
-            long count = Count;
-            string path = Path.Combine(Path.GetTempPath(), "Lexplosion-search-" + Guid.NewGuid().ToString("N"));
             if (cancellationToken.IsCancellationRequested)
                 return null;
 
-            var matches = CreateFile(path);
+            string path = Path.Combine(Path.GetTempPath(), "Lexplosion-search-" + Guid.NewGuid().ToString("N"));
+            var search = new ConsoleSearchIndex(CreateFile(path), query);
             bool completed = false;
 
             try
             {
-                long matched = 0;
-                using (var writer = new BinaryWriter(matches, Encoding.UTF8, true))
-                using (var data = OpenRead(_dataPath))
-                using (var reader = new BinaryReader(data, Encoding.UTF8, true))
-                {
-                    for (long i = 0; i < count; i++)
-                    {
-                        if (cancellationToken.IsCancellationRequested)
-                            return null;
-                        long offset = data.Position;
-                        string message = reader.ReadString();
-                        if (message.IndexOf(query, StringComparison.OrdinalIgnoreCase) < 0)
-                            continue;
-
-                        writer.Write(offset);
-                        matched++;
-                    }
-
-                    writer.Flush();
-                }
-
-                completed = true;
-                return new ConsoleSearchIndex(matches, matched, count);
+                completed = UpdateSearchIndex(search, cancellationToken);
+                return completed ? search : null;
             }
             finally
             {
                 if (!completed)
-                    matches.Dispose();
+                    search.Dispose();
+            }
+        }
+
+        /// <summary>
+        /// Appends matches from newly committed rows. The caller serializes updates
+        /// and disposal of the index. Cancellation leaves the previous snapshot intact.
+        /// </summary>
+        public bool UpdateSearchIndex(ConsoleSearchIndex search, CancellationToken cancellationToken)
+        {
+            if (cancellationToken.IsCancellationRequested)
+                return false;
+
+            long count = Count;
+            long start = search.SourceCount;
+            if (start >= count)
+                return true;
+
+            long matched = search.Count;
+            var matches = search.Stream;
+            long originalLength = matched * sizeof(long);
+            bool completed = false;
+
+            try
+            {
+                using var data = OpenRead(_dataPath);
+                using var index = OpenRead(_indexPath);
+                using var reader = new BinaryReader(data, Encoding.UTF8, true);
+                using var offsets = new BinaryReader(index, Encoding.UTF8, true);
+                using var writer = new BinaryWriter(matches, Encoding.UTF8, true);
+
+                index.Position = start * sizeof(long);
+                data.Position = offsets.ReadInt64();
+                matches.Position = originalLength;
+
+                for (long i = start; i < count; i++)
+                {
+                    if (cancellationToken.IsCancellationRequested)
+                        return false;
+
+                    long offset = data.Position;
+                    if (reader.ReadString().IndexOf(search.Query, StringComparison.OrdinalIgnoreCase) < 0)
+                        continue;
+
+                    writer.Write(offset);
+                    matched++;
+                }
+
+                writer.Flush();
+                if (cancellationToken.IsCancellationRequested)
+                    return false;
+
+                search.Publish(matched, count);
+                completed = true;
+                return true;
+            }
+            finally
+            {
+                if (!completed)
+                    matches.SetLength(originalLength);
             }
         }
 
@@ -333,11 +395,19 @@ namespace Lexplosion.UI.WPF.Core
 
         public void Dispose()
         {
-            if (Interlocked.Exchange(ref _disposed, 1) != 0)
-                return;
-
             // The worker owns the files; closing the window never waits for disk I/O.
-            _stop.Cancel();
+            StopQueue();
+        }
+
+        private void StopQueue()
+        {
+            lock (_queueLock)
+            {
+                _disposed = 1;
+                _pending.Clear();
+                _pendingCharacters = 0;
+                Monitor.PulseAll(_queueLock);
+            }
         }
     }
 
@@ -345,15 +415,25 @@ namespace Lexplosion.UI.WPF.Core
     {
         private readonly FileStream _file;
 
-        internal string Path => _file.Name;
-        public long Count { get; }
-        public long SourceCount { get; }
+        private long _count;
+        private long _sourceCount;
 
-        internal ConsoleSearchIndex(FileStream file, long count, long sourceCount)
+        internal string Path => _file.Name;
+        internal FileStream Stream => _file;
+        internal string Query { get; }
+        public long Count => Interlocked.Read(ref _count);
+        public long SourceCount => Interlocked.Read(ref _sourceCount);
+
+        internal ConsoleSearchIndex(FileStream file, string query)
         {
             _file = file;
-            Count = count;
-            SourceCount = sourceCount;
+            Query = query;
+        }
+
+        internal void Publish(long count, long sourceCount)
+        {
+            Interlocked.Exchange(ref _count, count);
+            Interlocked.Exchange(ref _sourceCount, sourceCount);
         }
 
         public void Dispose()
