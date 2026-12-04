@@ -165,7 +165,7 @@ namespace Lexplosion.UI.WPF.Controls
 
         private void UpdateDraft(bool updateHex, bool updateAlpha)
         {
-            if (_updating || ApplyButton == null)
+            if (_updating || ApplyButton == null || SaveButton == null)
                 return;
 
             _updating = true;
@@ -176,7 +176,7 @@ namespace Lexplosion.UI.WPF.Controls
                 var hueRgb = new HSV(_hue, 1, 1).ToRGBTuple();
                 var hueBrush = new SolidColorBrush(Color.FromRgb(hueRgb.Item1, hueRgb.Item2, hueRgb.Item3));
                 var opaqueColor = Color.FromRgb(rgb.Item1, rgb.Item2, rgb.Item3);
-                ColorArea.Background = hueBrush;
+                HueSurface.Background = hueBrush;
                 HueSlider.Foreground = hueBrush;
                 Marker.Fill = new SolidColorBrush(opaqueColor);
                 DraftSwatch.Background = new SolidColorBrush(_draftColor);
@@ -277,7 +277,7 @@ namespace Lexplosion.UI.WPF.Controls
 
         private void OnHexChanged(object sender, TextChangedEventArgs e)
         {
-            if (_updating || ApplyButton == null)
+            if (_updating || ApplyButton == null || SaveButton == null)
                 return;
 
             string text = HexInput.Text.Trim().TrimStart('#');
@@ -298,7 +298,7 @@ namespace Lexplosion.UI.WPF.Controls
 
         private void OnAlphaTextChanged(object sender, TextChangedEventArgs e)
         {
-            if (_updating || ApplyButton == null)
+            if (_updating || ApplyButton == null || SaveButton == null)
                 return;
 
             _alphaValid = int.TryParse(AlphaInput.Text.Trim().TrimEnd('%'), out int percent) &&
@@ -340,7 +340,6 @@ namespace Lexplosion.UI.WPF.Controls
             if (sender is FrameworkElement element && element.DataContext is ActivityColor color)
             {
                 SetDraft(color.Brush.Color);
-                ShowCustom(null, null);
             }
         }
 

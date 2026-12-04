@@ -100,114 +100,123 @@
 
         <Popup x:Name="PalettePopup" PlacementTarget="{Binding ElementName=Swatch}" Placement="Custom"
                StaysOpen="True" AllowsTransparency="True" Opened="OnPopupOpened" Closed="OnPopupClosed">
-            <Border x:Name="PaletteFrame" Width="256" CornerRadius="10" Focusable="True" PreviewKeyDown="OnPopupKeyDown"
+            <Border x:Name="PaletteFrame" Width="264" Height="420" CornerRadius="10" Focusable="True" PreviewKeyDown="OnPopupKeyDown"
                     Background="{DynamicResource SecondarySolidColorBrush}"
                     BorderBrush="{DynamicResource SeparateSolidColorBrush}" BorderThickness="1">
-                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                    <StackPanel>
-                        <DockPanel Margin="8,6,8,6">
-                            <Button DockPanel.Dock="Right" Width="28" Height="28" Style="{StaticResource PaletteButton}" Click="CancelColor">
-                                <Path Data="M 0,0 L 10,10 M 10,0 L 0,10" Stroke="{DynamicResource PrimaryForegroundSolidColorBrush}" StrokeThickness="1.5" />
-                            </Button>
-                            <StackPanel Orientation="Horizontal">
-                                <Button x:Name="CustomTab" Style="{StaticResource PaletteButton}"
-                                        Content="{DynamicResource ColorPickerCustom}" Click="ShowCustom" />
-                                <Button x:Name="LibraryTab" Margin="4,0,0,0" Style="{StaticResource PaletteButton}"
-                                        Content="{DynamicResource Library}" Click="ShowLibrary" />
-                            </StackPanel>
-                        </DockPanel>
-
-                        <Border BorderThickness="0,1,0,0" BorderBrush="{DynamicResource SeparateSolidColorBrush}">
-                            <StackPanel x:Name="CustomPanel" Margin="12">
-                                <Grid x:Name="ColorArea" Height="184" ClipToBounds="True" Cursor="Cross"
-                                      MouseLeftButtonDown="OnColorAreaDown" MouseMove="OnColorAreaMove"
-                                      MouseLeftButtonUp="OnColorAreaUp" SizeChanged="OnColorAreaSizeChanged">
-                                    <Rectangle IsHitTestVisible="False">
-                                        <Rectangle.Fill>
-                                            <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
-                                                <GradientStop Color="White" Offset="0" />
-                                                <GradientStop Color="#00FFFFFF" Offset="1" />
-                                            </LinearGradientBrush>
-                                        </Rectangle.Fill>
-                                    </Rectangle>
-                                    <Rectangle IsHitTestVisible="False">
-                                        <Rectangle.Fill>
-                                            <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
-                                                <GradientStop Color="#00000000" Offset="0" />
-                                                <GradientStop Color="Black" Offset="1" />
-                                            </LinearGradientBrush>
-                                        </Rectangle.Fill>
-                                    </Rectangle>
-                                    <Canvas IsHitTestVisible="False">
-                                        <Ellipse x:Name="Marker" Width="15" Height="15" Stroke="White" StrokeThickness="3" />
-                                    </Canvas>
-                                </Grid>
-
-                                <Slider x:Name="HueSlider" Margin="0,10,0,0" Minimum="0" Maximum="360"
-                                        Style="{StaticResource PaletteSlider}" Background="{StaticResource HueBrush}"
-                                        ValueChanged="OnHueChanged" />
-                                <Grid Margin="0,2,0,8">
-                                    <Border Height="14" Margin="7,0" CornerRadius="7" Background="{StaticResource TransparencyPattern}" />
-                                    <Slider x:Name="AlphaSlider" Minimum="0" Maximum="255" Value="255"
-                                            Style="{StaticResource PaletteSlider}" ValueChanged="OnAlphaChanged" />
-                                </Grid>
-
-                                <Grid Margin="0,4,0,0">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="Auto" />
-                                        <ColumnDefinition Width="*" />
-                                        <ColumnDefinition Width="65" />
-                                    </Grid.ColumnDefinitions>
-                                    <Border Width="32" Height="32" CornerRadius="4" Background="{StaticResource TransparencyPattern}">
-                                        <Border x:Name="DraftSwatch" CornerRadius="4" />
-                                    </Border>
-                                    <controls:AdvancedTextBox x:Name="HexInput" Grid.Column="1" Margin="8,0" MaxLength="7"
-                                                              Background="Transparent"
-                                                              TextChanged="OnHexChanged" />
-                                    <controls:AdvancedTextBox x:Name="AlphaInput" Grid.Column="2" MaxLength="4"
-                                                              Background="Transparent"
-                                                              TextChanged="OnAlphaTextChanged" />
-                                </Grid>
-
-                                <Button x:Name="ApplyButton" Margin="0,8,0,0" HorizontalAlignment="Right"
-                                        Style="{StaticResource PaletteButton}" Content="{DynamicResource Apply}" Click="ApplyColor" />
-                            </StackPanel>
-                        </Border>
-
-                        <StackPanel x:Name="LibraryPanel" Margin="12,0,12,12">
-                            <DockPanel Margin="0,0,0,6">
-                                <Button x:Name="SaveButton" DockPanel.Dock="Right" Width="26" Height="26" Padding="5"
-                                        Style="{StaticResource PaletteButton}" ToolTip="{DynamicResource ColorPickerSave}" Click="SaveColor">
-                                    <Path Data="M 0,5 L 10,5 M 5,0 L 5,10" Stroke="{DynamicResource PrimaryForegroundSolidColorBrush}" StrokeThickness="1.5" />
-                                </Button>
-                                <TextBlock VerticalAlignment="Center" Text="{DynamicResource ColorPickerSaved}"
-                                           Foreground="{DynamicResource SecondaryForegroundSolidColorBrush}" />
-                            </DockPanel>
-                            <ItemsControl x:Name="SavedColorsList">
-                                <ItemsControl.ItemsPanel>
-                                    <ItemsPanelTemplate>
-                                        <WrapPanel />
-                                    </ItemsPanelTemplate>
-                                </ItemsControl.ItemsPanel>
-                                <ItemsControl.ItemTemplate>
-                                    <DataTemplate>
-                                        <Button Width="23" Height="23" Margin="0,0,5,5" Padding="0" Cursor="Hand"
-                                                Click="SelectSavedColor" ToolTip="{Binding Brush.Color}">
-                                            <Button.Template>
-                                                <ControlTemplate TargetType="Button">
-                                                    <Border Background="{StaticResource TransparencyPattern}" CornerRadius="4">
-                                                        <Border Background="{Binding Brush}" CornerRadius="4"
-                                                                BorderBrush="{DynamicResource SeparateSolidColorBrush}" BorderThickness="1" />
-                                                    </Border>
-                                                </ControlTemplate>
-                                            </Button.Template>
-                                        </Button>
-                                    </DataTemplate>
-                                </ItemsControl.ItemTemplate>
-                            </ItemsControl>
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <DockPanel Margin="8,6,8,6">
+                        <Button DockPanel.Dock="Right" Width="28" Height="28" Style="{StaticResource PaletteButton}" Click="CancelColor">
+                            <Path Data="M 0,0 L 10,10 M 10,0 L 0,10" Stroke="{DynamicResource PrimaryForegroundSolidColorBrush}" StrokeThickness="1.5" />
+                        </Button>
+                        <StackPanel Orientation="Horizontal">
+                            <Button x:Name="CustomTab" Style="{StaticResource PaletteButton}"
+                                    Content="{DynamicResource ColorPickerCustom}" Click="ShowCustom" />
+                            <Button x:Name="LibraryTab" Margin="4,0,0,0" Style="{StaticResource PaletteButton}"
+                                    Content="{DynamicResource Library}" Click="ShowLibrary" />
                         </StackPanel>
-                    </StackPanel>
-                </ScrollViewer>
+                    </DockPanel>
+
+                    <Border Grid.Row="1" BorderThickness="0,1,0,1" BorderBrush="{DynamicResource SeparateSolidColorBrush}">
+                        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                            <StackPanel>
+                                <StackPanel x:Name="CustomPanel" Margin="12">
+                                    <Grid x:Name="ColorArea" Height="172" Background="Transparent" ClipToBounds="True" Cursor="Cross"
+                                          MouseLeftButtonDown="OnColorAreaDown" MouseMove="OnColorAreaMove"
+                                          MouseLeftButtonUp="OnColorAreaUp" SizeChanged="OnColorAreaSizeChanged">
+                                        <Border x:Name="HueSurface" CornerRadius="5" IsHitTestVisible="False" />
+                                        <Border CornerRadius="5" IsHitTestVisible="False">
+                                            <Border.Background>
+                                                <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+                                                    <GradientStop Color="White" Offset="0" />
+                                                    <GradientStop Color="#00FFFFFF" Offset="1" />
+                                                </LinearGradientBrush>
+                                            </Border.Background>
+                                        </Border>
+                                        <Border CornerRadius="5" IsHitTestVisible="False">
+                                            <Border.Background>
+                                                <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                                                    <GradientStop Color="#00000000" Offset="0" />
+                                                    <GradientStop Color="Black" Offset="1" />
+                                                </LinearGradientBrush>
+                                            </Border.Background>
+                                        </Border>
+                                        <Canvas IsHitTestVisible="False">
+                                            <Ellipse x:Name="Marker" Width="15" Height="15" Stroke="White" StrokeThickness="3" />
+                                        </Canvas>
+                                    </Grid>
+
+                                    <Slider x:Name="HueSlider" Margin="0,10,0,0" Minimum="0" Maximum="360"
+                                            Style="{StaticResource PaletteSlider}" Background="{StaticResource HueBrush}"
+                                            ValueChanged="OnHueChanged" />
+                                    <Grid Margin="0,2,0,8">
+                                        <Border Height="14" Margin="7,0" CornerRadius="7" Background="{StaticResource TransparencyPattern}" />
+                                        <Slider x:Name="AlphaSlider" Minimum="0" Maximum="255" Value="255"
+                                                Style="{StaticResource PaletteSlider}" ValueChanged="OnAlphaChanged" />
+                                    </Grid>
+
+                                    <Grid Margin="0,4,0,0">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="65" />
+                                        </Grid.ColumnDefinitions>
+                                        <Border Width="32" Height="32" CornerRadius="4" Background="{StaticResource TransparencyPattern}">
+                                            <Border x:Name="DraftSwatch" CornerRadius="4" />
+                                        </Border>
+                                        <controls:AdvancedTextBox x:Name="HexInput" Grid.Column="1" Margin="8,0" MaxLength="7"
+                                                                  Background="Transparent"
+                                                                  TextChanged="OnHexChanged" />
+                                        <controls:AdvancedTextBox x:Name="AlphaInput" Grid.Column="2" MaxLength="4"
+                                                                  Background="Transparent"
+                                                                  TextChanged="OnAlphaTextChanged" />
+                                    </Grid>
+
+                                </StackPanel>
+
+                                <StackPanel x:Name="LibraryPanel" Margin="12,8,12,12">
+                                    <DockPanel Margin="0,0,0,6">
+                                        <Button x:Name="SaveButton" DockPanel.Dock="Right" Width="26" Height="26" Padding="5"
+                                                Style="{StaticResource PaletteButton}" ToolTip="{DynamicResource ColorPickerSave}" Click="SaveColor">
+                                            <Path Data="M 0,5 L 10,5 M 5,0 L 5,10" Stroke="{DynamicResource PrimaryForegroundSolidColorBrush}" StrokeThickness="1.5" />
+                                        </Button>
+                                        <TextBlock VerticalAlignment="Center" Text="{DynamicResource ColorPickerSaved}"
+                                                   Foreground="{DynamicResource SecondaryForegroundSolidColorBrush}" />
+                                    </DockPanel>
+                                    <ItemsControl x:Name="SavedColorsList">
+                                        <ItemsControl.ItemsPanel>
+                                            <ItemsPanelTemplate>
+                                                <WrapPanel />
+                                            </ItemsPanelTemplate>
+                                        </ItemsControl.ItemsPanel>
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <Button Width="20" Height="20" Margin="0,0,6,6" Padding="0" Cursor="Hand"
+                                                        Click="SelectSavedColor" ToolTip="{Binding Brush.Color}">
+                                                    <Button.Template>
+                                                        <ControlTemplate TargetType="Button">
+                                                            <Border Background="{StaticResource TransparencyPattern}" CornerRadius="4">
+                                                                <Border Background="{Binding Brush}" CornerRadius="4"
+                                                                        BorderBrush="{DynamicResource SeparateSolidColorBrush}" BorderThickness="1" />
+                                                            </Border>
+                                                        </ControlTemplate>
+                                                    </Button.Template>
+                                                </Button>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </StackPanel>
+                            </StackPanel>
+                        </ScrollViewer>
+                    </Border>
+                    <Button x:Name="ApplyButton" Grid.Row="2" Margin="12,8" HorizontalAlignment="Stretch"
+                            Background="{DynamicResource PrimarySolidColorBrush}" Foreground="{DynamicResource PrimaryForegroundSolidColorBrush}"
+                            Style="{StaticResource PaletteButton}" Content="{DynamicResource Apply}" Click="ApplyColor" />
+                </Grid>
             </Border>
         </Popup>
     </Grid>
