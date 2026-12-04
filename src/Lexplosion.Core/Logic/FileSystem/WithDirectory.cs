@@ -595,8 +595,25 @@ namespace Lexplosion.Logic.FileSystem
 			}
 		}
 
+		/// <summary>
+		/// Идентификатор сборки должен быть именем одной папки, а не путём.
+		/// </summary>
+		internal static bool IsValidInstanceId(string instanceId)
+		{
+			return !string.IsNullOrWhiteSpace(instanceId) &&
+				instanceId == instanceId.TrimEnd('.', ' ') &&
+				instanceId.IndexOfAny(Path.GetInvalidFileNameChars()) < 0 &&
+				!Path.IsPathRooted(instanceId);
+		}
+
 		public void DeleteInstance(string instanceId)
 		{
+			if (!IsValidInstanceId(instanceId))
+			{
+				Runtime.DebugWrite("Удаление сборки отменено: недопустимый идентификатор " + instanceId);
+				return;
+			}
+
 			try
 			{
 				string path = InstancesPath + instanceId;
@@ -605,7 +622,10 @@ namespace Lexplosion.Logic.FileSystem
 					Directory.Delete(path, true);
 				}
 			}
-			catch { }
+			catch (Exception ex)
+			{
+				Runtime.DebugWrite("Не удалось удалить файлы сборки " + instanceId + ": " + ex);
+			}
 
 			try
 			{
@@ -615,7 +635,10 @@ namespace Lexplosion.Logic.FileSystem
 					Directory.Delete(path, true);
 				}
 			}
-			catch { }
+			catch (Exception ex)
+			{
+				Runtime.DebugWrite("Не удалось удалить файлы сборки " + instanceId + ": " + ex);
+			}
 		}
 	}
 }

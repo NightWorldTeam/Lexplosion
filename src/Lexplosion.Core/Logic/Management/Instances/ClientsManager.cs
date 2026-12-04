@@ -181,7 +181,7 @@ namespace Lexplosion.Logic.Management.Instances
 				foreach (string localId in list.Keys)
 				{
 					_unloadedInstances[localId] = list[localId];
-					if (list[localId] == null || string.IsNullOrWhiteSpace(localId) || localId == "." || localId == ".." || ForbiddenIsCharsExists(localId))
+					if (list[localId] == null || !WithDirectory.IsValidInstanceId(localId) || ForbiddenIsCharsExists(localId))
 					{
 						Runtime.DebugWrite("Некорректная запись реестра сборок: " + localId);
 						continue;
@@ -443,9 +443,12 @@ namespace Lexplosion.Logic.Management.Instances
 		/// </summary>
 		public void DeleteFromLibrary(InstanceClient client)
 		{
-			if (client.LocalId == null) return;
+			// Устаревший экземпляр клиента не должен удалять другую сборку с тем же идентификатором.
+			if (client.LocalId == null || !_installedInstances.TryGetValue(client.LocalId, out var registered) || !ReferenceEquals(client, registered))
+				return;
 
-			_installedInstances.TryRemove(client.LocalId, out _);
+			if (!((ICollection<KeyValuePair<string, InstanceClient>>)_installedInstances).Remove(new KeyValuePair<string, InstanceClient>(client.LocalId, client)))
+				return;
 			if (client.ExternalId != null)
 			{
 				_idsPairs.Remove(client.ExternalId);
@@ -478,47 +481,33 @@ namespace Lexplosion.Logic.Management.Instances
 
 			if (ForbiddenIsCharsExists(instanceId))
 			{
-				int j = 0;
-				while (j < instanceId.Length)
+				foreach (char ch in instanceId)
 				{
-					if (ForbiddenIsCharsExists(instanceId[j].ToString()))
-					{
-						instanceId = instanceId.Replace(instanceId[j], '_');
-					}
-					j++;
-				}
-
-				if (_installedInstances.ContainsKey(instanceId) || DirectoryIsExists(_services.DirectoryService.GetInstancePath(instanceId)))
-				{
-					string instanceId_ = instanceId;
-					int i = 0;
-					do
-					{
-						if (i > 0)
-						{
-							instanceId_ = instanceId + " (" + i + ")";
-						}
-						i++;
-					}
-					while (_installedInstances.ContainsKey(instanceId_) || DirectoryIsExists(_services.DirectoryService.GetInstancePath(instanceId_)));
-					instanceId = instanceId_;
+					if (ForbiddenIsCharsExists(ch.ToString()))
+						instanceId = instanceId.Replace(ch, '_');
 				}
 			}
-			else if (_installedInstances.ContainsKey(instanceId) || DirectoryIsExists(_services.DirectoryService.GetInstancePath(instanceId)))
+
+			instanceId = instanceId.Trim().TrimEnd('.', ' ');
+			if (string.IsNullOrWhiteSpace(instanceId))
+				instanceId = "instance";
+
+			lock (_libraryLock)
 			{
-				string instanceId_ = instanceId;
-				int i = 0;
-				do
+				string name = instanceId;
+				int index = 1;
+				while (_installedInstances.Keys.Contains(instanceId, StringComparer.OrdinalIgnoreCase) ||
+					_unloadedInstances.Keys.Contains(instanceId, StringComparer.OrdinalIgnoreCase) ||
+					Directory.Exists(_services.DirectoryService.GetInstancePath(instanceId)) ||
+					Directory.Exists(_services.DirectoryService.DirectoryPath + "/instances-assets/" + instanceId))
 				{
-					instanceId_ = instanceId + " (" + i + ")";
-					i++;
+					instanceId = name + " (" + index++ + ")";
 				}
-				while (_installedInstances.ContainsKey(instanceId_) || DirectoryIsExists(_services.DirectoryService.GetInstancePath(instanceId_)));
 
-				instanceId = instanceId_;
+				// Резервируем папку до выхода из блокировки: параллельный импорт получит другой идентификатор.
+				Directory.CreateDirectory(_services.DirectoryService.GetInstancePath(instanceId));
+				return instanceId;
 			}
-
-			return instanceId.Trim();
 		}
 
 		private void Import(in InstanceClient client, string fileAddr, bool fileAddrIsLocal, ImportData importData)
@@ -1006,17 +995,6 @@ namespace Lexplosion.Logic.Management.Instances
 			}
 		}
 
-		private bool DirectoryIsExists(string path)
-		{
-			try
-			{
-				return Directory.Exists(path);
-			}
-			catch
-			{
-				return false;
-			}
-		}
 
 	}
 }

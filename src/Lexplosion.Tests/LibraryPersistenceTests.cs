@@ -1,5 +1,8 @@
 using System;
 using System.IO;
+using System.Linq;
+using System.Reflection;
+using System.Threading.Tasks;
 using Lexplosion.Logic.FileSystem;
 using Lexplosion.Logic.Management;
 using Lexplosion.Logic.Management.Instances;
@@ -66,6 +69,41 @@ namespace Lexplosion.Tests
             Assert.That(saved.Count, Is.EqualTo(1));
             Assert.That(saved["missing-manifest"].Name, Is.EqualTo("Original"));
             Assert.That(saved["missing-manifest"].IsInstalled, Is.True);
+        }
+
+        [Test]
+        public void ParallelImportsReserveDifferentDirectories()
+        {
+            var generate = typeof(ClientsManager).GetMethod("GenerateInstanceId", BindingFlags.Instance | BindingFlags.NonPublic);
+            var ids = new string[8];
+
+            Parallel.For(0, ids.Length, i =>
+            {
+                ids[i] = (string)generate.Invoke(_clients, new object[] { " Modpack " });
+            });
+
+            Assert.That(ids.Distinct(StringComparer.OrdinalIgnoreCase).Count(), Is.EqualTo(ids.Length));
+            Assert.That(ids.All(id => Directory.Exists(Path.Combine(_root, "instances", id))), Is.True);
+        }
+
+        [TestCase("")]
+        [TestCase(".")]
+        [TestCase("..")]
+        [TestCase("../other")]
+        [TestCase(@"..\other")]
+        public void InvalidInstanceIdCannotDeleteParentOrSibling(string id)
+        {
+            var directories = new WithDirectory(null);
+            directories.Create(_root);
+            var instance = Path.Combine(_root, "instances", "keep");
+            var other = Path.Combine(_root, "other");
+            Directory.CreateDirectory(instance);
+            Directory.CreateDirectory(other);
+
+            directories.DeleteInstance(id);
+
+            Assert.That(Directory.Exists(instance), Is.True);
+            Assert.That(Directory.Exists(other), Is.True);
         }
 
         [Test]
