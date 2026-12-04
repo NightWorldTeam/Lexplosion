@@ -101,6 +101,7 @@ namespace Lexplosion.UI.WPF.Controls
                 return;
 
             _owner.PreviewMouseDown += OnOwnerMouseDown;
+            _owner.PreviewKeyDown += OnPopupKeyDown;
             _owner.Deactivated += OnOwnerChanged;
             _owner.LocationChanged += OnOwnerChanged;
             _owner.SizeChanged += OnOwnerSizeChanged;
@@ -122,6 +123,11 @@ namespace Lexplosion.UI.WPF.Controls
             PalettePopup.IsOpen = false;
         }
 
+        private void OnPopupOpened(object sender, EventArgs e)
+        {
+            PaletteFrame.Focus();
+        }
+
         private void OnPopupClosed(object sender, EventArgs e)
         {
             if (ColorArea.IsMouseCaptured)
@@ -131,6 +137,7 @@ namespace Lexplosion.UI.WPF.Controls
                 return;
 
             _owner.PreviewMouseDown -= OnOwnerMouseDown;
+            _owner.PreviewKeyDown -= OnPopupKeyDown;
             _owner.Deactivated -= OnOwnerChanged;
             _owner.LocationChanged -= OnOwnerChanged;
             _owner.SizeChanged -= OnOwnerSizeChanged;
@@ -139,7 +146,7 @@ namespace Lexplosion.UI.WPF.Controls
 
         private void OnPopupKeyDown(object sender, KeyEventArgs e)
         {
-            if (e.Key != Key.Escape)
+            if (!PalettePopup.IsOpen || e.Key != Key.Escape)
                 return;
 
             PalettePopup.IsOpen = false;
@@ -310,15 +317,22 @@ namespace Lexplosion.UI.WPF.Controls
         private void ShowCustom(object sender, RoutedEventArgs e)
         {
             CustomPanel.Visibility = Visibility.Visible;
-            CustomTab.FontWeight = FontWeights.Bold;
-            LibraryTab.FontWeight = FontWeights.Normal;
+            SaveButton.Visibility = Visibility.Visible;
+            CustomTab.SetResourceReference(BackgroundProperty, "PrimarySolidColorBrush");
+            LibraryTab.Background = Brushes.Transparent;
+            CustomTab.SetResourceReference(ForegroundProperty, "PrimaryForegroundSolidColorBrush");
+            LibraryTab.SetResourceReference(ForegroundProperty, "SecondaryForegroundSolidColorBrush");
+            UpdateActions();
         }
 
         private void ShowLibrary(object sender, RoutedEventArgs e)
         {
             CustomPanel.Visibility = Visibility.Collapsed;
-            CustomTab.FontWeight = FontWeights.Normal;
-            LibraryTab.FontWeight = FontWeights.Bold;
+            LibraryTab.SetResourceReference(BackgroundProperty, "PrimarySolidColorBrush");
+            CustomTab.Background = Brushes.Transparent;
+            LibraryTab.SetResourceReference(ForegroundProperty, "PrimaryForegroundSolidColorBrush");
+            CustomTab.SetResourceReference(ForegroundProperty, "SecondaryForegroundSolidColorBrush");
+            SaveButton.Visibility = Visibility.Collapsed;
         }
 
         private void SelectSavedColor(object sender, RoutedEventArgs e)

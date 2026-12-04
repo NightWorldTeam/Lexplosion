@@ -268,21 +268,33 @@
                             VirtualizingPanel.ScrollUnit="Pixel" />
                         <ScrollBar x:Name="HistoryScrollBar" Grid.Column="1" Orientation="Vertical"
                                    SmallChange="3" ValueChanged="HistoryScrollBar_ValueChanged" />
-                        <controls:BackTop x:Name="ScrollToEndButton" Style="{StaticResource sm-backtop-default}"
-                                          HorizontalAlignment="Right" VerticalAlignment="Bottom"
-                                          Margin="0,0,12,4" RenderTransformOrigin="0.5,0.5"
-                                          Click="LivePage_Click" ToolTip="{DynamicResource ConsoleLatest}">
-                            <controls:BackTop.RenderTransform>
-                                <RotateTransform Angle="180" />
-                            </controls:BackTop.RenderTransform>
-                        </controls:BackTop>
                     </Grid>
                 </Border>
 
-                <DockPanel Grid.Row="2" Margin="0,8,16,8">
+                <Grid Grid.Row="2" Height="32" Margin="0,2,16,2">
                     <TextBlock x:Name="StatusText" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
                                Foreground="{DynamicResource SecondaryForegroundSolidColorBrush}" />
-                </DockPanel>
+                    <Button x:Name="ScrollToEndButton" Width="28" Height="28" HorizontalAlignment="Center"
+                            VerticalAlignment="Center" Visibility="Collapsed" Cursor="Hand" Click="LivePage_Click"
+                            AutomationProperties.Name="{DynamicResource ConsoleLatest}">
+                        <Button.Template>
+                            <ControlTemplate TargetType="Button">
+                                <Border x:Name="Surface" Background="{DynamicResource SecondarySolidColorBrush}"
+                                        BorderBrush="{DynamicResource SeparateSolidColorBrush}" BorderThickness="1" CornerRadius="14">
+                                    <Path HorizontalAlignment="Center" VerticalAlignment="Center"
+                                          Data="M 6,0 L 6,12 M 0,6 L 6,12 L 12,6"
+                                          Stroke="{DynamicResource PrimaryForegroundSolidColorBrush}" StrokeThickness="1.5"
+                                          StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" />
+                                </Border>
+                                <ControlTemplate.Triggers>
+                                    <Trigger Property="IsMouseOver" Value="True">
+                                        <Setter TargetName="Surface" Property="Background" Value="{DynamicResource PrimarySolidColorBrush}" />
+                                    </Trigger>
+                                </ControlTemplate.Triggers>
+                            </ControlTemplate>
+                        </Button.Template>
+                    </Button>
+                </Grid>
 
             </Grid>
         </Border>

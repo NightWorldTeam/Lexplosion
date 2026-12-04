@@ -13,7 +13,7 @@
     </Style>
 
     <Style x:Key="DefaultToolTip" TargetType="{x:Type ToolTip}">
-        <Setter Property="TextBlock.Foreground" Value="{DynamicResource CheckBoxMarkSolidColorBrush}" />
+        <Setter Property="TextBlock.Foreground" Value="{DynamicResource PrimaryForegroundSolidColorBrush}" />
         <Setter Property="TextBlock.FontWeight" Value="Medium" />
         <Setter Property="TextBlock.FontSize" Value="12" />
         <Setter Property="TextBlock.VerticalAlignment" Value="Center" />
@@ -25,19 +25,28 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="{x:Type ToolTip}">
-                    <Border
-                        Grid.Row="1"
-                        MinHeight="32"
-                        Background="Black"
-                        CornerRadius="5">
-                        <ContentPresenter Margin="16,8" ClipToBounds="True">
-                            <ContentPresenter.Resources>
-                                <DataTemplate DataType="{x:Type s:String}">
-                                    <TextBlock Text="{Binding}" TextWrapping="Wrap" />
-                                </DataTemplate>
-                            </ContentPresenter.Resources>
-                        </ContentPresenter>
-                    </Border>
+                    <Grid>
+                        <Border Margin="0,0,0,6" x:Name="Body" Background="{DynamicResource PrimarySolidColorBrush}"
+                                BorderBrush="{DynamicResource SeparateSolidColorBrush}" BorderThickness="1" CornerRadius="7">
+                            <ContentPresenter Margin="10,6">
+                                <ContentPresenter.Resources>
+                                    <DataTemplate DataType="{x:Type s:String}">
+                                        <TextBlock Text="{Binding}" TextWrapping="Wrap" />
+                                    </DataTemplate>
+                                </ContentPresenter.Resources>
+                            </ContentPresenter>
+                        </Border>
+                        <Path x:Name="Arrow" HorizontalAlignment="Left" VerticalAlignment="Bottom"
+                              Margin="{Binding Path=(core:WindowToolTipPlacement.ArrowOffset), RelativeSource={RelativeSource TemplatedParent}}"
+                              Data="M 0,0 L 10,0 L 5,6 Z" Fill="{DynamicResource PrimarySolidColorBrush}" />
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="core:WindowToolTipPlacement.IsBelow" Value="True">
+                            <Setter TargetName="Body" Property="Margin" Value="0,6,0,0" />
+                            <Setter TargetName="Arrow" Property="VerticalAlignment" Value="Top" />
+                            <Setter TargetName="Arrow" Property="Data" Value="M 0,6 L 10,6 L 5,0 Z" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
                 </ControlTemplate>
             </Setter.Value>
         </Setter>
@@ -48,52 +57,5 @@
         BasedOn="{StaticResource DefaultToolTip}"
         TargetType="{x:Type ToolTip}" />
 
-    <Style x:Key="RightToolTip" TargetType="{x:Type ToolTip}">
-        <Setter Property="core:WindowToolTipPlacement.IsEnabled" Value="True" />
-        <Setter Property="MaxWidth" Value="360" />
-        <Setter Property="MaxHeight" Value="240" />
-        <Setter Property="Template">
-            <Setter.Value>
-                <ControlTemplate TargetType="{x:Type ToolTip}">
-
-                    <Grid
-                        HorizontalAlignment="Center"
-                        VerticalAlignment="Center"
-                        ShowGridLines="False"
-                        Visibility="Visible">
-
-
-                        <!--
-                            Top / Bottom -> 40
-                            Left / Right -> 44
-                        -->
-
-
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-
-                        <Grid.RowDefinitions>
-                            <RowDefinition Height="Auto" />
-                            <RowDefinition Height="Auto" />
-                        </Grid.RowDefinitions>
-
-                        <Border
-                            Grid.Row="1"
-                            Height="32"
-                            Background="Black"
-                            CornerRadius="5">
-                            <ContentPresenter />
-                        </Border>
-
-                        <Polygon
-                            Grid.Row="0"
-                            HorizontalAlignment="Center"
-                            Fill="Black"
-                            Points="5,10, 10, 5, 15,10" />
-                    </Grid>
-                </ControlTemplate>
-            </Setter.Value>
-        </Setter>
-    </Style>
+    <Style x:Key="RightToolTip" BasedOn="{StaticResource DefaultToolTip}" TargetType="{x:Type ToolTip}" />
 </ResourceDictionary>

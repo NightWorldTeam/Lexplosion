@@ -195,7 +195,7 @@ namespace Lexplosion.UI.WPF.Controls
                 return;
             }
 
-            _placeholder.Visibility = Visibility.Visible;
+            _placeholder.Visibility = IsEmpty ? Visibility.Visible : Visibility.Collapsed;
             _placeholder.Text = newValue as string;
         }
 

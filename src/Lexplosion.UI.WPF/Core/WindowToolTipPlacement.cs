@@ -15,6 +15,16 @@ namespace Lexplosion.UI.WPF.Core
         public static readonly DependencyProperty IsEnabledProperty = DependencyProperty.RegisterAttached(
             "IsEnabled", typeof(bool), typeof(WindowToolTipPlacement), new PropertyMetadata(false, OnEnabledChanged));
 
+        public static readonly DependencyProperty ArrowOffsetProperty = DependencyProperty.RegisterAttached(
+            "ArrowOffset", typeof(Thickness), typeof(WindowToolTipPlacement), new PropertyMetadata(new Thickness()));
+
+        public static Thickness GetArrowOffset(DependencyObject element) => (Thickness)element.GetValue(ArrowOffsetProperty);
+
+        public static readonly DependencyProperty IsBelowProperty = DependencyProperty.RegisterAttached(
+            "IsBelow", typeof(bool), typeof(WindowToolTipPlacement), new PropertyMetadata(false));
+
+        public static bool GetIsBelow(DependencyObject element) => (bool)element.GetValue(IsBelowProperty);
+
         private static readonly DependencyProperty OriginalSizeProperty = DependencyProperty.RegisterAttached(
             "OriginalSize", typeof(Size), typeof(WindowToolTipPlacement), new PropertyMetadata(Size.Empty));
 
@@ -42,6 +52,9 @@ namespace Lexplosion.UI.WPF.Core
                         return new[] { new CustomPopupPlacement(new Point(0, targetSize.Height + 6), PopupPrimaryAxis.None) };
 
                     var point = Calculate(bounds, popupSize, renderedTarget, new Point());
+                    tooltip.SetValue(IsBelowProperty, point.Y >= renderedTarget.Height);
+                    double arrow = Math.Max(8, Math.Min(popupSize.Width - 8, renderedTarget.Width / 2 - point.X));
+                    tooltip.SetValue(ArrowOffsetProperty, new Thickness(arrow - 5, 0, 0, 0));
                     return new[] { new CustomPopupPlacement(point, PopupPrimaryAxis.None) };
                 };
                 tooltip.Opened += OnOpened;

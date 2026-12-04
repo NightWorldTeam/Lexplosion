@@ -466,7 +466,9 @@ namespace Lexplosion.UI.WPF.Mvvm.Views.Windows
 
         private void LivePage_Click(object sender, RoutedEventArgs e)
         {
+            LogsContainer.UnselectAll();
             RequestPosition(Math.Max(0, AvailableRows - 1), true);
+            UpdateScrollBar();
         }
 
         private void SearchBox_TextChanged(object sender, TextChangedEventArgs e)
