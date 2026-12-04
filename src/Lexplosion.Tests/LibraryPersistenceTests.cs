@@ -201,6 +201,42 @@ namespace Lexplosion.Tests
             Assert.That(directories.DirectoryPath, Is.EqualTo(_root.Replace('\\', '/')));
         }
 
+        [TestCase(false)]
+        [TestCase(true)]
+        public void UnreadableGroupsAreNotOverwritten(bool rewrite)
+        {
+            var directories = new WithDirectory(null);
+            directories.Create(_root);
+            var files = new DataFilesManager(directories);
+            string path = Path.Combine(_root, DataFilesManager.INSTANCES_GROUPS_FILE);
+            File.WriteAllText(path, "{");
+
+            var group = new InstalledInstancesGroup { Id = Guid.NewGuid(), Name = "New" };
+            if (rewrite)
+                files.RewriteGroupsInfo(new[] { group });
+            else
+                files.SaveGroupInfo(group);
+
+            Assert.That(File.ReadAllText(path), Is.EqualTo("{"));
+        }
+
+        [Test]
+        public void SavingGroupRecoversOtherGroupsFromBackup()
+        {
+            var directories = new WithDirectory(null);
+            directories.Create(_root);
+            var files = new DataFilesManager(directories);
+            string path = Path.Combine(_root, DataFilesManager.INSTANCES_GROUPS_FILE);
+            var original = new InstalledInstancesGroup { Id = Guid.NewGuid(), Name = "Original" };
+            var added = new InstalledInstancesGroup { Id = Guid.NewGuid(), Name = "Added" };
+
+            files.SaveGroupInfo(original);
+            File.WriteAllText(path, "{");
+            files.SaveGroupInfo(added);
+
+            Assert.That(files.GetGroups().Select(group => group.Name), Is.EquivalentTo(new[] { "Original", "Added" }));
+        }
+
         [Test]
         public void NewLibraryCanSaveRegistry()
         {
