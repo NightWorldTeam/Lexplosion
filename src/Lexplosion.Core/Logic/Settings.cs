@@ -1,5 +1,6 @@
 ﻿using System;
 using System.IO;
+using System.Runtime.Serialization;
 using System.Runtime.Serialization.Formatters.Binary;
 using Lexplosion.Global;
 using Lexplosion.Tools;
@@ -55,6 +56,8 @@ namespace Lexplosion.Logic
         public bool NetworkDirectConnection = true;
         public string LanguageId = string.Empty;
         public string AccentColor = string.Empty;
+        [OptionalField]
+        public string[] CustomAccentColors;
         public string ThemeName = string.Empty;
         public string AppHeaderTemplateName = string.Empty;
 		public bool DisplayPremiumBanner = true;
@@ -137,6 +140,7 @@ namespace Lexplosion.Logic
                 if (string.IsNullOrWhiteSpace(LanguageId)) LanguageId = settings.LanguageId;
                 if (string.IsNullOrWhiteSpace(ThemeName)) ThemeName = settings.ThemeName;
                 if (string.IsNullOrWhiteSpace(AccentColor)) AccentColor = settings.AccentColor;
+                if (CustomAccentColors == null) CustomAccentColors = settings.CustomAccentColors;
                 if (string.IsNullOrWhiteSpace(AppHeaderTemplateName)) AppHeaderTemplateName = settings.AppHeaderTemplateName;
                 if (ZoomLevel == 1) ZoomLevel = settings.ZoomLevel;
             }
@@ -160,6 +164,7 @@ namespace Lexplosion.Logic
 				if (!string.IsNullOrWhiteSpace(settings.LanguageId)) LanguageId = settings.LanguageId;
                 if (!string.IsNullOrWhiteSpace(settings.ThemeName)) ThemeName = settings.ThemeName;
                 if (!string.IsNullOrWhiteSpace(settings.AccentColor)) AccentColor = settings.AccentColor;
+                if (settings.CustomAccentColors != null) CustomAccentColors = settings.CustomAccentColors;
                 if (!string.IsNullOrWhiteSpace(settings.AppHeaderTemplateName)) AppHeaderTemplateName = settings.AppHeaderTemplateName;
                 if (settings.ZoomLevel > 0) ZoomLevel = settings.ZoomLevel;
                 AutoLoginServer = settings.AutoLoginServer;

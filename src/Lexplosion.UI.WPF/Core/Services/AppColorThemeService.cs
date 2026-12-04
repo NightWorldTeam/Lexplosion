@@ -248,6 +248,29 @@ namespace Lexplosion.UI.WPF.Core.Services
         }
 
 
+        /// <summary>
+        /// Adds a custom swatch to the persisted palette, without applying it.
+        /// Duplicate colors are ignored and the palette is bounded.
+        /// </summary>
+        public bool CanSavePaletteColor(Color color)
+        {
+            return _colors.Count < 41 && !_colors.Any(item => item.Brush.Color == color);
+        }
+
+        public void SavePaletteColor(Color color)
+        {
+            if (!CanSavePaletteColor(color))
+                return;
+
+            var swatch = new ActivityColor(color, false);
+            swatch.SelectedEvent += SelectedColorChanged;
+            _colors.Add(swatch);
+            var saved = _settingsCore.CustomAccentColors ?? Array.Empty<string>();
+            _settingsCore.CustomAccentColors = saved.Concat(new[] { color.ToString() }).ToArray();
+            _serviceContainer.DataFilesService.SaveSettings(_settingsCore);
+            UpdateSelectedColor(_selectedActivityColor);
+        }
+
         public void SelectedColorChanged(ActivityColor color, bool isSelected)
         {
             if (!isSelected || color?.Brush == null || _updatingColorSelection)
@@ -322,6 +345,12 @@ namespace Lexplosion.UI.WPF.Core.Services
             _colors.Add(new ActivityColor("#ebbe11"));
             _colors.Add(new ActivityColor("#547d96"));
             _colors.Add(new ActivityColor("#f066db"));
+
+            foreach (var value in _settingsCore.CustomAccentColors ?? Array.Empty<string>())
+            {
+                if (ActivityColor.TryCreateColor(value, out var custom) && CanSavePaletteColor(custom.Brush.Color))
+                    _colors.Add(custom);
+            }
 
             foreach (var color in _colors)
             {

@@ -5,6 +5,8 @@ using System.Collections.Generic;
 using System.ComponentModel;
 using System.Windows;
 using System.Windows.Media;
+using System.Windows.Input;
+using Lexplosion.UI.WPF.Commands;
 using Lexplosion.Global;
 
 namespace Lexplosion.UI.WPF.Mvvm.Models.MainContent.Content.GeneralSettings
@@ -55,9 +57,15 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.MainContent.Content.GeneralSettings
             }
         }
 
+        private RelayCommand _savePaletteColorCommand;
+        public ICommand SavePaletteColorCommand => RelayCommand.GetCommand<Color>(ref _savePaletteColorCommand,
+            _themeService.SavePaletteColor, value => value is Color color && _themeService.CanSavePaletteColor(color));
+
         public string NewHexActivityColor
         {
-            get => $"#{SelectedAccentColor.R:X2}{SelectedAccentColor.G:X2}{SelectedAccentColor.B:X2}"; set
+            get => SelectedAccentColor.A == 255
+                ? $"#{SelectedAccentColor.R:X2}{SelectedAccentColor.G:X2}{SelectedAccentColor.B:X2}"
+                : SelectedAccentColor.ToString(); set
             {
                 if (ActivityColor.TryCreateColor(value, out var color))
                     SelectedAccentColor = color.Brush.Color;

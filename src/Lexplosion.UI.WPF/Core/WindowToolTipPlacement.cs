@@ -3,7 +3,6 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Media;
-using System.Windows.Input;
 
 namespace Lexplosion.UI.WPF.Core
 {
@@ -36,20 +35,13 @@ namespace Lexplosion.UI.WPF.Core
 
             if ((bool)e.NewValue)
             {
-                tooltip.SetCurrentValue(ToolTip.PlacementProperty, PlacementMode.Custom);
+                SetCustomPlacement(tooltip);
                 tooltip.CustomPopupPlacementCallback = (popupSize, targetSize, offset) =>
                 {
-                    if (!TryGetWindowBounds(tooltip, out var bounds))
+                    if (!TryGetWindowBounds(tooltip.PlacementTarget, out var bounds, out var renderedTarget))
                         return new[] { new CustomPopupPlacement(new Point(0, targetSize.Height + 6), PopupPrimaryAxis.None) };
 
-                    var target = tooltip.PlacementTarget;
-                    var source = PresentationSource.FromVisual(target);
-                    var transform = source.CompositionTarget.TransformFromDevice;
-                    var placement = tooltip.PlacementRectangle;
-                    var origin = transform.Transform(target.PointToScreen(placement.IsEmpty ? new Point() : placement.Location));
-                    var pointer = target.IsMouseOver ? Mouse.GetPosition(target) : new Point(target.RenderSize.Width / 2, target.RenderSize.Height);
-                    var anchor = transform.Transform(target.PointToScreen(pointer)) - (Vector)origin;
-                    var point = CalculateNearPointer(bounds, popupSize, anchor);
+                    var point = Calculate(bounds, popupSize, renderedTarget, new Point());
                     return new[] { new CustomPopupPlacement(point, PopupPrimaryAxis.None) };
                 };
                 tooltip.Opened += OnOpened;
@@ -67,11 +59,11 @@ namespace Lexplosion.UI.WPF.Core
         private static void OnOpened(object sender, RoutedEventArgs e)
         {
             var tooltip = (ToolTip)sender;
-            if (!TryGetWindowBounds(tooltip, out var bounds))
+            if (!TryGetWindowBounds(tooltip.PlacementTarget, out var bounds, out _))
                 return;
 
             // Explicit placement on an individual tooltip must not bypass the constraint.
-            tooltip.SetCurrentValue(ToolTip.PlacementProperty, PlacementMode.Custom);
+            SetCustomPlacement(tooltip);
             tooltip.SetValue(OriginalSizeProperty, new Size(tooltip.MaxWidth, tooltip.MaxHeight));
             tooltip.SetCurrentValue(FrameworkElement.MaxWidthProperty, Math.Min(tooltip.MaxWidth, bounds.Width));
             tooltip.SetCurrentValue(FrameworkElement.MaxHeightProperty, Math.Min(tooltip.MaxHeight, bounds.Height));
@@ -114,10 +106,22 @@ namespace Lexplosion.UI.WPF.Core
             tooltip.ClearValue(OriginalSizeProperty);
         }
 
-        private static bool TryGetWindowBounds(ToolTip tooltip, out Rect bounds)
+        private static void SetCustomPlacement(ToolTip tooltip)
+        {
+            tooltip.SetCurrentValue(ToolTip.PlacementProperty, PlacementMode.Custom);
+            tooltip.SetCurrentValue(ToolTip.PlacementRectangleProperty, Rect.Empty);
+            tooltip.SetCurrentValue(ToolTip.HorizontalOffsetProperty, 0d);
+            tooltip.SetCurrentValue(ToolTip.VerticalOffsetProperty, 0d);
+        }
+
+        /// <summary>
+        /// Returns the owner's available client rectangle and target size in
+        /// device-independent screen coordinates relative to the target origin.
+        /// </summary>
+        public static bool TryGetWindowBounds(UIElement target, out Rect bounds, out Size targetSize)
         {
             bounds = Rect.Empty;
-            var target = tooltip.PlacementTarget;
+            targetSize = Size.Empty;
             if (target == null || Window.GetWindow(target)?.Content is not FrameworkElement root)
                 return false;
 
@@ -128,8 +132,9 @@ namespace Lexplosion.UI.WPF.Core
 
             // Screen coordinates are device pixels; popup placement is expressed in DIPs.
             var transform = source.CompositionTarget.TransformFromDevice;
-            var placement = tooltip.PlacementRectangle;
-            var origin = transform.Transform(target.PointToScreen(placement.IsEmpty ? new Point() : placement.Location));
+            var origin = transform.Transform(target.PointToScreen(new Point()));
+            var targetEnd = transform.Transform(target.PointToScreen(new Point(target.RenderSize.Width, target.RenderSize.Height)));
+            targetSize = new Size(Math.Abs(targetEnd.X - origin.X), Math.Abs(targetEnd.Y - origin.Y));
             var topLeft = transform.Transform(root.PointToScreen(new Point()));
             var bottomRight = transform.Transform(root.PointToScreen(new Point(root.ActualWidth, root.ActualHeight)));
 
@@ -142,36 +147,15 @@ namespace Lexplosion.UI.WPF.Core
         }
 
         /// <summary>
-        /// Anchors the tooltip to the hovered point, independent of legacy
-        /// placement offsets and the size of the hovered control.
-        /// </summary>
-        public static Point CalculateNearPointer(Rect bounds, Size popup, Point anchor)
-        {
-            const double gap = 8;
-            double x = anchor.X + gap;
-            double y = anchor.Y + gap;
-
-            if (x + popup.Width > bounds.Right)
-                x = anchor.X - popup.Width - gap;
-
-            if (y + popup.Height > bounds.Bottom)
-                y = anchor.Y - popup.Height - gap;
-
-            x = Math.Max(bounds.Left, Math.Min(x, bounds.Right - popup.Width));
-            y = Math.Max(bounds.Top, Math.Min(y, bounds.Bottom - popup.Height));
-            return new Point(x, y);
-        }
-
-        /// <summary>
-        /// Prefers a position below the target, flips above when necessary,
+        /// Centers above the target and flips below when necessary,
         /// and clamps both axes. Oversized content is constrained separately.
         /// </summary>
         public static Point Calculate(Rect bounds, Size popup, Size target, Point offset)
         {
             double x = (target.Width - popup.Width) / 2 + offset.X;
-            double y = target.Height + 6 + offset.Y;
-            if (y + popup.Height > bounds.Bottom)
-                y = -popup.Height - 6 + offset.Y;
+            double y = -popup.Height - 6 + offset.Y;
+            if (y < bounds.Top)
+                y = target.Height + 6 + offset.Y;
 
             x = Math.Max(bounds.Left, Math.Min(x, bounds.Right - popup.Width));
             y = Math.Max(bounds.Top, Math.Min(y, bounds.Bottom - popup.Height));

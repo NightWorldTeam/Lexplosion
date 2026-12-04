@@ -1,4 +1,6 @@
 using Lexplosion.UI.WPF.NWColorTools;
+using Lexplosion.UI.WPF.Core.Objects;
+using System.Windows.Media;
 using NUnit.Framework;
 
 namespace Lexplosion.Tests
@@ -25,6 +27,15 @@ namespace Lexplosion.Tests
         public void HueWrapsAtFullRotation(int hue)
         {
             Assert.That(new HSV(hue, 1, 1).ToRGBTuple(), Is.EqualTo(((byte)255, (byte)0, (byte)0)));
+        }
+
+        [TestCase("#80123456", 128)]
+        [TestCase("#00123456", 0)]
+        [TestCase("#123456", 255)]
+        public void SavedColorPreservesAlpha(string text, int alpha)
+        {
+            Assert.That(ActivityColor.TryCreateColor(text, out var color), Is.True);
+            Assert.That(color.Brush.Color, Is.EqualTo(Color.FromArgb((byte)alpha, 0x12, 0x34, 0x56)));
         }
 
         [Test]

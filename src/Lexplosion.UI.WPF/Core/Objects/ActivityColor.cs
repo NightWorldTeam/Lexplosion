@@ -75,7 +75,7 @@ namespace Lexplosion.UI.WPF.Core.Objects
                 if (new BrushConverter().ConvertFrom(input) is not SolidColorBrush brush)
                     return false;
 
-                color = new ActivityColor(Color.FromRgb(brush.Color.R, brush.Color.G, brush.Color.B), false);
+                color = new ActivityColor(brush.Color, false);
                 return true;
             }
             catch

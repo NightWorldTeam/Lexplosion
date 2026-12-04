@@ -1,16 +1,20 @@
+using Lexplosion.UI.WPF.Core;
+using Lexplosion.UI.WPF.Core.Objects;
 using Lexplosion.UI.WPF.NWColorTools;
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
 
 namespace Lexplosion.UI.WPF.Controls
 {
     /// <summary>
-    /// Reusable opaque RGB picker. The popup edits a local HSV draft;
-    /// SelectedColor changes only when the user applies it.
+    /// Reusable HSV/RGBA picker. Preview edits remain local until applied or saved.
+    /// The owner supplies the palette and its persistence command.
     /// </summary>
     public partial class ColorPicker : UserControl
     {
@@ -18,12 +22,21 @@ namespace Lexplosion.UI.WPF.Controls
             nameof(SelectedColor), typeof(Color), typeof(ColorPicker),
             new FrameworkPropertyMetadata(Color.FromRgb(22, 127, 252), FrameworkPropertyMetadataOptions.BindsTwoWayByDefault));
 
-        private static readonly Random Random = new();
+        public static readonly DependencyProperty PaletteColorsProperty = DependencyProperty.Register(
+            nameof(PaletteColors), typeof(IEnumerable<ActivityColor>), typeof(ColorPicker));
+
+        public static readonly DependencyProperty SaveColorCommandProperty = DependencyProperty.Register(
+            nameof(SaveColorCommand), typeof(ICommand), typeof(ColorPicker));
+
+        private Window _owner;
         private double _hue;
         private double _saturation;
         private double _value;
+        private byte _alpha = 255;
         private Color _draftColor;
         private bool _updating;
+        private bool _hexValid = true;
+        private bool _alphaValid = true;
 
         public Color SelectedColor
         {
@@ -31,9 +44,33 @@ namespace Lexplosion.UI.WPF.Controls
             set => SetValue(SelectedColorProperty, value);
         }
 
+        public IEnumerable<ActivityColor> PaletteColors
+        {
+            get => (IEnumerable<ActivityColor>)GetValue(PaletteColorsProperty);
+            set => SetValue(PaletteColorsProperty, value);
+        }
+
+        public ICommand SaveColorCommand
+        {
+            get => (ICommand)GetValue(SaveColorCommandProperty);
+            set => SetValue(SaveColorCommandProperty, value);
+        }
+
         public ColorPicker()
         {
             InitializeComponent();
+            PalettePopup.CustomPopupPlacementCallback = PlacePopup;
+        }
+
+        private CustomPopupPlacement[] PlacePopup(Size popup, Size target, Point offset)
+        {
+            if (WindowToolTipPlacement.TryGetWindowBounds(Swatch, out var bounds, out var targetSize))
+            {
+                var point = WindowToolTipPlacement.Calculate(bounds, popup, targetSize, new Point());
+                return new[] { new CustomPopupPlacement(point, PopupPrimaryAxis.None) };
+            }
+
+            return new[] { new CustomPopupPlacement(new Point(0, target.Height + 6), PopupPrimaryAxis.None) };
         }
 
         private void OpenPicker(object sender, RoutedEventArgs e)
@@ -44,8 +81,67 @@ namespace Lexplosion.UI.WPF.Controls
                 return;
             }
 
+            if (!WindowToolTipPlacement.TryGetWindowBounds(Swatch, out var bounds, out _))
+                return;
+
+            PaletteFrame.MaxWidth = bounds.Width;
+            PaletteFrame.MaxHeight = bounds.Height;
             SetDraft(SelectedColor);
+            ShowCustom(null, null);
+            AttachOwner();
             PalettePopup.IsOpen = true;
+        }
+
+        private void AttachOwner()
+        {
+            _owner = Window.GetWindow(this);
+            if (_owner == null)
+                return;
+
+            _owner.PreviewMouseDown += OnOwnerMouseDown;
+            _owner.Deactivated += OnOwnerChanged;
+            _owner.LocationChanged += OnOwnerChanged;
+            _owner.SizeChanged += OnOwnerSizeChanged;
+        }
+
+        private void OnOwnerMouseDown(object sender, MouseButtonEventArgs e)
+        {
+            if (!Swatch.IsMouseOver && !PaletteFrame.IsMouseOver && !ColorArea.IsMouseCaptured)
+                PalettePopup.IsOpen = false;
+        }
+
+        private void OnOwnerChanged(object sender, EventArgs e)
+        {
+            PalettePopup.IsOpen = false;
+        }
+
+        private void OnOwnerSizeChanged(object sender, SizeChangedEventArgs e)
+        {
+            PalettePopup.IsOpen = false;
+        }
+
+        private void OnPopupClosed(object sender, EventArgs e)
+        {
+            if (ColorArea.IsMouseCaptured)
+                ColorArea.ReleaseMouseCapture();
+
+            if (_owner == null)
+                return;
+
+            _owner.PreviewMouseDown -= OnOwnerMouseDown;
+            _owner.Deactivated -= OnOwnerChanged;
+            _owner.LocationChanged -= OnOwnerChanged;
+            _owner.SizeChanged -= OnOwnerSizeChanged;
+            _owner = null;
+        }
+
+        private void OnPopupKeyDown(object sender, KeyEventArgs e)
+        {
+            if (e.Key != Key.Escape)
+                return;
+
+            PalettePopup.IsOpen = false;
+            e.Handled = true;
         }
 
         private void SetDraft(Color color)
@@ -54,33 +150,58 @@ namespace Lexplosion.UI.WPF.Controls
             _hue = hsv.Hue;
             _saturation = hsv.Saturation;
             _value = hsv.Value;
-            UpdateDraft(true);
+            _alpha = color.A;
+            UpdateDraft(true, true);
         }
 
-        private void UpdateDraft(bool updateHex)
+        private void UpdateDraft(bool updateHex, bool updateAlpha)
         {
-            if (_updating || ColorArea == null || HexInput == null || ApplyButton == null)
+            if (_updating || ApplyButton == null)
                 return;
 
             _updating = true;
             try
             {
                 var rgb = new HSV(_hue, _saturation, _value).ToRGBTuple();
-                _draftColor = Color.FromRgb(rgb.Item1, rgb.Item2, rgb.Item3);
+                _draftColor = Color.FromArgb(_alpha, rgb.Item1, rgb.Item2, rgb.Item3);
                 var hueRgb = new HSV(_hue, 1, 1).ToRGBTuple();
-                ColorArea.Background = new SolidColorBrush(Color.FromRgb(hueRgb.Item1, hueRgb.Item2, hueRgb.Item3));
+                var hueBrush = new SolidColorBrush(Color.FromRgb(hueRgb.Item1, hueRgb.Item2, hueRgb.Item3));
+                var opaqueColor = Color.FromRgb(rgb.Item1, rgb.Item2, rgb.Item3);
+                ColorArea.Background = hueBrush;
+                HueSlider.Foreground = hueBrush;
+                Marker.Fill = new SolidColorBrush(opaqueColor);
                 DraftSwatch.Background = new SolidColorBrush(_draftColor);
+                AlphaSlider.Foreground = DraftSwatch.Background;
+                AlphaSlider.Background = new LinearGradientBrush(Color.FromArgb(0, rgb.Item1, rgb.Item2, rgb.Item3),
+                    opaqueColor, new Point(0, 0), new Point(1, 0));
                 HueSlider.Value = _hue;
+                AlphaSlider.Value = _alpha;
                 UpdateMarker();
-                if (updateHex)
-                    HexInput.Text = $"#{_draftColor.R:X2}{_draftColor.G:X2}{_draftColor.B:X2}";
 
-                ApplyButton.IsEnabled = true;
+                if (updateHex)
+                {
+                    HexInput.Text = $"#{rgb.Item1:X2}{rgb.Item2:X2}{rgb.Item3:X2}";
+                    _hexValid = true;
+                }
+
+                if (updateAlpha)
+                {
+                    AlphaInput.Text = $"{Math.Round(_alpha * 100d / 255)}%";
+                    _alphaValid = true;
+                }
+
+                UpdateActions();
             }
             finally
             {
                 _updating = false;
             }
+        }
+
+        private void UpdateActions()
+        {
+            ApplyButton.IsEnabled = _hexValid && _alphaValid;
+            SaveButton.IsEnabled = ApplyButton.IsEnabled && SaveColorCommand?.CanExecute(_draftColor) == true;
         }
 
         private void UpdateMarker()
@@ -101,17 +222,25 @@ namespace Lexplosion.UI.WPF.Controls
                 return;
 
             _hue = e.NewValue;
-            UpdateDraft(true);
+            UpdateDraft(true, false);
+        }
+
+        private void OnAlphaChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+        {
+            if (_updating)
+                return;
+
+            _alpha = (byte)Math.Round(e.NewValue);
+            UpdateDraft(false, true);
         }
 
         private void ReadColorArea(Point point)
         {
-            if (ColorArea.ActualWidth <= 0 || ColorArea.ActualHeight <= 0)
-                return;
-
-            _saturation = Math.Max(0, Math.Min(1, point.X / ColorArea.ActualWidth));
-            _value = 1 - Math.Max(0, Math.Min(1, point.Y / ColorArea.ActualHeight));
-            UpdateDraft(true);
+            double width = Math.Max(1, ColorArea.ActualWidth - Marker.Width);
+            double height = Math.Max(1, ColorArea.ActualHeight - Marker.Height);
+            _saturation = Math.Max(0, Math.Min(1, (point.X - Marker.Width / 2) / width));
+            _value = 1 - Math.Max(0, Math.Min(1, (point.Y - Marker.Height / 2) / height));
+            UpdateDraft(true, false);
         }
 
         private void OnColorAreaDown(object sender, MouseButtonEventArgs e)
@@ -141,29 +270,76 @@ namespace Lexplosion.UI.WPF.Controls
                 return;
 
             string text = HexInput.Text.Trim().TrimStart('#');
-            bool valid = text.Length == 6 && uint.TryParse(text, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out _);
-            ApplyButton.IsEnabled = valid;
-            if (!valid)
+            _hexValid = text.Length == 6 && uint.TryParse(text, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out _);
+            if (!_hexValid)
+            {
+                UpdateActions();
                 return;
+            }
 
             uint rgb = uint.Parse(text, NumberStyles.HexNumber, CultureInfo.InvariantCulture);
             var hsv = new HSV(new ColorModel((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb));
             _hue = hsv.Hue;
             _saturation = hsv.Saturation;
             _value = hsv.Value;
-            UpdateDraft(false);
+            UpdateDraft(false, false);
         }
 
-        private void RandomColor(object sender, RoutedEventArgs e)
+        private void OnAlphaTextChanged(object sender, TextChangedEventArgs e)
         {
-            _hue = Random.NextDouble() * 360;
-            _saturation = 0.65 + Random.NextDouble() * 0.35;
-            _value = 0.75 + Random.NextDouble() * 0.25;
-            UpdateDraft(true);
+            if (_updating || ApplyButton == null)
+                return;
+
+            _alphaValid = int.TryParse(AlphaInput.Text.Trim().TrimEnd('%'), out int percent) &&
+                percent >= 0 && percent <= 100;
+
+            if (!_alphaValid)
+            {
+                UpdateActions();
+                return;
+            }
+
+            _alpha = (byte)Math.Round(percent * 255d / 100);
+            UpdateDraft(false, false);
+        }
+
+        private void ShowCustom(object sender, RoutedEventArgs e)
+        {
+            CustomPanel.Visibility = Visibility.Visible;
+            CustomTab.FontWeight = FontWeights.Bold;
+            LibraryTab.FontWeight = FontWeights.Normal;
+        }
+
+        private void ShowLibrary(object sender, RoutedEventArgs e)
+        {
+            CustomPanel.Visibility = Visibility.Collapsed;
+            CustomTab.FontWeight = FontWeights.Normal;
+            LibraryTab.FontWeight = FontWeights.Bold;
+        }
+
+        private void SelectSavedColor(object sender, RoutedEventArgs e)
+        {
+            if (sender is FrameworkElement element && element.DataContext is ActivityColor color)
+            {
+                SetDraft(color.Brush.Color);
+                ShowCustom(null, null);
+            }
+        }
+
+        private void SaveColor(object sender, RoutedEventArgs e)
+        {
+            if (!_hexValid || !_alphaValid || SaveColorCommand?.CanExecute(_draftColor) != true)
+                return;
+
+            SaveColorCommand.Execute(_draftColor);
+            UpdateActions();
         }
 
         private void ApplyColor(object sender, RoutedEventArgs e)
         {
+            if (!_hexValid || !_alphaValid)
+                return;
+
             SetCurrentValue(SelectedColorProperty, _draftColor);
             PalettePopup.IsOpen = false;
         }

@@ -219,7 +219,7 @@
                                             Foreground="{DynamicResource SecondaryForegroundSolidColorBrush}" />
                                     </StackPanel>
 
-                                    <ItemsControl HorizontalAlignment="Right" ItemsSource="{Binding Model.Colors}">
+                                    <ItemsControl HorizontalAlignment="Right" MaxWidth="360" ItemsSource="{Binding Model.Colors}">
                                         <ItemsControl.ItemsPanel>
                                             <ItemsPanelTemplate>
                                                 <WrapPanel Margin="0,8,0,0" IsItemsHost="True" />
@@ -266,7 +266,9 @@
                                         Text="{Binding Model.NewHexActivityColor, UpdateSourceTrigger=LostFocus}" />
 
                                     <controls:ColorPicker Width="28" Height="28" VerticalAlignment="Center"
-                                                          SelectedColor="{Binding Model.SelectedAccentColor, Mode=TwoWay}" />
+                                                          SelectedColor="{Binding Model.SelectedAccentColor, Mode=TwoWay}"
+                                                          PaletteColors="{Binding Model.Colors}"
+                                                          SaveColorCommand="{Binding Model.SavePaletteColorCommand}" />
                                 </StackPanel>
                             </Grid>
                         </StackPanel>
@@ -359,6 +361,8 @@
 
 
                             <ItemsControl
+                                HorizontalAlignment="Left"
+                                MaxWidth="624"
                                 ItemsSource="{Binding Model.Themes}">
                                 <ItemsControl.ItemsPanel>
                                     <ItemsPanelTemplate>
