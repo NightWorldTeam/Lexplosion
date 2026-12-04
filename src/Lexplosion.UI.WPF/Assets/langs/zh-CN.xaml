@@ -493,6 +493,9 @@
 
     <!--  Core Localization Keys  -->
     <s:String x:Key="NoDescription">暂无描述，但我们希望它会出现。</s:String>
+    <s:String x:Key="FavoriteInstances">收藏的整合包</s:String>
+    <s:String x:Key="AddToFavorites">添加到收藏</s:String>
+    <s:String x:Key="RemoveFromFavorites">从收藏中移除</s:String>
     <s:String x:Key="SearchNoResults">未找到结果</s:String>
     <s:String x:Key="UnknownName">未知名称</s:String>
     <s:String x:Key="UnknownAuthor">未知作者</s:String>

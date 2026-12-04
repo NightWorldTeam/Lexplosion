@@ -54,10 +54,17 @@
 
         <core:BindingProxy x:Key="LibraryViewModelProxy" Data="{Binding}" />
 
+        <!-- The collage is one virtualized item, not a second vertical scrolling region. -->
+        <CompositeCollection x:Key="InstancesWithFavorites">
+            <local:FavoriteInstancesView DataContext="{Binding Data, Source={StaticResource LibraryViewModelProxy}}" />
+            <CollectionContainer Collection="{Binding Data.Model.InstancesCollectionViewSource.Filtered, Source={StaticResource LibraryViewModelProxy}}" />
+        </CompositeCollection>
+
         <DataTemplate DataType="{x:Type instanceModel:InstanceModelBase}">
             <oldinstanceform:OldInstanceForm
                 Margin="0,0,0,16"
                 CanBeDeleted="True"
+                FavoriteCommand="{Binding Data.ToggleFavoriteCommand, Source={StaticResource LibraryViewModelProxy}}"
                 StretchToAvailableWidth="True"
                 LogoButtonCommand="{Binding Data.OpenInstanceProfileMenuCommand, Source={StaticResource LibraryViewModelProxy}}"
                 LogoButtonCommandParameter="{Binding}"
@@ -230,7 +237,7 @@
                             <ColumnDefinition Width="*" />
                         </Grid.ColumnDefinitions>
                         <controls:AdvancedButton Margin="0,0,12,0" Command="{Binding OpenInstanceFactoryCommand}"
-                                                 IconData="{StaticResource PDAddCircle}" Style="{StaticResource sm-default}"
+                                                 IconData="{StaticResource PDAddCircle}" Style="{StaticResource sm-ghost}"
                                                  VerticalAlignment="Center"
                                                  Text="{DynamicResource CreateInstance}" />
                         <controls:SearchBox Grid.Column="1" Height="38" MinWidth="0" Placeholder="{DynamicResource Search}"
@@ -244,7 +251,6 @@
                                 Background="Transparent"
                                 BorderThickness="0"
                                 ItemContainerStyle="{StaticResource InstanceFormListBoxItem}"
-                                ItemsSource="{Binding Model.InstancesCollectionViewSource.Filtered}"
                                 KeyboardNavigation.IsTabStop="False"
                                 ScrollViewer.CanContentScroll="True"
                                 ScrollViewer.ScrollChanged="ListBox_ScrollChanged"
@@ -255,6 +261,24 @@
                                 VirtualizingPanel.IsVirtualizing="True"
                                 VirtualizingPanel.VirtualizationMode="Recycling"
                                 VirtualizingPanel.ScrollUnit="Pixel">
+                                <ListBox.Style>
+                                    <Style TargetType="{x:Type ListBox}" BasedOn="{StaticResource {x:Type ListBox}}">
+                                        <Setter Property="ItemsSource" Value="{Binding Model.InstancesCollectionViewSource.Filtered}" />
+                                        <Style.Triggers>
+                                            <MultiDataTrigger>
+                                                <MultiDataTrigger.Conditions>
+                                                    <Condition Binding="{Binding Model.IsSelectedGroupDefault}" Value="True" />
+                                                    <Condition Binding="{Binding Model.SearchText, Converter={converters:IsStringNullOrEmptyConverter}}" Value="True" />
+                                                    <Condition Binding="{Binding Model.FavoriteInstances, Converter={converters:IsCollectionEmptyConverter}}" Value="False" />
+                                                </MultiDataTrigger.Conditions>
+                                                <Setter Property="ItemsSource" Value="{StaticResource InstancesWithFavorites}" />
+                                            </MultiDataTrigger>
+                                            <DataTrigger Binding="{Binding Model.InstancesCollectionViewSource.Count}" Value="0">
+                                                <Setter Property="ItemsSource" Value="{Binding Model.InstancesCollectionViewSource.Filtered}" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </ListBox.Style>
                                 <ListBox.ItemsPanel>
                                     <ItemsPanelTemplate>
                                         <VirtualizingStackPanel
@@ -307,10 +331,9 @@
                         </core:If.True>
                     </core:If>
 
-                    <TextBlock Grid.Row="1" HorizontalAlignment="Center" VerticalAlignment="Center"
-                               FontSize="14" Text="{DynamicResource SearchNoResults}" Foreground="{DynamicResource SecondaryForegroundSolidColorBrush}">
-                        <TextBlock.Style>
-                            <Style TargetType="TextBlock">
+                    <controls:Empty Grid.Row="1" Description="{DynamicResource SearchNoResults}">
+                        <controls:Empty.Style>
+                            <Style TargetType="{x:Type controls:Empty}" BasedOn="{StaticResource {x:Type controls:Empty}}">
                                 <Setter Property="Visibility" Value="Collapsed" />
                                 <Style.Triggers>
                                     <MultiDataTrigger>
@@ -322,8 +345,8 @@
                                     </MultiDataTrigger>
                                 </Style.Triggers>
                             </Style>
-                        </TextBlock.Style>
-                    </TextBlock>
+                        </controls:Empty.Style>
+                    </controls:Empty>
 
                     <controls:BackTop x:Name="BackTopButton" Grid.Row="1" Margin="0,0,12,12"
                                       HorizontalAlignment="Right" VerticalAlignment="Bottom" Style="{StaticResource sm-backtop-default}" />

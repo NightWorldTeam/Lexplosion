@@ -59,6 +59,7 @@
             <oldinstanceform:OldInstanceForm
                 Margin="0,0,0,16"
                 CanBeDeleted="True"
+                FavoriteCommand="{Binding Data.ToggleFavoriteCommand, Source={StaticResource LibraryViewModelProxy}}"
                 LogoButtonCommand="{Binding Data.OpenInstanceProfileMenuCommand, Source={StaticResource LibraryViewModelProxy}}"
                 LogoButtonCommandParameter="{Binding}"
                 OpenAddonsPageCommand="{Binding Data.OpenAddonsPageCommand, Source={StaticResource LibraryViewModelProxy}}" />
@@ -568,6 +569,23 @@
                         </core:If>
                     </core:If.True>
                 </core:If>
+
+                <controls:Empty Grid.Row="2" Grid.ColumnSpan="3" Margin="41,0,0,0" Description="{DynamicResource SearchNoResults}">
+                    <controls:Empty.Style>
+                        <Style TargetType="{x:Type controls:Empty}" BasedOn="{StaticResource {x:Type controls:Empty}}">
+                            <Setter Property="Visibility" Value="Collapsed" />
+                            <Style.Triggers>
+                                <MultiDataTrigger>
+                                    <MultiDataTrigger.Conditions>
+                                        <Condition Binding="{Binding Model.IsEmpty}" Value="False" />
+                                        <Condition Binding="{Binding Model.InstancesCollectionViewSource.Count}" Value="0" />
+                                    </MultiDataTrigger.Conditions>
+                                    <Setter Property="Visibility" Value="Visible" />
+                                </MultiDataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </controls:Empty.Style>
+                </controls:Empty>
             </Grid>
 
             <!--  Float Buttons  -->

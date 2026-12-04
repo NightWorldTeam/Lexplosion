@@ -88,6 +88,19 @@ namespace Lexplosion.UI.WPF.Mvvm.ViewModels.MainContent.MainMenu
         }
 
 
+        private RelayCommand _toggleFavoriteCommand;
+        public ICommand ToggleFavoriteCommand
+        {
+            get => RelayCommand.GetCommand<InstanceModelBase>(ref _toggleFavoriteCommand, instance =>
+            {
+                if (instance == null)
+                    return;
+
+                instance.ToggleFavorite();
+                Model.RefreshFavorites();
+            });
+        }
+
         private RelayCommand _selectSourceCommand;
         public ICommand SelectSourceCommand
         {

@@ -10,6 +10,7 @@
     xmlns:instanceModel="clr-namespace:Lexplosion.UI.WPF.Mvvm.Models.Mvvm.InstanceModel"
     xmlns:lifecycle="clr-namespace:Lexplosion.UI.WPF.Core.Lifecycle"
     lifecycle:AsyncLoadOnVisible.Enabled="True"
+    xmlns:local="clr-namespace:Lexplosion.UI.WPF.Mvvm.Views.Pages.MainContent.MainMenu"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:media="clr-namespace:System.Windows.Media;assembly=PresentationCore"
     xmlns:objects="clr-namespace:Lexplosion.Logic.Objects;assembly=Lexplosion.Core"
@@ -390,6 +391,7 @@
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
 
                 <!-- The same underline tabs used on Friends/Settings; no additional page is created. -->
@@ -750,10 +752,26 @@
                     </ItemsControl.ItemContainerStyle>
                 </ItemsControl>
 
+                <Border Grid.Row="3">
+                    <Border.Style>
+                        <Style TargetType="Border">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding ElementName=HomeTabs, Path=SelectedIndex}" Value="1">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding ElementName=HomeTabs, Path=SelectedIndex}" Value="2">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Border.Style>
+                    <local:FavoriteInstancesView DataContext="{Binding Library}" />
+                </Border>
+
                 <!--  Catalog block. It intentionally reuses OldInstanceForm and the Catalog filter model.  -->
                 <Grid
                     x:Name="CatalogBlock"
-                    Grid.Row="3"
+                    Grid.Row="4"
                     Margin="0,38,0,0"
                     SizeChanged="CatalogBlock_SizeChanged">
                     <Grid.Style>

@@ -1053,6 +1053,9 @@
 
     <!-- Core localization additions from the referenced branch -->
     <s:String x:Key="NoDescription">Описания нет, но мы надеемся что оно будет.</s:String>
+    <s:String x:Key="FavoriteInstances">Избранные сборки</s:String>
+    <s:String x:Key="AddToFavorites">Добавить в избранное</s:String>
+    <s:String x:Key="RemoveFromFavorites">Убрать из избранного</s:String>
     <s:String x:Key="SearchNoResults">Ничего не найдено</s:String>
     <s:String x:Key="UnknownName">Неизвестное название</s:String>
     <s:String x:Key="UnknownAuthor">Неизвестный автор</s:String>

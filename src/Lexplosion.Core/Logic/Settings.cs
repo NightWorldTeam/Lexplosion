@@ -1,5 +1,6 @@
 ﻿using System;
 using System.IO;
+using System.Linq;
 using System.Runtime.Serialization;
 using System.Runtime.Serialization.Formatters.Binary;
 using Lexplosion.Global;
@@ -58,6 +59,8 @@ namespace Lexplosion.Logic
         public string AccentColor = string.Empty;
         [OptionalField]
         public string[] CustomAccentColors;
+        [OptionalField]
+        public string[] FavoriteInstanceIds;
         public string ThemeName = string.Empty;
         public string AppHeaderTemplateName = string.Empty;
 		public bool DisplayPremiumBanner = true;
@@ -165,6 +168,7 @@ namespace Lexplosion.Logic
                 if (!string.IsNullOrWhiteSpace(settings.ThemeName)) ThemeName = settings.ThemeName;
                 if (!string.IsNullOrWhiteSpace(settings.AccentColor)) AccentColor = settings.AccentColor;
                 if (settings.CustomAccentColors != null) CustomAccentColors = settings.CustomAccentColors;
+                if (settings.FavoriteInstanceIds != null) FavoriteInstanceIds = settings.FavoriteInstanceIds;
                 if (!string.IsNullOrWhiteSpace(settings.AppHeaderTemplateName)) AppHeaderTemplateName = settings.AppHeaderTemplateName;
                 if (settings.ZoomLevel > 0) ZoomLevel = settings.ZoomLevel;
                 AutoLoginServer = settings.AutoLoginServer;
@@ -177,6 +181,30 @@ namespace Lexplosion.Logic
 			IsScalingAnimationEnabled = settings.IsScalingAnimationEnabled;
 			DisplayPremiumBanner = settings.DisplayPremiumBanner;
 		}
+
+        /// <summary>
+        /// Checks a locally stored favorite by its stable instance identifier.
+        /// </summary>
+        public bool IsFavoriteInstance(string localId)
+        {
+            return !string.IsNullOrEmpty(localId) && (FavoriteInstanceIds?.Contains(localId, StringComparer.Ordinal) ?? false);
+        }
+
+        /// <summary>
+        /// Changes favorite membership, keeping the most recently added item first.
+        /// </summary>
+        public bool SetFavoriteInstance(string localId, bool favorite)
+        {
+            if (string.IsNullOrEmpty(localId) || IsFavoriteInstance(localId) == favorite)
+                return false;
+
+            var ids = FavoriteInstanceIds ?? Array.Empty<string>();
+            FavoriteInstanceIds = favorite
+                ? new[] { localId }.Concat(ids).ToArray()
+                : ids.Where(id => !string.Equals(id, localId, StringComparison.Ordinal)).ToArray();
+
+            return true;
+        }
 
 		public Settings Copy()
 		{

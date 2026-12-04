@@ -25,6 +25,11 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.MainContent
         public Action<IEnumerable<string>> ImportAction { get; }
 
         public FiltableObservableCollection InstancesCollectionViewSource { get; } = new();
+
+        /// <summary>
+        /// Favorites from the entire library, independent of its selected group and filters.
+        /// </summary>
+        public InstanceModelBase[] FavoriteInstances { get; private set; } = Array.Empty<InstanceModelBase>();
         /// <summary>
         /// Группы сборок.
         /// </summary>
@@ -88,6 +93,7 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.MainContent
 
                 _searchText = value;
                 OnFilterChanged();
+                OnPropertyChanged(nameof(SearchText));
             }
         }
 
@@ -133,6 +139,12 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.MainContent
             }
 
             OpenInstanceGroup(_defaultGroup);
+
+            InstancesCollectionViewSource.CollectionChanged += (sender, args) => RefreshFavorites();
+            if (_defaultGroup.Clients is INotifyCollectionChanged allClients)
+                allClients.CollectionChanged += (sender, args) => _appCore.UiDispatcher.Invoke(RefreshFavorites);
+
+            RefreshFavorites();
 
             ImportAction = (files) =>
             {
@@ -193,6 +205,36 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.MainContent
             OnPropertyChanged(nameof(IsSelectedGroupDefault));
             InstancesCollectionViewSource.Source = _instanceController.Instances;
             OnFilterChanged();
+        }
+
+        /// <summary>
+        /// Updates shortcuts without rebuilding the filtered instance list.
+        /// Retains known favorites when another library group is selected.
+        /// </summary>
+        internal void RefreshFavorites()
+        {
+            var ids = _appCore.Settings?.Core.FavoriteInstanceIds ?? Array.Empty<string>();
+            var favorites = Array.Empty<InstanceModelBase>();
+
+            if (ids.Length != 0)
+            {
+                var availableIds = new HashSet<string>(_defaultGroup.Clients.Select(client => client.LocalId), StringComparer.Ordinal);
+                var known = FavoriteInstances.Concat(_instanceController.Instances)
+                    .Where(instance => !string.IsNullOrEmpty(instance.LocalId) && availableIds.Contains(instance.LocalId))
+                    .GroupBy(instance => instance.LocalId, StringComparer.Ordinal)
+                    .ToDictionary(group => group.Key, group => group.Last(), StringComparer.Ordinal);
+
+                favorites = ids.Distinct(StringComparer.Ordinal)
+                    .Where(known.ContainsKey)
+                    .Select(id => known[id])
+                    .ToArray();
+            }
+
+            if (FavoriteInstances.SequenceEqual(favorites))
+                return;
+
+            FavoriteInstances = favorites;
+            OnPropertyChanged(nameof(FavoriteInstances));
         }
 
         /// <summary>

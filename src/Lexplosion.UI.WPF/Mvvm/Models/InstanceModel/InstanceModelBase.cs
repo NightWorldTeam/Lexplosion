@@ -132,6 +132,20 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.Mvvm.InstanceModel
         public InstanceClient InstanceClient { get => _instanceClient; }
 
         public string LocalId { get => _instanceClient.LocalId; }
+        public bool IsFavorite => _appCore.Settings?.Core.IsFavoriteInstance(LocalId) == true;
+
+        /// <summary>
+        /// Persists a favorite without modifying the instance or its groups.
+        /// </summary>
+        internal void ToggleFavorite()
+        {
+            var settings = _appCore.Settings;
+            if (!InLibrary || settings == null || !settings.Core.SetFavoriteInstance(LocalId, !IsFavorite))
+                return;
+
+            settings.SaveCore();
+            OnPropertyChanged(nameof(IsFavorite));
+        }
         public string WebsiteUrl { get => _instanceClient.WebsiteUrl; }
 
 

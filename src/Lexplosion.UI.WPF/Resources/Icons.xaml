@@ -397,4 +397,6 @@
 
 
     <!--  endregion Profile  -->
+    <sys:String x:Key="PDStar">M12,2 L15.1,8.3 L22,9.3 L17,14.2 L18.2,21.1 L12,17.8 L5.8,21.1 L7,14.2 L2,9.3 L8.9,8.3 Z M12,6.5 L10.3,10 L6.4,10.6 L9.2,13.3 L8.5,17.2 L12,15.3 L15.5,17.2 L14.8,13.3 L17.6,10.6 L13.7,10 Z</sys:String>
+    <sys:String x:Key="PDStarFilled">M12,2 L15.1,8.3 L22,9.3 L17,14.2 L18.2,21.1 L12,17.8 L5.8,21.1 L7,14.2 L2,9.3 L8.9,8.3 Z</sys:String>
 </ResourceDictionary>

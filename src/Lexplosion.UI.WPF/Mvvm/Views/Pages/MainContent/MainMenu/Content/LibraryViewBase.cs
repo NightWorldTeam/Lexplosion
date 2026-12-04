@@ -141,6 +141,12 @@ namespace Lexplosion.UI.WPF.Mvvm.Views.Pages.MainContent.MainMenu
         }
 
 
+        /// <summary>
+        /// The wide layout may prepend a collage to the instance collection.
+        /// Saved scroll indices always refer to instances, not visual headers.
+        /// </summary>
+        private int InstanceIndexOffset => _instanceList.Items.Count > 0 && _instanceList.Items[0] is FavoriteInstancesView ? 1 : 0;
+
 		private int GetFirstVisibleItemIndex()
 		{
 #if DEBUG
@@ -156,7 +162,7 @@ namespace Lexplosion.UI.WPF.Mvvm.Views.Pages.MainContent.MainMenu
 				var container = _instanceList.ItemContainerGenerator.ContainerFromIndex(i) as FrameworkElement;
 				if (container != null && scrollViewer.IsAncestorOf(container) && container.TransformToVisual(scrollViewer).Transform(new Point(0, 0)).Y >= 0)
 				{
-					return i; // Возвращаем индекс первого видимого элемента
+					return Math.Max(0, i - InstanceIndexOffset);
 				}
 			}
 
@@ -192,15 +198,16 @@ namespace Lexplosion.UI.WPF.Mvvm.Views.Pages.MainContent.MainMenu
 
                 _scrollRestored = true;
 
-				if (posIndex > 0 && posIndex < _instanceList.Items.Count)
+                int index = posIndex + InstanceIndexOffset;
+				if (posIndex > 0 && index < _instanceList.Items.Count)
 				{
-					var item = _instanceList.Items[Math.Min(posIndex + 2, _instanceList.Items.Count - 1)];
+					var item = _instanceList.Items[Math.Min(index + 2, _instanceList.Items.Count - 1)];
 					_instanceList.ScrollIntoView(item);
 
 					// Ожидание рендеринга элемента
 					_instanceList.Dispatcher.BeginInvoke(new Action(() =>
 					{
-						var container = _instanceList.ItemContainerGenerator.ContainerFromIndex(posIndex) as FrameworkElement;
+						var container = _instanceList.ItemContainerGenerator.ContainerFromIndex(index) as FrameworkElement;
 						if (container != null)
 						{
 							container.BringIntoView();
@@ -212,10 +219,11 @@ namespace Lexplosion.UI.WPF.Mvvm.Views.Pages.MainContent.MainMenu
 
 		protected void ListBox_ScrollChanged(object sender, ScrollChangedEventArgs e)
 		{
-			if (_backTopButton.TargetScroll == null)
-			{
-				_backTopButton.TargetScroll = e.OriginalSource as ScrollViewer;
-			}
+            // The collage has its own horizontal ScrollViewer. BackTop must
+            // always target the main ListBox rather than a nested scroller.
+            var scrollViewer = _instanceList.FindVisualDescendant<ScrollViewer>();
+            if (ReferenceEquals(e.OriginalSource, scrollViewer) && !ReferenceEquals(_backTopButton.TargetScroll, scrollViewer))
+                _backTopButton.TargetScroll = scrollViewer;
 		}
 
 

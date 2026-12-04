@@ -33,6 +33,16 @@ public partial class OldInstanceForm : UserControl
 		= DependencyProperty.Register(nameof(OpenAddonsPageCommand), typeof(ICommand), typeof(OldInstanceForm),
 			new FrameworkPropertyMetadata());
 
+	public static readonly DependencyProperty FavoriteCommandProperty
+		= DependencyProperty.Register(nameof(FavoriteCommand), typeof(ICommand), typeof(OldInstanceForm),
+			new FrameworkPropertyMetadata());
+
+	public ICommand FavoriteCommand
+	{
+		get => (ICommand)GetValue(FavoriteCommandProperty);
+		set => SetValue(FavoriteCommandProperty, value);
+	}
+
 	public static readonly DependencyProperty CanBeDeletedProperty
 		= DependencyProperty.Register(nameof(CanBeDeleted), typeof(bool), typeof(OldInstanceForm),
 		new FrameworkPropertyMetadata(false));
@@ -44,6 +54,19 @@ public partial class OldInstanceForm : UserControl
 		= DependencyProperty.Register(nameof(StretchToAvailableWidth), typeof(bool), typeof(OldInstanceForm),
 		new FrameworkPropertyMetadata(false));
 
+
+	/// <summary>
+	/// Uses a compact collage layout while retaining the regular instance actions.
+	/// </summary>
+	public static readonly DependencyProperty IsCompactProperty
+		= DependencyProperty.Register(nameof(IsCompact), typeof(bool), typeof(OldInstanceForm),
+			new FrameworkPropertyMetadata(false));
+
+	public bool IsCompact
+	{
+		get => (bool)GetValue(IsCompactProperty);
+		set => SetValue(IsCompactProperty, value);
+	}
 
 	public bool CanBeDeleted
 	{
