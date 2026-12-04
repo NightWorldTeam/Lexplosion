@@ -60,6 +60,8 @@ namespace Lexplosion.UI.WPF.Controls
         {
             InitializeComponent();
             PalettePopup.CustomPopupPlacementCallback = PlacePopup;
+            SavedColorsList.SetBinding(ItemsControl.ItemsSourceProperty,
+                new System.Windows.Data.Binding(nameof(PaletteColors)) { Source = this });
         }
 
         private CustomPopupPlacement[] PlacePopup(Size popup, Size target, Point offset)

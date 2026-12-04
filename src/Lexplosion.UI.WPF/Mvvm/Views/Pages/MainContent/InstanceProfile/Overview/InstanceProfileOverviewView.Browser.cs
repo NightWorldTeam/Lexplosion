@@ -24,6 +24,7 @@ namespace Lexplosion.UI.WPF.Mvvm.Views.Pages.MainContent.InstanceProfile
 			"Lexplosion", "Cache", "OverviewWebView2");
 		private string _currentHtmlPath;
 		private WebView2 _browser;
+		private WebView2 _initializingBrowser;
 		private InstanceProfileOverviewModel _model;
 		private bool _browserReady;
 		private bool _initializing;
@@ -114,13 +115,35 @@ namespace Lexplosion.UI.WPF.Mvvm.Views.Pages.MainContent.InstanceProfile
 				};
 				_browser = browser;
 				BrowserHost.Children.Add(browser);
-				OverviewDiagnostics.Info("Calling EnsureCoreWebView2Async(default environment)");
-				await browser.EnsureCoreWebView2Async();
+				_initializingBrowser = browser;
+				try
+				{
+					await Dispatcher.Yield(DispatcherPriority.Background);
+					if (generation != _generation || !IsLoaded || !ReferenceEquals(_browser, browser))
+						return;
+
+					if (!browser.IsLoaded || PresentationSource.FromVisual(browser) == null)
+						throw new InvalidOperationException("WebView2 host is not attached to a window.");
+
+					OverviewDiagnostics.Info("Calling EnsureCoreWebView2Async(default environment)");
+					await browser.EnsureCoreWebView2Async();
+				}
+				finally
+				{
+					if (ReferenceEquals(_initializingBrowser, browser))
+						_initializingBrowser = null;
+
+					if (!ReferenceEquals(_browser, browser))
+						DisposeBrowser(browser);
+				}
 				if (generation != _generation || !IsLoaded || !ReferenceEquals(_browser, browser))
 				{
 					OverviewDiagnostics.Warn("Discarded completed initialization from a stale view");
 					return;
 				}
+				if (browser.CoreWebView2 == null)
+					throw new InvalidOperationException("WebView2 completed without a browser core.");
+
 				OverviewDiagnostics.Info("WebView2 initialized, version=" +
 					browser.CoreWebView2.Environment.BrowserVersionString);
 
@@ -427,23 +450,44 @@ namespace Lexplosion.UI.WPF.Mvvm.Views.Pages.MainContent.InstanceProfile
 			_browser = null;
 			try
 			{
-				browser.NavigationStarting -= OnNavigationStarting;
-				browser.NavigationCompleted -= OnNavigationCompleted;
-				if (browser.CoreWebView2 != null)
+				if (!ReferenceEquals(_initializingBrowser, browser))
 				{
-					browser.CoreWebView2.DOMContentLoaded -= OnDomContentLoaded;
-					browser.CoreWebView2.WebMessageReceived -= OnBrowserMessageReceived;
-					browser.CoreWebView2.NewWindowRequested -= OnNewWindowRequested;
-					browser.CoreWebView2.ProcessFailed -= OnProcessFailed;
+					browser.NavigationStarting -= OnNavigationStarting;
+					browser.NavigationCompleted -= OnNavigationCompleted;
+					if (browser.CoreWebView2 != null)
+					{
+						browser.CoreWebView2.DOMContentLoaded -= OnDomContentLoaded;
+						browser.CoreWebView2.WebMessageReceived -= OnBrowserMessageReceived;
+						browser.CoreWebView2.NewWindowRequested -= OnNewWindowRequested;
+						browser.CoreWebView2.ProcessFailed -= OnProcessFailed;
+					}
 				}
 				BrowserHost.Children.Remove(browser);
-				browser.Dispose();
 			}
 			catch (Exception e)
 			{
 				OverviewDiagnostics.Error("WebView2 cleanup", e);
 			}
-			TryDeleteFile(fileToDelete);
+			finally
+			{
+				// The initialization continuation owns disposal until its native call returns.
+				if (!ReferenceEquals(_initializingBrowser, browser))
+					DisposeBrowser(browser);
+
+				TryDeleteFile(fileToDelete);
+			}
+		}
+
+		private static void DisposeBrowser(WebView2 browser)
+		{
+			try
+			{
+				browser.Dispose();
+			}
+			catch (Exception error)
+			{
+				OverviewDiagnostics.Error("WebView2 disposal", error);
+			}
 		}
 
 		private static void TryDeleteFile(string path)

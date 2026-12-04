@@ -30,6 +30,7 @@ namespace Lexplosion.UI.WPF.Mvvm.Views.Pages.AddonDetails
             "Lexplosion", "Cache", "AddonDetailsWebView2");
 
         private WebView2? _browser;
+        private WebView2? _initializingBrowser;
         private string? _documentPath;
         private bool _descriptionStarted;
         private ulong _currentNavigationId;
@@ -147,7 +148,7 @@ namespace Lexplosion.UI.WPF.Mvvm.Views.Pages.AddonDetails
             {
                 try
                 {
-                    if (browser.CoreWebView2 != null)
+                    if (!ReferenceEquals(_initializingBrowser, browser) && browser.CoreWebView2 != null)
                     {
                         browser.CoreWebView2.NavigationStarting -= OnNavigationStarting;
                         browser.CoreWebView2.NavigationCompleted -= OnNavigationCompleted;
@@ -162,18 +163,24 @@ namespace Lexplosion.UI.WPF.Mvvm.Views.Pages.AddonDetails
                 }
 
                 BrowserHost.Children.Remove(browser);
-                try
-                {
-                    browser.Dispose();
-                }
-                catch (Exception error)
-                {
-                    Runtime.DebugWrite("Addon browser disposal failed: " + error.GetType().Name);
-                }
+                if (!ReferenceEquals(_initializingBrowser, browser))
+                    DisposeBrowser(browser);
             }
 
             DeleteDocument(_documentPath);
             _documentPath = null;
+        }
+
+        private static void DisposeBrowser(WebView2 browser)
+        {
+            try
+            {
+                browser.Dispose();
+            }
+            catch (Exception error)
+            {
+                Runtime.DebugWrite("Addon browser disposal failed: " + error.GetType().Name);
+            }
         }
 
         private static void DeleteDocument(string? path)
@@ -221,14 +228,40 @@ namespace Lexplosion.UI.WPF.Mvvm.Views.Pages.AddonDetails
             };
             _browser = browser;
             BrowserHost.Children.Add(browser);
+            _initializingBrowser = browser;
+            try
+            {
+                await Dispatcher.Yield(DispatcherPriority.Background);
+                if (!IsLoaded || !ReferenceEquals(browser, _browser))
+                    return;
+
+                if (!browser.IsLoaded || PresentationSource.FromVisual(browser) == null)
+                    throw new InvalidOperationException("WebView2 host is not attached to a window.");
+
 #if DEBUG
-            long browserInitTick = Stopwatch.GetTimestamp();
+                long browserInitTick = Stopwatch.GetTimestamp();
 #endif
-            await browser.EnsureCoreWebView2Async();
+                await browser.EnsureCoreWebView2Async();
 #if DEBUG
-            RecordElapsed("addon.webview.initialize", browserInitTick);
+                RecordElapsed("addon.webview.initialize", browserInitTick);
 #endif
-            if (!IsLoaded || !ReferenceEquals(browser, _browser)) return;
+            }
+            finally
+            {
+                if (ReferenceEquals(_initializingBrowser, browser))
+                    _initializingBrowser = null;
+
+                // An unloaded page may detach the browser, but not dispose its
+                // native controller while EnsureCoreWebView2Async is running.
+                if (!ReferenceEquals(browser, _browser))
+                    DisposeBrowser(browser);
+            }
+
+            if (!IsLoaded || !ReferenceEquals(browser, _browser))
+                return;
+
+            if (browser.CoreWebView2 == null)
+                throw new InvalidOperationException("WebView2 completed without a browser core.");
 
             var settings = browser.CoreWebView2.Settings;
             settings.AreDefaultContextMenusEnabled = false;

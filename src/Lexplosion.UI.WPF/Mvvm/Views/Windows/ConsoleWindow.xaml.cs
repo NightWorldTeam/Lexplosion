@@ -387,7 +387,7 @@ namespace Lexplosion.UI.WPF.Mvvm.Views.Windows
 
             ReadViewportAnchor();
             bool atEnd = e.VerticalOffset >= e.ExtentHeight - e.ViewportHeight - 1;
-            _follow = _query.Length == 0 && atEnd && _page.End >= AvailableRows;
+            _follow = atEnd && _page.End >= AvailableRows;
 
             // A scroll gesture takes priority over a pending live update.
             if (_reading)
@@ -441,7 +441,7 @@ namespace Lexplosion.UI.WPF.Mvvm.Views.Windows
                 HistoryScrollBar.Maximum = Math.Max(0, count - (long)viewport);
                 HistoryScrollBar.IsEnabled = count > 0;
                 HistoryScrollBar.Value = _follow ? HistoryScrollBar.Maximum : Math.Min(_position, HistoryScrollBar.Maximum);
-                ScrollToEndButton.Visibility = count > 0 && (!_follow || _query.Length != 0 && _position + _visibleRows < count)
+                ScrollToEndButton.Visibility = count > 0 && !_follow
                     ? Visibility.Visible : Visibility.Collapsed;
                 string status = count == 0 ? ResourceText("ConsoleNoMatches")
                     : $"{Math.Min(count, (long)HistoryScrollBar.Value + 1):N0} / {count:N0}";
@@ -459,7 +459,7 @@ namespace Lexplosion.UI.WPF.Mvvm.Views.Windows
             if (_updatingScrollBar || _store == null || (_query.Length != 0 && _searchIndex == null))
                 return;
 
-            bool follow = _query.Length == 0 && e.NewValue >= HistoryScrollBar.Maximum;
+            bool follow = e.NewValue >= HistoryScrollBar.Maximum;
             RequestPosition((long)e.NewValue, follow);
         }
 
