@@ -19,6 +19,18 @@ namespace Lexplosion.UI.WPF.Controls
         private const string PART_LINE_NAME = "PART_Line";
         private const string PART_HEADER_NAME = "PART_Header";
 
+        private Grid _cachedContentHost;
+        private readonly System.Collections.Generic.Dictionary<object, ContentPresenter> _cachedContent = new();
+
+        public static readonly DependencyProperty KeepContentAliveProperty = DependencyProperty.Register(
+            nameof(KeepContentAlive), typeof(bool), typeof(UIUnderlineTabControl), new PropertyMetadata(false));
+
+        public bool KeepContentAlive
+        {
+            get => (bool)GetValue(KeepContentAliveProperty);
+            set => SetValue(KeepContentAliveProperty, value);
+        }
+
         private Border _line;
         private Border _header;
         private TranslateTransform _linePosition;
@@ -127,6 +139,8 @@ namespace Lexplosion.UI.WPF.Controls
         {
             CancelUnderlineMotion();
             _lineInitialized = false;
+            _cachedContentHost?.Children.Clear();
+            _cachedContent.Clear();
             if (_selectedTabItem != null)
                 _selectedTabItem.SizeChanged -= OnTabItemSizeChanged;
         }
@@ -154,7 +168,10 @@ namespace Lexplosion.UI.WPF.Controls
             if (_selectedTabItem != null)
                 _selectedTabItem.SizeChanged -= OnTabItemSizeChanged;
 
+            _cachedContentHost?.Children.Clear();
+            _cachedContent.Clear();
             base.OnApplyTemplate();
+            _cachedContentHost = Template.FindName("PART_CachedContent", this) as Grid;
 
             _line = Template.FindName(PART_LINE_NAME, this) as Border;
             var transform = _line?.RenderTransform as TransformGroup;
@@ -242,7 +259,7 @@ namespace Lexplosion.UI.WPF.Controls
 
         private void QueueContentNavigation()
         {
-            if (!IsLoaded || DisplayedContent == null)
+            if (!IsLoaded || DisplayedContent == null || (KeepContentAlive && _cachedContent.Count == 0))
             {
                 ApplyDisplayedContent(SelectedContent);
                 return;
@@ -261,6 +278,9 @@ namespace Lexplosion.UI.WPF.Controls
 
         private void ApplyDisplayedContent(object content)
         {
+            if (KeepContentAlive && _cachedContentHost != null)
+                ShowCachedContent(content);
+
             if (ReferenceEquals(DisplayedContent, content))
                 return;
 
@@ -276,6 +296,27 @@ namespace Lexplosion.UI.WPF.Controls
             if (PerformanceTelemetry.Enabled && !ReferenceEquals(DisplayedContent, SelectedContent))
                 PerformanceTelemetry.Record("navigation.tabs.content-mismatch", 0);
 #endif
+        }
+
+        /// <summary>
+        /// Keeps visited native-host tabs attached until the owning page is unloaded.
+        /// </summary>
+        private void ShowCachedContent(object content)
+        {
+            foreach (var presenter in _cachedContent.Values)
+                presenter.Visibility = Visibility.Collapsed;
+
+            if (content == null)
+                return;
+
+            if (!_cachedContent.TryGetValue(content, out var selected))
+            {
+                selected = new ContentPresenter { Content = content };
+                _cachedContent.Add(content, selected);
+                _cachedContentHost.Children.Add(selected);
+            }
+
+            selected.Visibility = Visibility.Visible;
         }
 
         private void QueueUnderlineUpdate()

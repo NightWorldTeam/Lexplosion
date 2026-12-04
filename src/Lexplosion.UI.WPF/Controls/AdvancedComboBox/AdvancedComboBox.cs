@@ -33,27 +33,59 @@ namespace Lexplosion.UI.WPF.Controls
         private static void OnSearchOpened(object sender, EventArgs e)
         {
             var combo = (ComboBox)sender;
-            if (combo.Template.FindName("PART_Search", combo) is not SearchBox search)
+            if (combo.Template.FindName("PART_Search", combo) is not TextBox search)
                 return;
 
             search.Text = string.Empty;
-            TextChangedEventHandler changed = (s, args) => FilterItems(combo, search.Text);
+            var scroll = combo.Template.FindName("PART_ResultsScroll", combo) as ScrollViewer;
+            TextChangedEventHandler changed = (s, args) =>
+            {
+                FilterItems(combo, search.Text);
+                scroll?.ScrollToTop();
+            };
             EventHandler generated = (s, args) =>
             {
                 if (combo.ItemContainerGenerator.Status == GeneratorStatus.ContainersGenerated)
                     FilterItems(combo, search.Text);
             };
 
-            MouseButtonEventHandler mouse = (s, args) => args.Handled = true;
-            search.AddHandler(UIElement.MouseDownEvent, mouse);
-            search.AddHandler(UIElement.MouseUpEvent, mouse);
+            // ComboBoxItem normally takes keyboard focus on mouse hover.
+            // Keep it in the query field while the dropdown is open.
+            KeyboardFocusChangedEventHandler focus = (s, args) =>
+            {
+                if (args.NewFocus is ComboBoxItem && combo.IsDropDownOpen)
+                    args.Handled = true;
+            };
+            combo.AddHandler(Keyboard.PreviewGotKeyboardFocusEvent, focus, true);
+            KeyEventHandler key = (s, args) =>
+            {
+                if (args.Key == Key.Escape)
+                {
+                    combo.IsDropDownOpen = false;
+                    args.Handled = true;
+                }
+                else if (args.Key == Key.Enter)
+                {
+                    for (int index = 0; index < combo.Items.Count; index++)
+                    {
+                        if (combo.ItemContainerGenerator.ContainerFromIndex(index) is ComboBoxItem item && item.Visibility == Visibility.Visible)
+                        {
+                            combo.SetCurrentValue(Selector.SelectedIndexProperty, index);
+                            combo.IsDropDownOpen = false;
+                            break;
+                        }
+                    }
+                    args.Handled = true;
+                }
+            };
+            search.PreviewKeyDown += key;
 
             EventHandler closed = null;
             closed = (s, args) =>
             {
                 search.TextChanged -= changed;
-                search.RemoveHandler(UIElement.MouseDownEvent, mouse);
-                search.RemoveHandler(UIElement.MouseUpEvent, mouse);
+                combo.RemoveHandler(Keyboard.PreviewGotKeyboardFocusEvent, focus);
+                search.PreviewKeyDown -= key;
                 combo.ItemContainerGenerator.StatusChanged -= generated;
                 combo.DropDownClosed -= closed;
                 FilterItems(combo, string.Empty);
@@ -66,7 +98,10 @@ namespace Lexplosion.UI.WPF.Controls
             combo.Dispatcher.BeginInvoke(DispatcherPriority.ContextIdle, new Action(() =>
             {
                 if (combo.IsDropDownOpen)
+                {
                     Keyboard.Focus(search);
+                    scroll?.ScrollToTop();
+                }
             }));
         }
 

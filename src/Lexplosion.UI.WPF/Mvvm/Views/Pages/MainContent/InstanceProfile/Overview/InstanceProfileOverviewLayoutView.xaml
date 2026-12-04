@@ -35,6 +35,7 @@
             BorderThickness="0,0,0,1"
             ItemsSource="{Binding Tabs}"
             ContentAnimation="None"
+            KeepContentAlive="True"
             TabPanelPadding="45,16,70,0"
 >
             <controls:UIUnderlineTabControl.ItemContainerStyle>

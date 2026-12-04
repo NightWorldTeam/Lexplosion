@@ -121,7 +121,7 @@
                         </StackPanel>
                     </DockPanel>
 
-                    <Border Grid.Row="1" BorderThickness="0,1,0,1" BorderBrush="{DynamicResource SeparateSolidColorBrush}">
+                    <Border Grid.Row="1" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource SeparateSolidColorBrush}">
                         <Grid>
                             <ScrollViewer x:Name="CustomPanel" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                                 <StackPanel Margin="12">

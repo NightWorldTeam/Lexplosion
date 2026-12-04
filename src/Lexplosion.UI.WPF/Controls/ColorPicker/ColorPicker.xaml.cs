@@ -338,7 +338,7 @@ namespace Lexplosion.UI.WPF.Controls
 
             CustomPanel.Visibility = Visibility.Collapsed;
             LibraryPanel.Visibility = Visibility.Visible;
-            EditorActions.Visibility = Visibility.Hidden;
+            EditorActions.Visibility = Visibility.Collapsed;
             AnimatePanel(LibraryPanel);
             LibraryTab.SetResourceReference(BackgroundProperty, "PrimarySolidColorBrush");
             CustomTab.Background = Brushes.Transparent;
@@ -366,7 +366,7 @@ namespace Lexplosion.UI.WPF.Controls
             if (sender is FrameworkElement element && element.DataContext is ActivityColor color)
             {
                 SetDraft(color.Brush.Color);
-                ApplyColor(sender, e);
+                SetCurrentValue(SelectedColorProperty, color.Brush.Color);
             }
         }
 

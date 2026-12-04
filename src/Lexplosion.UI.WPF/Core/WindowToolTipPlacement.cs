@@ -58,12 +58,11 @@ namespace Lexplosion.UI.WPF.Core
             if (scale <= 0)
                 return;
 
-            double below = (bounds.Bottom - target.Height) / scale - 4;
-            double above = -bounds.Top / scale - 4;
-            double desired = child.DesiredSize.Height;
-            bool openAbove = desired > below && above > below;
+            double below = (bounds.Bottom - target.Height) / scale - 2;
+            double above = -bounds.Top / scale - 2;
+            bool openAbove = below < 96 && above > below;
             popup.SetCurrentValue(Popup.PlacementProperty, openAbove ? PlacementMode.Top : PlacementMode.Bottom);
-            popup.SetCurrentValue(Popup.VerticalOffsetProperty, openAbove ? -4d : 4d);
+            popup.SetCurrentValue(Popup.VerticalOffsetProperty, openAbove ? -2d : 2d);
             child.SetCurrentValue(FrameworkElement.MaxHeightProperty,
                 Math.Max(0, Math.Min(combo.MaxDropDownHeight, openAbove ? above : below)));
         }

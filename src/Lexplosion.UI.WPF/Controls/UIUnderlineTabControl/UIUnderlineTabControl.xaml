@@ -117,13 +117,22 @@
                             KeyboardNavigation.DirectionalNavigation="Contained"
                             KeyboardNavigation.TabIndex="2"
                             KeyboardNavigation.TabNavigation="Local">
-                            <local:AnimatedContentControl x:Name="PART_AnimatedContent"
-                                                          AutomationProperties.AutomationId="qa.content.tab"
-                                                          AnimationType="{TemplateBinding EffectiveContentAnimation}"
-                                                          Content="{TemplateBinding DisplayedContent}" />
+                            <Grid>
+                                <local:AnimatedContentControl x:Name="PART_AnimatedContent"
+                                                              AutomationProperties.AutomationId="qa.content.tab"
+                                                              AnimationType="{TemplateBinding EffectiveContentAnimation}" />
+                                <Grid x:Name="PART_CachedContent" Visibility="Collapsed" />
+                            </Grid>
                         </Border>
                     </Grid>
                     <ControlTemplate.Triggers>
+                        <Trigger Property="KeepContentAlive" Value="False">
+                            <Setter TargetName="PART_AnimatedContent" Property="Content" Value="{Binding DisplayedContent, RelativeSource={RelativeSource TemplatedParent}}" />
+                        </Trigger>
+                        <Trigger Property="KeepContentAlive" Value="True">
+                            <Setter TargetName="PART_AnimatedContent" Property="Visibility" Value="Collapsed" />
+                            <Setter TargetName="PART_CachedContent" Property="Visibility" Value="Visible" />
+                        </Trigger>
                         <Trigger Property="EnableAnimations" Value="False">
                             <Setter TargetName="PART_AnimatedContent" Property="AnimationType" Value="None" />
                         </Trigger>

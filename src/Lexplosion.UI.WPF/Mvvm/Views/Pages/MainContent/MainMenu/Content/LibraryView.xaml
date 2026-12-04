@@ -331,7 +331,7 @@
 
                         <!--  Source  -->
 
-                        <Border BorderBrush="{DynamicResource SeparateSolidColorBrush}" BorderThickness="0,0,1,1">
+                        <Border VerticalAlignment="Top" BorderBrush="{DynamicResource SeparateSolidColorBrush}" BorderThickness="0,0,1,1">
                             <Grid Margin="8">
 
                                 <Grid.RowDefinitions>
@@ -479,6 +479,7 @@
                         <!--  Version  -->
                         <Border
                             Grid.Row="2"
+                            VerticalAlignment="Top"
                             BorderBrush="{DynamicResource SeparateSolidColorBrush}"
                             BorderThickness="0,0,1,0">
                             <Grid Grid.Row="2" Margin="8">
@@ -543,7 +544,7 @@
                                 <!--  categories list  -->
 
                                 <!--  selected categories  -->
-                                <ScrollViewer Grid.Row="1" MaxHeight="220" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                                <ScrollViewer Grid.Row="1" MaxHeight="148" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                                     <ItemsControl ItemsSource="{Binding Model.FilterPanel.AvailableCategories}">
                                         <ItemsControl.ItemsPanel>
                                             <ItemsPanelTemplate>

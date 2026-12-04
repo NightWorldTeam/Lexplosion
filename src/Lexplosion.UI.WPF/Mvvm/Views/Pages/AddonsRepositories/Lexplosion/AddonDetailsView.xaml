@@ -259,6 +259,7 @@
                         Background="{DynamicResource PageSolidColorBrush}"
                         BorderBrush="{DynamicResource SeparateSolidColorBrush}"
                         EnableAnimations="False"
+                        KeepContentAlive="True"
                         ItemContainerStyle="{StaticResource UITabItem}"
                         TabPanelPadding="{Binding ActualWidth, ElementName=AddonDetailsRoot, Converter={StaticResource ContentInset}}"
                         SelectedIndex="{Binding Model.SelectedTabIndex, Mode=TwoWay}">
