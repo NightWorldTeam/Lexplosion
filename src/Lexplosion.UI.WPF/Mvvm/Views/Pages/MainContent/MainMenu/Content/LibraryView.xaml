@@ -323,193 +323,185 @@
                             <ColumnDefinition Width="*" />
                         </Grid.ColumnDefinitions>
 
-                        <Grid.RowDefinitions>
-                            <RowDefinition Height="Auto" />
-                            <RowDefinition Height="Auto" />
-                            <RowDefinition Height="Auto" />
-                        </Grid.RowDefinitions>
+                        <StackPanel Grid.Column="0" VerticalAlignment="Top">
+                            <!--  Source  -->
 
-                        <!--  Source  -->
+                            <Border BorderBrush="{DynamicResource SeparateSolidColorBrush}" BorderThickness="0,0,1,1">
+                                <Grid Margin="8">
 
-                        <Border VerticalAlignment="Top" BorderBrush="{DynamicResource SeparateSolidColorBrush}" BorderThickness="0,0,1,1">
-                            <Grid Margin="8">
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                    </Grid.RowDefinitions>
 
-                                <Grid.RowDefinitions>
-                                    <RowDefinition Height="Auto" />
-                                    <RowDefinition Height="Auto" />
-                                </Grid.RowDefinitions>
+                                    <Grid Margin="0,0,0,8">
+                                        <TextBlock
+                                            FontSize="14"
+                                            FontWeight="Medium"
+                                            Foreground="{DynamicResource PrimaryForegroundSolidColorBrush}"
+                                            Text="{DynamicResource Source}" />
+                                        <TextBlock
+                                            HorizontalAlignment="Right"
+                                            extensions:TextBlockExtensions.TextByKey="{Binding Model.FilterPanel.SelectedSource.TranslateKey}"
+                                            FontSize="14"
+                                            Foreground="{DynamicResource PrimaryForegroundSolidColorBrush}" />
+                                    </Grid>
 
-                                <Grid Margin="0,0,0,8">
-                                    <TextBlock
-                                        FontSize="14"
-                                        FontWeight="Medium"
-                                        Foreground="{DynamicResource PrimaryForegroundSolidColorBrush}"
-                                        Text="{DynamicResource Source}" />
-                                    <TextBlock
-                                        HorizontalAlignment="Right"
-                                        extensions:TextBlockExtensions.TextByKey="{Binding Model.FilterPanel.SelectedSource.TranslateKey}"
-                                        FontSize="14"
-                                        Foreground="{DynamicResource PrimaryForegroundSolidColorBrush}" />
+                                    <Border
+                                        Grid.Row="1"
+                                        Background="{DynamicResource SecondarySolidColorBrush}"
+                                        BorderBrush="{DynamicResource SeparateSolidColorBrush}"
+                                        BorderThickness="1"
+                                        CornerRadius="5">
+
+                                        <ItemsControl>
+                                            <ItemsControl.ItemsPanel>
+                                                <ItemsPanelTemplate>
+                                                    <WrapPanel IsItemsHost="True" />
+                                                </ItemsPanelTemplate>
+                                            </ItemsControl.ItemsPanel>
+
+                                            <ItemsControl.Resources>
+                                                <CollectionViewSource x:Key="InstanceCollectionSource" Source="{Binding Model.FilterPanel.Sources}" />
+                                            </ItemsControl.Resources>
+
+                                            <ItemsControl.ItemsSource>
+                                                <CompositeCollection>
+
+                                                    <RadioButton
+                                                        Command="{Binding SelectSourceCommand}"
+                                                        CommandParameter="{Binding Model.FilterPanel.NoneSource}"
+                                                        Content="FilterNone"
+                                                        GroupName="LibraryInstanceSource"
+                                                        IsChecked="True"
+                                                        Style="{StaticResource FilterIconRadioButton}" />
+
+                                                    <CollectionContainer Collection="{Binding Source={StaticResource InstanceCollectionSource}}" />
+
+                                                </CompositeCollection>
+                                            </ItemsControl.ItemsSource>
+                                        </ItemsControl>
+                                    </Border>
                                 </Grid>
+                            </Border>
 
-                                <Border
-                                    Grid.Row="1"
-                                    Background="{DynamicResource SecondarySolidColorBrush}"
-                                    BorderBrush="{DynamicResource SeparateSolidColorBrush}"
-                                    BorderThickness="1"
-                                    CornerRadius="5">
+                            <!--  Sorting  -->
+                            <Border
+                                BorderBrush="{DynamicResource SeparateSolidColorBrush}"
+                                BorderThickness="0,0,1,1"
+                                Visibility="Collapsed">
+                                <Grid Margin="8">
 
-                                    <ItemsControl>
-                                        <ItemsControl.ItemsPanel>
-                                            <ItemsPanelTemplate>
-                                                <WrapPanel IsItemsHost="True" />
-                                            </ItemsPanelTemplate>
-                                        </ItemsControl.ItemsPanel>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                    </Grid.RowDefinitions>
 
-                                        <ItemsControl.Resources>
-                                            <CollectionViewSource x:Key="InstanceCollectionSource" Source="{Binding Model.FilterPanel.Sources}" />
-                                        </ItemsControl.Resources>
+                                    <Grid Margin="0,0,0,8">
+                                        <TextBlock
+                                            FontSize="14"
+                                            FontWeight="Medium"
+                                            Foreground="{DynamicResource PrimaryForegroundSolidColorBrush}"
+                                            Text="Sorting" />
+                                        <TextBlock
+                                            HorizontalAlignment="Right"
+                                            FontSize="14"
+                                            Foreground="{DynamicResource PrimaryForegroundSolidColorBrush}"
+                                            Text="Popularity" />
+                                    </Grid>
 
-                                        <ItemsControl.ItemsSource>
-                                            <CompositeCollection>
-
-                                                <RadioButton
-                                                    Command="{Binding SelectSourceCommand}"
-                                                    CommandParameter="{Binding Model.FilterPanel.NoneSource}"
-                                                    Content="FilterNone"
-                                                    GroupName="LibraryInstanceSource"
-                                                    IsChecked="True"
-                                                    Style="{StaticResource FilterIconRadioButton}" />
-
-                                                <CollectionContainer Collection="{Binding Source={StaticResource InstanceCollectionSource}}" />
-
-                                            </CompositeCollection>
-                                        </ItemsControl.ItemsSource>
-                                    </ItemsControl>
-                                </Border>
-                            </Grid>
-                        </Border>
-
-                        <!--  Sorting  -->
-                        <Border
-                            Grid.Row="1"
-                            BorderBrush="{DynamicResource SeparateSolidColorBrush}"
-                            BorderThickness="0,0,1,1"
-                            Visibility="Collapsed">
-                            <Grid Margin="8">
-
-                                <Grid.RowDefinitions>
-                                    <RowDefinition Height="Auto" />
-                                    <RowDefinition Height="Auto" />
-                                </Grid.RowDefinitions>
-
-                                <Grid Margin="0,0,0,8">
-                                    <TextBlock
-                                        FontSize="14"
-                                        FontWeight="Medium"
-                                        Foreground="{DynamicResource PrimaryForegroundSolidColorBrush}"
-                                        Text="Sorting" />
-                                    <TextBlock
-                                        HorizontalAlignment="Right"
-                                        FontSize="14"
-                                        Foreground="{DynamicResource PrimaryForegroundSolidColorBrush}"
-                                        Text="Popularity" />
+                                    <Border
+                                        Grid.Row="1"
+                                        Background="{DynamicResource SecondarySolidColorBrush}"
+                                        BorderBrush="{DynamicResource SeparateSolidColorBrush}"
+                                        BorderThickness="1"
+                                        CornerRadius="5">
+                                        <WrapPanel Height="35" Orientation="Horizontal">
+                                            <Border
+                                                Width="32"
+                                                Height="32"
+                                                Padding="4"
+                                                Background="{DynamicResource ActivitySolidColorBrush}"
+                                                CornerRadius="5">
+                                                <Viewbox Height="10" HorizontalAlignment="Center">
+                                                    <Path
+                                                        extensions:PathExtensions.StringKeyData="PDClock"
+                                                        Fill="{DynamicResource PrimarySolidColorBrush}"
+                                                        Stretch="Fill" />
+                                                </Viewbox>
+                                            </Border>
+                                            <Border
+                                                Width="32"
+                                                Height="32"
+                                                Padding="4"
+                                                Background="Transparent"
+                                                CornerRadius="5">
+                                                <Viewbox Height="19" HorizontalAlignment="Center">
+                                                    <Path
+                                                        extensions:PathExtensions.StringKeyData="Modrinth"
+                                                        Fill="{DynamicResource PrimaryForegroundSolidColorBrush}"
+                                                        Stretch="Fill" />
+                                                </Viewbox>
+                                            </Border>
+                                            <Border
+                                                Width="32"
+                                                Height="32"
+                                                Padding="4"
+                                                Background="Transparent"
+                                                CornerRadius="5">
+                                                <Viewbox Height="20" HorizontalAlignment="Center">
+                                                    <Path
+                                                        extensions:PathExtensions.StringKeyData="PDAZ"
+                                                        Fill="{DynamicResource PrimaryForegroundSolidColorBrush}"
+                                                        Stretch="Fill"
+                                                        StrokeThickness="1" />
+                                                </Viewbox>
+                                            </Border>
+                                            <Border
+                                                Width="32"
+                                                Height="32"
+                                                Padding="4"
+                                                Background="Transparent"
+                                                CornerRadius="5">
+                                                <TextBlock Text="&#xf15d;" />
+                                            </Border>
+                                        </WrapPanel>
+                                    </Border>
                                 </Grid>
+                            </Border>
 
-                                <Border
-                                    Grid.Row="1"
-                                    Background="{DynamicResource SecondarySolidColorBrush}"
-                                    BorderBrush="{DynamicResource SeparateSolidColorBrush}"
-                                    BorderThickness="1"
-                                    CornerRadius="5">
-                                    <WrapPanel Height="35" Orientation="Horizontal">
-                                        <Border
-                                            Width="32"
-                                            Height="32"
-                                            Padding="4"
-                                            Background="{DynamicResource ActivitySolidColorBrush}"
-                                            CornerRadius="5">
-                                            <Viewbox Height="10" HorizontalAlignment="Center">
-                                                <Path
-                                                    extensions:PathExtensions.StringKeyData="PDClock"
-                                                    Fill="{DynamicResource PrimarySolidColorBrush}"
-                                                    Stretch="Fill" />
-                                            </Viewbox>
-                                        </Border>
-                                        <Border
-                                            Width="32"
-                                            Height="32"
-                                            Padding="4"
-                                            Background="Transparent"
-                                            CornerRadius="5">
-                                            <Viewbox Height="19" HorizontalAlignment="Center">
-                                                <Path
-                                                    extensions:PathExtensions.StringKeyData="Modrinth"
-                                                    Fill="{DynamicResource PrimaryForegroundSolidColorBrush}"
-                                                    Stretch="Fill" />
-                                            </Viewbox>
-                                        </Border>
-                                        <Border
-                                            Width="32"
-                                            Height="32"
-                                            Padding="4"
-                                            Background="Transparent"
-                                            CornerRadius="5">
-                                            <Viewbox Height="20" HorizontalAlignment="Center">
-                                                <Path
-                                                    extensions:PathExtensions.StringKeyData="PDAZ"
-                                                    Fill="{DynamicResource PrimaryForegroundSolidColorBrush}"
-                                                    Stretch="Fill"
-                                                    StrokeThickness="1" />
-                                            </Viewbox>
-                                        </Border>
-                                        <Border
-                                            Width="32"
-                                            Height="32"
-                                            Padding="4"
-                                            Background="Transparent"
-                                            CornerRadius="5">
-                                            <TextBlock Text="&#xf15d;" />
-                                        </Border>
-                                    </WrapPanel>
-                                </Border>
-                            </Grid>
-                        </Border>
+                            <!--  Version  -->
+                            <Border
+                                BorderBrush="{DynamicResource SeparateSolidColorBrush}"
+                                BorderThickness="0,0,1,0">
+                                <Grid Margin="8">
 
-                        <!--  Version  -->
-                        <Border
-                            Grid.Row="2"
-                            VerticalAlignment="Top"
-                            BorderBrush="{DynamicResource SeparateSolidColorBrush}"
-                            BorderThickness="0,0,1,0">
-                            <Grid Grid.Row="2" Margin="8">
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                    </Grid.RowDefinitions>
 
-                                <Grid.RowDefinitions>
-                                    <RowDefinition Height="Auto" />
-                                    <RowDefinition Height="Auto" />
-                                </Grid.RowDefinitions>
+                                    <Grid Margin="0,0,0,8">
+                                        <TextBlock
+                                            FontSize="14"
+                                            FontWeight="Medium"
+                                            Foreground="{DynamicResource PrimaryForegroundSolidColorBrush}"
+                                            Text="{DynamicResource Version}" />
+                                    </Grid>
 
-                                <Grid Margin="0,0,0,8">
-                                    <TextBlock
-                                        FontSize="14"
-                                        FontWeight="Medium"
-                                        Foreground="{DynamicResource PrimaryForegroundSolidColorBrush}"
-                                        Text="{DynamicResource Version}" />
+
+                                    <ComboBox
+                                        Grid.Row="1"
+                                        controls:AdvancedComboBox.IsSearchEnabled="True"
+                                        ItemsSource="{Binding Model.FilterPanel.Versions}"
+                                        SelectedIndex="{Binding Model.FilterPanel.SelectedIndex, UpdateSourceTrigger=PropertyChanged}"
+                                        SelectedValue="{Binding Model.FilterPanel.SelectedVersion, UpdateSourceTrigger=PropertyChanged}" />
                                 </Grid>
-
-
-                                <ComboBox
-                                    Grid.Row="1"
-                                    controls:AdvancedComboBox.IsSearchEnabled="True"
-                                    ItemsSource="{Binding Model.FilterPanel.Versions}"
-                                    SelectedIndex="{Binding Model.FilterPanel.SelectedIndex, UpdateSourceTrigger=PropertyChanged}"
-                                    SelectedValue="{Binding Model.FilterPanel.SelectedVersion, UpdateSourceTrigger=PropertyChanged}" />
-                            </Grid>
-                        </Border>
+                            </Border>
+                        </StackPanel>
 
                         <!--  Categories  -->
                         <Grid
-                            Grid.RowSpan="3"
                             Grid.Column="1"
                             Margin="8">
 
@@ -544,7 +536,7 @@
                                 <!--  categories list  -->
 
                                 <!--  selected categories  -->
-                                <ScrollViewer Grid.Row="1" MaxHeight="148" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                                <ScrollViewer Grid.Row="1" MaxHeight="128" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                                     <ItemsControl ItemsSource="{Binding Model.FilterPanel.AvailableCategories}">
                                         <ItemsControl.ItemsPanel>
                                             <ItemsPanelTemplate>
