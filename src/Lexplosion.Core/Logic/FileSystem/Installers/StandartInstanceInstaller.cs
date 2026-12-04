@@ -189,16 +189,10 @@ namespace Lexplosion.Logic.FileSystem.Installers
 		{
 			try
 			{
-				//удаляем старые файлы
-				if (localFiles.Files != null)
-				{
-					foreach (string file in localFiles.Files)
-					{
-						withDirectory.DelFile(withDirectory.InstancesPath + instanceId + file);
-					}
-				}
-
+				cancelToken.ThrowIfCancellationRequested();
 				ArchiveHadnle(_extractedFilesDir + "dataDownload/", out List<string> files);
+				// Не очищаем старые файлы, пока новые не перенесены.
+				RemoveObsoleteInstanceFiles(withDirectory.GetInstancePath(instanceId), localFiles.Files, files, cancelToken);
 				localFiles.Files = files;
 
 				try

@@ -62,7 +62,7 @@ namespace Lexplosion.Logic.FileSystem.Installers
 				if (Path.GetFileName(path) != "manifest.json")
 				{
 					string destPath = path.Replace(sourcePath, destinationPath);
-					File.Copy(path, destPath, true);
+					WithDirectory.ReplaceDownloadedFile(path, destPath);
 					files.Add(path.Replace(sourcePath, "/").Replace("\\", "/"));
 				}
 			}

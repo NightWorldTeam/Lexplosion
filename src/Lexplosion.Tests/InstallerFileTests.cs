@@ -1,5 +1,7 @@
 using System;
 using System.IO;
+using System.Threading;
+using Lexplosion.Logic.FileSystem.Installers;
 using Lexplosion.Logic.FileSystem;
 using NUnit.Framework;
 
@@ -48,6 +50,43 @@ namespace Lexplosion.Tests
 
             Assert.That(File.ReadAllText(destination), Is.EqualTo("old"));
             Assert.That(File.ReadAllText(source), Is.EqualTo("new"));
+        }
+
+        [Test]
+        public void ArchiveCleanupKeepsCurrentFilesAndWorldSaves()
+        {
+            string instance = Path.Combine(_root, "instance");
+            Directory.CreateDirectory(Path.Combine(instance, "mods"));
+            Directory.CreateDirectory(Path.Combine(instance, "saves", "world"));
+            string keep = Path.Combine(instance, "mods", "keep.jar");
+            string obsolete = Path.Combine(instance, "mods", "old.jar");
+            string world = Path.Combine(instance, "saves", "world", "level.dat");
+            string outside = Path.Combine(_root, "other.jar");
+            foreach (string file in new[] { keep, obsolete, world, outside })
+            {
+                File.WriteAllText(file, "data");
+            }
+
+            InstanceInstaller.RemoveObsoleteInstanceFiles(instance,
+                new[] { "/mods/KEEP.jar", "/mods/old.jar", "/saves/world/level.dat", "/../other.jar" },
+                new[] { @"\mods\keep.jar" }, CancellationToken.None);
+
+            Assert.That(File.Exists(keep), Is.True);
+            Assert.That(File.Exists(obsolete), Is.False);
+            Assert.That(File.Exists(world), Is.True);
+            Assert.That(File.Exists(outside), Is.True);
+        }
+
+        [Test]
+        public void CancelledArchiveCleanupPreservesOldFiles()
+        {
+            string old = Path.Combine(_root, "old.jar");
+            File.WriteAllText(old, "old");
+
+            Assert.Throws<OperationCanceledException>(() => InstanceInstaller.RemoveObsoleteInstanceFiles(
+                _root, new[] { "/old.jar" }, Array.Empty<string>(), new CancellationToken(true)));
+
+            Assert.That(File.ReadAllText(old), Is.EqualTo("old"));
         }
 
         [TestCase(false)]

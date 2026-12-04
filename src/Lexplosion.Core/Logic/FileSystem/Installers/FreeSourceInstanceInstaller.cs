@@ -171,17 +171,8 @@ namespace Lexplosion.Logic.FileSystem.Installers
 		{
 			try
 			{
-				//удаляем старые файлы
-				if (localFiles.Files != null)
-				{
-					foreach (string file in localFiles.Files)
-					{
-						withDirectory.DelFile(withDirectory.InstancesPath + instanceId + file);
-						if (cancelToken.IsCancellationRequested) return false;
-					}
-				}
-
-				localFiles.Files = new List<string>();
+				cancelToken.ThrowIfCancellationRequested();
+				var files = new List<string>();
 
 				string unzipFolder = _extractedFilesDir + "dataDownload/";
 				string sourcePath = unzipFolder + "files/";
@@ -200,10 +191,14 @@ namespace Lexplosion.Logic.FileSystem.Installers
 				{
 					if (Path.GetFileName(path) != "manifest.jaon")
 					{
-						File.Copy(path, path.Replace(sourcePath, destinationPath), true);
-						localFiles.Files.Add(path.Replace(sourcePath, "/").Replace("\\", "/"));
+						cancelToken.ThrowIfCancellationRequested();
+						WithDirectory.ReplaceDownloadedFile(path, path.Replace(sourcePath, destinationPath));
+						files.Add(path.Replace(sourcePath, "/").Replace("\\", "/"));
 					}
 				}
+
+				RemoveObsoleteInstanceFiles(destinationPath, localFiles.Files, files, cancelToken);
+				localFiles.Files = files;
 
 				try
 				{

@@ -49,6 +49,45 @@ namespace Lexplosion.Logic.FileSystem.Installers
             webService = services.WebService;
         }
 
+        /// <summary>
+        /// Удаляет только файлы предыдущей версии, которых больше нет в архиве.
+        /// Сохранения миров и пути за пределами сборки не затрагиваются.
+        /// </summary>
+        internal static void RemoveObsoleteInstanceFiles(string instancePath, IEnumerable<string> oldFiles, IEnumerable<string> newFiles, CancellationToken cancelToken)
+        {
+            if (oldFiles == null)
+                return;
+
+            string root = Path.GetFullPath(instancePath).TrimEnd('\\', '/') + Path.DirectorySeparatorChar;
+            var currentFiles = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (string file in newFiles)
+            {
+                currentFiles.Add(file.Replace('\\', '/').TrimStart('/'));
+            }
+
+            foreach (string file in oldFiles)
+            {
+                cancelToken.ThrowIfCancellationRequested();
+                if (string.IsNullOrWhiteSpace(file))
+                    continue;
+
+                string relative = file.Replace('\\', '/').TrimStart('/');
+                string fullPath = Path.GetFullPath(Path.Combine(root, relative));
+                if (!fullPath.StartsWith(root, StringComparison.OrdinalIgnoreCase))
+                {
+                    Runtime.DebugWrite("Пропущен файл за пределами сборки: " + file);
+                    continue;
+                }
+
+                string normalized = fullPath.Substring(root.Length).Replace('\\', '/');
+                if (normalized.StartsWith("saves/", StringComparison.OrdinalIgnoreCase) ||
+                    currentFiles.Contains(normalized))
+                    continue;
+
+                File.Delete(fullPath);
+            }
+        }
+
         public struct Assets
         {
             public struct AssetFile

@@ -53,7 +53,7 @@ namespace Lexplosion.Logic.FileSystem.Installers
 
 				foreach (string newPath in Directory.GetFiles(sourcePath, "*.*", SearchOption.AllDirectories))
 				{
-					File.Copy(newPath, newPath.Replace(sourcePath, destinationPath), true);
+					WithDirectory.ReplaceDownloadedFile(newPath, newPath.Replace(sourcePath, destinationPath));
 					files.Add(newPath.Replace(sourcePath, "/").Replace("\\", "/"));
 				}
 			}
