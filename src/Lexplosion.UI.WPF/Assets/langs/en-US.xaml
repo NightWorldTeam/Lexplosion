@@ -772,6 +772,7 @@
     <!--  region Library  -->
 
 
+    <s:String x:Key="InstanceOperationUnavailable">The instance operation is unavailable. Wait for the current operation to finish and try again.</s:String>
     <s:String x:Key="DeletingInstance">Deleting instance</s:String>
     <s:String x:Key="DeletingInstanceDescription">
         Do you really want to delete instance: {0}?

@@ -772,6 +772,7 @@
     <!--  region Library  -->
 
 
+    <s:String x:Key="InstanceOperationUnavailable">Операция со сборкой недоступна. Дождитесь завершения текущей операции и повторите попытку.</s:String>
     <s:String x:Key="DeletingInstance">Удаление сборки</s:String>
     <s:String x:Key="DeletingInstanceDescription">
         Вы действительно хотите удалить сборку: {0}?

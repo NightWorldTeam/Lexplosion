@@ -488,12 +488,33 @@ namespace Lexplosion.Logic.Management.Instances
 		/// </summary>
 		public void DeleteFromLibrary(InstanceClient client)
 		{
+			TryDeleteFromLibrary(client);
+		}
+
+		public bool TryDeleteFromLibrary(InstanceClient client)
+		{
+			if (!client.TryBeginOperation())
+				return false;
+
+			try
+			{
+				return DeleteFromLibraryCore(client);
+			}
+			finally
+			{
+				client.EndOperation();
+			}
+		}
+
+		// Вызывается также рабочим потоком копирования после отмены его собственной операции.
+		private bool DeleteFromLibraryCore(InstanceClient client)
+		{
 			// Устаревший экземпляр клиента не должен удалять другую сборку с тем же идентификатором.
 			if (client.LocalId == null || !_installedInstances.TryGetValue(client.LocalId, out var registered) || !ReferenceEquals(client, registered))
-				return;
+				return false;
 
 			if (!((ICollection<KeyValuePair<string, InstanceClient>>)_installedInstances).Remove(new KeyValuePair<string, InstanceClient>(client.LocalId, client)))
-				return;
+				return false;
 			if (client.ExternalId != null)
 			{
 				_idsPairs.Remove(client.ExternalId);
@@ -507,6 +528,7 @@ namespace Lexplosion.Logic.Management.Instances
 			client.DeleteLocalStruct();
 			SaveAllGroups();
 			SaveInstalledInstancesList();
+			return true;
 		}
 
 		private string GenerateInstanceId(string clientName)
@@ -777,6 +799,8 @@ namespace Lexplosion.Logic.Management.Instances
 			newClient.IsInstalled = client.IsInstalled;
 			newClient.DeployLocally(baseData.Modloader, baseData.IsNwClient, null, baseData.ModloaderVersion, baseData.OptifineVersion, false);
 
+			// Копия ещё создаётся: её нельзя запустить или удалить как готовую сборку.
+			newClient.State = StateType.DownloadPrepare;
 			_installedInstances[id] = newClient;
 			AddToDefaultGroup(newClient);
 			SaveInstalledInstancesList();
@@ -786,8 +810,6 @@ namespace Lexplosion.Logic.Management.Instances
 				var result = InstanceInit.Successful;
 				try
 				{
-					newClient.State = StateType.DownloadPrepare;
-
 					WithDirectory directoryService = _services.DirectoryService;
 					string from = directoryService.GetInstancePath(client.LocalId);
 					string to = directoryService.GetInstancePath(newClient.LocalId);
@@ -798,7 +820,7 @@ namespace Lexplosion.Logic.Management.Instances
 						{
 							result = InstanceInit.IsCancelled;
 							newClient.State = StateType.DownloadInCancellation;
-							DeleteFromLibrary(newClient);
+							DeleteFromLibraryCore(newClient);
 							return;
 						}
 
@@ -818,7 +840,7 @@ namespace Lexplosion.Logic.Management.Instances
 						{
 							result = InstanceInit.IsCancelled;
 							newClient.State = StateType.DownloadInCancellation;
-							DeleteFromLibrary(newClient);
+							DeleteFromLibraryCore(newClient);
 							return;
 						}
 
@@ -875,6 +897,8 @@ namespace Lexplosion.Logic.Management.Instances
 			newClient.IsInstalled = client.IsInstalled;
 			newClient.DeployLocally(clientType, baseData.IsNwClient, null, modloaderVersion, baseData.OptifineVersion, false);
 
+			// Копия ещё создаётся: её нельзя запустить или удалить как готовую сборку.
+			newClient.State = StateType.DownloadPrepare;
 			_installedInstances[id] = newClient;
 			AddToDefaultGroup(newClient);
 			SaveInstalledInstancesList();
@@ -884,8 +908,6 @@ namespace Lexplosion.Logic.Management.Instances
 				var initRes = InstanceInit.Successful;
 				try
 				{
-					newClient.State = StateType.DownloadPrepare;
-
 					WithDirectory directoryService = _services.DirectoryService;
 
 					string from = directoryService.GetInstancePath(client.LocalId);
@@ -904,7 +926,7 @@ namespace Lexplosion.Logic.Management.Instances
 						{
 							initRes = InstanceInit.IsCancelled;
 							newClient.State = StateType.DownloadInCancellation;
-							DeleteFromLibrary(newClient);
+							DeleteFromLibraryCore(newClient);
 							return;
 						}
 
@@ -924,7 +946,7 @@ namespace Lexplosion.Logic.Management.Instances
 						{
 							initRes = InstanceInit.IsCancelled;
 							newClient.State = StateType.DownloadInCancellation;
-							DeleteFromLibrary(newClient);
+							DeleteFromLibraryCore(newClient);
 							return;
 						}
 
@@ -976,7 +998,7 @@ namespace Lexplosion.Logic.Management.Instances
 						{
 							initRes = InstanceInit.IsCancelled;
 							newClient.State = StateType.DownloadInCancellation;
-							DeleteFromLibrary(newClient);
+							DeleteFromLibraryCore(newClient);
 							return;
 						}
 

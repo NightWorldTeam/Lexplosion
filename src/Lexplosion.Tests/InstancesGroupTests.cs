@@ -77,6 +77,54 @@ namespace Lexplosion.Tests
             Assert.That(group.BuildInstalledInstanceGroup().InstancesIds, Is.EqualTo(new[] { clients[2].LocalId }));
         }
 
+        [Test]
+        public void ActiveOperationRejectsConcurrentUpdateAndRun()
+        {
+            var client = CreateClients()[0];
+            client.CreatedLocally = true;
+
+            Assert.That(client.TryBeginOperation(), Is.True);
+            try
+            {
+                Assert.That(client.TryBeginOperation(), Is.False);
+                Assert.That(client.Update().State, Is.Not.EqualTo(InstanceInit.Successful));
+                Assert.That(client.Run().RunResult, Is.False);
+            }
+            finally
+            {
+                client.EndOperation();
+            }
+
+            Assert.That(client.TryBeginOperation(), Is.True);
+            client.EndOperation();
+        }
+
+        [TestCase(StateType.DownloadPrepare)]
+        [TestCase(StateType.GameRunning)]
+        public void BusyClientRejectsNewOperation(StateType state)
+        {
+            var client = CreateClients()[0];
+            client.CreatedLocally = true;
+            client.State = state;
+
+            Assert.That(client.TryBeginOperation(), Is.False);
+
+            client.State = StateType.Default;
+            Assert.That(client.TryBeginOperation(), Is.True);
+            client.EndOperation();
+        }
+
+        [Test]
+        public void IncompleteOrDeletedClientCannotStartOperation()
+        {
+            var client = CreateClients()[0];
+            Assert.That(client.TryBeginOperation(), Is.False);
+
+            client.CreatedLocally = true;
+            client.IsComplete = false;
+            Assert.That(client.TryBeginOperation(), Is.False);
+        }
+
         private static InstanceClient[] CreateClients()
         {
             var source = new LocalSource(null);
