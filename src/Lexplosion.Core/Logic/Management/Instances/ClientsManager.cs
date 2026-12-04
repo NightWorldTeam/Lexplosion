@@ -583,7 +583,7 @@ namespace Lexplosion.Logic.Management.Instances
 				client.CompleteInitialization(importRes);
 				client.DeleteLocalStruct();
 
-				importData.ResultHandler(new ClientInitResult(res, errors));
+				importData.ResultHandler(new ClientInitResult(importRes, errors));
 				client.State = StateType.Default;
 
 				return;
