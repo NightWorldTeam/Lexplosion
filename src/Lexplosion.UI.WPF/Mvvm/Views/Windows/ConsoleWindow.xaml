@@ -256,16 +256,16 @@
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
                         <ListBox
-                        x:Name="LogsContainer"
-                        PreviewMouseWheel="OnLogMouseWheel"
-                        ScrollViewer.VerticalScrollBarVisibility="Hidden"
-                        ItemContainerStyle="{StaticResource DefaultListBoxItem}"
-                        KeyDown="LogsContainer_KeyDown"
-                        SelectionMode="Extended"
-                        Style="{StaticResource TransparentListBox}"
-                        VirtualizingPanel.CacheLength="0.5,0.5"
-                        VirtualizingPanel.CacheLengthUnit="Page"
-                        VirtualizingPanel.ScrollUnit="Item" />
+                            x:Name="LogsContainer"
+                            PreviewMouseWheel="OnLogMouseWheel"
+                            ScrollViewer.VerticalScrollBarVisibility="Hidden"
+                            ItemContainerStyle="{StaticResource DefaultListBoxItem}"
+                            KeyDown="LogsContainer_KeyDown"
+                            SelectionMode="Extended"
+                            Style="{StaticResource TransparentListBox}"
+                            VirtualizingPanel.CacheLength="0.5,0.5"
+                            VirtualizingPanel.CacheLengthUnit="Page"
+                            VirtualizingPanel.ScrollUnit="Pixel" />
                         <ScrollBar x:Name="HistoryScrollBar" Grid.Column="1" Orientation="Vertical"
                                    SmallChange="3" ValueChanged="HistoryScrollBar_ValueChanged" />
                     </Grid>

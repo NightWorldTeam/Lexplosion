@@ -31,7 +31,11 @@ namespace Lexplosion.UI.WPF.Mvvm.Views.Windows
         private string _query = string.Empty;
         private ConsoleSearchIndex _searchIndex;
         private ScrollViewer _logScrollViewer;
+        private ScrollContentPresenter _logViewport;
+        private VirtualizingStackPanel _logPanel;
         private long _position;
+        private double _rowOffset;
+        private int _visibleRows = 1;
         private bool _updatingScrollBar;
         private long AvailableRows => _query.Length == 0 ? _store?.Count ?? 0 : _searchIndex?.Count ?? 0;
         private bool _follow = true;
@@ -155,11 +159,12 @@ namespace Lexplosion.UI.WPF.Mvvm.Views.Windows
             ReleaseSession();
         }
 
-        private void RequestPosition(long position, bool follow)
+        private void RequestPosition(long position, bool follow, double rowOffset = 0)
         {
             _generation++;
             _readCancellation?.Cancel();
             _position = Math.Max(0, position);
+            _rowOffset = rowOffset;
             _follow = follow;
             _refreshPending = true;
         }
@@ -218,13 +223,16 @@ namespace Lexplosion.UI.WPF.Mvvm.Views.Windows
                 long position = _follow ? Math.Max(0, count - 1) : Math.Min(_position, Math.Max(0, count - 1));
                 long start = Math.Max(0, Math.Min(position - ConsoleLogStore.PageSize / 2, count - ConsoleLogStore.PageSize));
 
-                if (requested && _page != null && position >= _page.Start && position < _page.End &&
-                    start == _page.Start && _page.Total == count)
+                if (requested && _page != null && _page.Total == count &&
+                    position >= _page.Start && position < _page.End &&
+                    (position - _page.Start >= 40 || _page.Start == 0) &&
+                    (_page.End - position >= _visibleRows + 40 || _page.End == count))
                 {
                     _publishingPage = true;
-                    ScrollToPosition(position);
-                    UpdateScrollBar();
-                    await Dispatcher.Yield(DispatcherPriority.Loaded);
+                    await ScrollToPositionAsync(position, generation);
+                    if (generation == _generation && !_closed)
+                        UpdateScrollBar();
+
                     return;
                 }
 
@@ -243,9 +251,9 @@ namespace Lexplosion.UI.WPF.Mvvm.Views.Windows
                 if (_closed || generation != _generation)
                     return;
 
-                ScrollToPosition(position);
-                await Dispatcher.Yield(DispatcherPriority.Loaded);
-                UpdateScrollBar();
+                await ScrollToPositionAsync(position, generation);
+                if (generation == _generation && !_closed)
+                    UpdateScrollBar();
             }
             catch (OperationCanceledException)
             {
@@ -268,35 +276,60 @@ namespace Lexplosion.UI.WPF.Mvvm.Views.Windows
         }
 
         /// <summary>
-        /// Scrolls the small realized window to a logical row, not a pixel estimate
-        /// for the entire history. Native scrolling still handles wrapped lines.
+        /// Restores a logical row and its pixel offset inside the bounded cache.
+        /// Pixel scrolling is necessary for messages taller than the viewport.
         /// </summary>
-        private void ScrollToPosition(long position)
+        private async Task ScrollToPositionAsync(long position, int generation)
         {
             if (_page == null || _page.Rows.Count == 0)
                 return;
 
-            _logScrollViewer ??= FindScrollViewer(LogsContainer);
+            _logScrollViewer ??= FindVisualChild<ScrollViewer>(LogsContainer);
             if (_logScrollViewer == null)
                 return;
 
+            _logViewport ??= FindVisualChild<ScrollContentPresenter>(_logScrollViewer);
+            _logPanel ??= FindVisualChild<VirtualizingStackPanel>(_logScrollViewer);
+
             if (_follow)
+            {
                 _logScrollViewer.ScrollToEnd();
+            }
             else
-                _logScrollViewer.ScrollToVerticalOffset(Math.Max(0, position - _page.Start));
+            {
+                int index = (int)Math.Max(0, Math.Min(position - _page.Start, _page.Rows.Count - 1));
+                LogsContainer.ScrollIntoView(_page.Rows[index]);
+                await Dispatcher.Yield(DispatcherPriority.Loaded);
+
+                if (_closed || generation != _generation)
+                    return;
+
+                if (_logViewport != null && LogsContainer.ItemContainerGenerator.ContainerFromIndex(index) is ListBoxItem item)
+                {
+                    double top = item.TranslatePoint(new Point(), _logViewport).Y;
+                    double offset = Math.Min(_rowOffset, Math.Max(0, item.ActualHeight - 1));
+                    _logScrollViewer.ScrollToVerticalOffset(_logScrollViewer.VerticalOffset + top + offset);
+                }
+            }
+
+            await Dispatcher.Yield(DispatcherPriority.Loaded);
+
+            if (_closed || generation != _generation)
+                return;
 
             _position = position;
+            ReadViewportAnchor();
         }
 
-        private static ScrollViewer FindScrollViewer(DependencyObject parent)
+        private static T FindVisualChild<T>(DependencyObject parent) where T : DependencyObject
         {
             for (int i = 0; i < VisualTreeHelper.GetChildrenCount(parent); i++)
             {
                 var child = VisualTreeHelper.GetChild(parent, i);
-                if (child is ScrollViewer viewer)
-                    return viewer;
+                if (child is T match)
+                    return match;
 
-                var result = FindScrollViewer(child);
+                var result = FindVisualChild<T>(child);
                 if (result != null)
                     return result;
             }
@@ -304,23 +337,71 @@ namespace Lexplosion.UI.WPF.Mvvm.Views.Windows
             return null;
         }
 
+        /// <summary>
+        /// Only inspects realized containers, never every row in the disk history.
+        /// Keeps the exact visible message anchored when the cache window moves.
+        /// </summary>
+        private void ReadViewportAnchor()
+        {
+            if (_page == null || _logViewport == null || _logPanel == null)
+                return;
+
+            int firstIndex = int.MaxValue;
+            int visible = 0;
+            double offset = 0;
+
+            foreach (UIElement child in _logPanel.Children)
+            {
+                if (child is not ListBoxItem item)
+                    continue;
+
+                double top = item.TranslatePoint(new Point(), _logViewport).Y;
+                if (top + item.ActualHeight <= 0 || top >= _logViewport.ActualHeight)
+                    continue;
+
+                int index = LogsContainer.ItemContainerGenerator.IndexFromContainer(item);
+                if (index < 0)
+                    continue;
+
+                visible++;
+                if (index >= firstIndex)
+                    continue;
+
+                firstIndex = index;
+                offset = Math.Max(0, -top);
+            }
+
+            _visibleRows = Math.Max(1, visible);
+            if (firstIndex == int.MaxValue)
+                return;
+
+            _position = _page.Start + firstIndex;
+            _rowOffset = offset;
+        }
+
         private void OnLogScrollChanged(object sender, ScrollChangedEventArgs e)
         {
             if (_publishingPage || _page == null || e.VerticalChange == 0)
                 return;
 
-            long position = _page.Start + (long)e.VerticalOffset;
+            ReadViewportAnchor();
             bool atEnd = e.VerticalOffset >= e.ExtentHeight - e.ViewportHeight - 1;
             _follow = _query.Length == 0 && atEnd && _page.End >= AvailableRows;
-            _position = position;
 
-            // Recenter the bounded window before reaching either edge. Overlap
-            // keeps the current logical row visible when older/newer data arrives.
-            if (!_reading && !_refreshPending &&
-                ((_page.Start > 0 && e.VerticalChange < 0 && e.VerticalOffset < 40) ||
-                (_page.End < AvailableRows && e.VerticalChange > 0 && e.ExtentHeight - e.ViewportHeight - e.VerticalOffset < 40)))
+            // A scroll gesture takes priority over a pending live update.
+            if (_reading)
             {
-                RequestPosition(position, false);
+                _generation++;
+                _readCancellation?.Cancel();
+                _refreshPending = false;
+            }
+
+            // Shift the cache ahead of the local edge, preserving the top row
+            // and its intra-row pixel offset.
+            if ((_page.Start > 0 && e.VerticalChange < 0 && _position - _page.Start < 40) ||
+                (_page.End < AvailableRows && e.VerticalChange > 0 && _page.End - _position < _visibleRows + 40))
+            {
+                RequestPosition(_position, false, _rowOffset);
             }
 
             UpdateScrollBar();
@@ -343,7 +424,7 @@ namespace Lexplosion.UI.WPF.Mvvm.Views.Windows
             }
             else if (e.Delta < 0 && _logScrollViewer.VerticalOffset >= _logScrollViewer.ScrollableHeight && _page.End < AvailableRows)
             {
-                RequestPosition(Math.Min(AvailableRows - 1, _page.Start + (long)_logScrollViewer.VerticalOffset + 3), false);
+                RequestPosition(Math.Min(AvailableRows - 1, _position + 3), false);
                 e.Handled = true;
             }
         }
@@ -354,14 +435,16 @@ namespace Lexplosion.UI.WPF.Mvvm.Views.Windows
             try
             {
                 long count = AvailableRows;
-                double viewport = Math.Max(1, _logScrollViewer?.ViewportHeight ?? 1);
+                int viewport = Math.Max(1, _visibleRows);
                 HistoryScrollBar.ViewportSize = viewport;
                 HistoryScrollBar.LargeChange = viewport;
                 HistoryScrollBar.Maximum = Math.Max(0, count - (long)viewport);
                 HistoryScrollBar.IsEnabled = count > 0;
                 HistoryScrollBar.Value = _follow ? HistoryScrollBar.Maximum : Math.Min(_position, HistoryScrollBar.Maximum);
-                StatusText.Text = count == 0 ? ResourceText("ConsoleNoMatches")
+                string status = count == 0 ? ResourceText("ConsoleNoMatches")
                     : $"{Math.Min(count, (long)HistoryScrollBar.Value + 1):N0} / {count:N0}";
+                if (StatusText.Text != status)
+                    StatusText.Text = status;
             }
             finally
             {
