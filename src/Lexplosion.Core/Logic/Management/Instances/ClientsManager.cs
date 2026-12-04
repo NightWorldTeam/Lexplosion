@@ -801,7 +801,6 @@ namespace Lexplosion.Logic.Management.Instances
 			BaseInstanceData baseData = newClientData ?? client.GetBaseData;
 			newClient.UpdateInfo(null, null, client.Categories, client.Summary, client.Description, client.Author, client.WebsiteUrl);
 			newClient.SetLogo(client.Logo);
-			newClient.IsInstalled = client.IsInstalled;
 			newClient.DeployLocally(baseData.Modloader, baseData.IsNwClient, null, baseData.ModloaderVersion, baseData.OptifineVersion, false);
 
 			// Копия ещё создаётся: её нельзя запустить или удалить как готовую сборку.
@@ -819,55 +818,24 @@ namespace Lexplosion.Logic.Management.Instances
 					string from = directoryService.GetInstancePath(client.LocalId);
 					string to = directoryService.GetInstancePath(newClient.LocalId);
 
-					foreach (string dirPath in Directory.GetDirectories(from, "*", SearchOption.AllDirectories))
-					{
-						if (importData.CancelToken.IsCancellationRequested)
-						{
-							result = InstanceInit.IsCancelled;
-							newClient.State = StateType.DownloadInCancellation;
-							DeleteFromLibraryCore(newClient);
-							return;
-						}
-
-						try
-						{
-							Directory.CreateDirectory(dirPath.Replace(from, to));
-						}
-						catch (Exception ex)
-						{
-							Runtime.DebugWrite("Exception " + ex);
-						}
-					}
-
-					foreach (string sourcePath in Directory.GetFiles(from, "*.*", SearchOption.AllDirectories))
-					{
-						if (importData.CancelToken.IsCancellationRequested)
-						{
-							result = InstanceInit.IsCancelled;
-							newClient.State = StateType.DownloadInCancellation;
-							DeleteFromLibraryCore(newClient);
-							return;
-						}
-
-						string fileName = Path.GetFileName(sourcePath);
-						if (fileName == DataFilesManager.MANIFEST_FILE || fileName == DataFilesManager.MANIFEST_FILE_OLD) continue;
-
-						try
-						{
-							File.Copy(sourcePath, sourcePath.Replace(from, to), true);
-						}
-						catch (Exception ex)
-						{
-							Runtime.DebugWrite("Exception " + ex);
-						}
-					}
+					CopyInstanceFiles(from, to, false, importData.CancelToken);
+					newClient.IsInstalled = client.IsInstalled;
+				}
+				catch (OperationCanceledException) when (importData.CancelToken.IsCancellationRequested)
+				{
+					result = InstanceInit.IsCancelled;
+					newClient.State = StateType.DownloadInCancellation;
+					DeleteFromLibraryCore(newClient);
 				}
 				catch (Exception ex)
 				{
-					Runtime.DebugWrite("Exception " + ex);
+					// Частичная копия остаётся на диске, но не считается установленной.
+					result = InstanceInit.MoveFilesError;
+					Runtime.DebugWrite("Не удалось скопировать сборку " + client.LocalId + ": " + ex);
 				}
 				finally
 				{
+					SaveInstalledInstancesList();
 					newClient.State = StateType.Default;
 					importData.ResultHandler(new ClientInitResult(result));
 				}
@@ -899,7 +867,6 @@ namespace Lexplosion.Logic.Management.Instances
 
 			newClient.UpdateInfo(null, null, client.Categories, client.Summary, client.Description, client.Author, client.WebsiteUrl);
 			newClient.SetLogo(client.Logo);
-			newClient.IsInstalled = client.IsInstalled;
 			newClient.DeployLocally(clientType, baseData.IsNwClient, null, modloaderVersion, baseData.OptifineVersion, false);
 
 			// Копия ещё создаётся: её нельзя запустить или удалить как готовую сборку.
@@ -918,65 +885,7 @@ namespace Lexplosion.Logic.Management.Instances
 					string from = directoryService.GetInstancePath(client.LocalId);
 					string to = directoryService.GetInstancePath(newClient.LocalId);
 
-					var directoriesBlackList = new string[]
-					{
-						$"{from}{AddonsUtils.GetFolderName(AddonType.Mods)}",
-						$"{from}{AddonsUtils.GetFolderName(AddonType.Resourcepacks)}",
-						$"{from}{AddonsUtils.GetFolderName(AddonType.Shaders)}"
-					};
-
-					foreach (string dirPath in Directory.GetDirectories(from, "*", SearchOption.AllDirectories))
-					{
-						if (importData.CancelToken.IsCancellationRequested)
-						{
-							initRes = InstanceInit.IsCancelled;
-							newClient.State = StateType.DownloadInCancellation;
-							DeleteFromLibraryCore(newClient);
-							return;
-						}
-
-						try
-						{
-							Directory.CreateDirectory(dirPath.Replace(from, to));
-						}
-						catch (Exception ex)
-						{
-							Runtime.DebugWrite("Exception " + ex);
-						}
-					}
-
-					foreach (string sourcePath in Directory.GetFiles(from, "*.*", SearchOption.AllDirectories))
-					{
-						if (importData.CancelToken.IsCancellationRequested)
-						{
-							initRes = InstanceInit.IsCancelled;
-							newClient.State = StateType.DownloadInCancellation;
-							DeleteFromLibraryCore(newClient);
-							return;
-						}
-
-						string _sourcePath = sourcePath.Replace("\\", "/");
-						foreach (string dir in directoriesBlackList)
-						{
-							if (_sourcePath.StartsWith(dir)) goto ToNextIteration;
-						}
-
-						string fileName = Path.GetFileName(sourcePath);
-						if (fileName == DataFilesManager.MANIFEST_FILE || fileName == DataFilesManager.MANIFEST_FILE_OLD
-						|| fileName == DataFilesManager.INSTANCE_PLATFORM_DATA_FILE || fileName == DataFilesManager.INSTANCE_PLATFORM_DATA_FILE_OLD)
-							continue;
-
-						try
-						{
-							File.Copy(sourcePath, sourcePath.Replace(from, to), true);
-						}
-						catch (Exception ex)
-						{
-							Runtime.DebugWrite("Exception " + ex);
-						}
-
-					ToNextIteration:;
-					}
+					CopyInstanceFiles(from, to, true, importData.CancelToken);
 
 					var addonsManager = AddonsManager.GetManager(baseData, _services);
 
@@ -1022,15 +931,25 @@ namespace Lexplosion.Logic.Management.Instances
 						});
 					}
 
+					importData.CancelToken.ThrowIfCancellationRequested();
 					if (errors.Count > 0) getUncopiedAddons(errors);
 
 				}
+				catch (OperationCanceledException) when (importData.CancelToken.IsCancellationRequested)
+				{
+					initRes = InstanceInit.IsCancelled;
+					newClient.State = StateType.DownloadInCancellation;
+					DeleteFromLibraryCore(newClient);
+				}
 				catch (Exception ex)
 				{
-					Runtime.DebugWrite("Exception " + ex);
+					// Частичная копия остаётся на диске, но не считается установленной.
+					initRes = InstanceInit.MoveFilesError;
+					Runtime.DebugWrite("Не удалось скопировать сборку " + client.LocalId + ": " + ex);
 				}
 				finally
 				{
+					SaveInstalledInstancesList();
 					newClient.State = StateType.Default;
 					importData.ResultHandler(new ClientInitResult(initRes));
 				}
@@ -1038,6 +957,45 @@ namespace Lexplosion.Logic.Management.Instances
 			}).Start();
 
 			return newClient;
+		}
+
+		/// <summary>
+		/// Копирует файлы сборки, не подменяя манифест новой сборки.
+		/// Ошибки файловой системы и отмена передаются вызывающему коду.
+		/// </summary>
+		internal static void CopyInstanceFiles(string from, string to, bool changeVersion, CancellationToken cancelToken)
+		{
+			from = Path.GetFullPath(from).TrimEnd('\\', '/') + Path.DirectorySeparatorChar;
+
+			foreach (string directory in Directory.GetDirectories(from, "*", SearchOption.AllDirectories))
+			{
+				cancelToken.ThrowIfCancellationRequested();
+				Directory.CreateDirectory(Path.Combine(to, directory.Substring(from.Length)));
+			}
+
+			foreach (string source in Directory.GetFiles(from, "*.*", SearchOption.AllDirectories))
+			{
+				cancelToken.ThrowIfCancellationRequested();
+				string fileName = Path.GetFileName(source);
+				if (fileName == DataFilesManager.MANIFEST_FILE || fileName == DataFilesManager.MANIFEST_FILE_OLD)
+					continue;
+
+				string relativePath = source.Substring(from.Length);
+				if (changeVersion)
+				{
+					string firstSegment = relativePath.Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)[0];
+					if (string.Equals(firstSegment, AddonsUtils.GetFolderName(AddonType.Mods), StringComparison.OrdinalIgnoreCase) ||
+						string.Equals(firstSegment, AddonsUtils.GetFolderName(AddonType.Resourcepacks), StringComparison.OrdinalIgnoreCase) ||
+						string.Equals(firstSegment, AddonsUtils.GetFolderName(AddonType.Shaders), StringComparison.OrdinalIgnoreCase) ||
+						fileName == DataFilesManager.INSTANCE_PLATFORM_DATA_FILE ||
+						fileName == DataFilesManager.INSTANCE_PLATFORM_DATA_FILE_OLD)
+						continue;
+				}
+
+				File.Copy(source, Path.Combine(to, relativePath), true);
+			}
+
+			cancelToken.ThrowIfCancellationRequested();
 		}
 
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]

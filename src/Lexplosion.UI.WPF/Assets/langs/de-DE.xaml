@@ -694,6 +694,7 @@
     <!--  endregion Accounts  -->
 
     <!--  region Library  -->
+    <s:String x:Key="InstanceCopyFailed">Die Instanz konnte nicht vollständig kopiert werden. Die unvollständige Kopie bleibt erhalten.</s:String>
     <s:String x:Key="InstanceOperationUnavailable">Die Aktion ist nicht verfügbar. Warten Sie, bis der aktuelle Vorgang abgeschlossen ist, und versuchen Sie es erneut.</s:String>
     <s:String x:Key="DeletingInstance">Modpack löschen</s:String>
     <s:String x:Key="DeletingInstanceDescription">

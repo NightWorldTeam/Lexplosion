@@ -772,6 +772,7 @@
     <!--  region Library  -->
 
 
+    <s:String x:Key="InstanceCopyFailed">The instance could not be copied completely. The partial copy was kept.</s:String>
     <s:String x:Key="InstanceOperationUnavailable">The instance operation is unavailable. Wait for the current operation to finish and try again.</s:String>
     <s:String x:Key="DeletingInstance">Deleting instance</s:String>
     <s:String x:Key="DeletingInstanceDescription">

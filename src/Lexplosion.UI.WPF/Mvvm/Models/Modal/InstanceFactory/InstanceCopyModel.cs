@@ -172,7 +172,8 @@ namespace Lexplosion.UI.WPF.Mvvm.Model.Modal
 
         private void OnInstanceCopyResultHandler(ClientInitResult clientInitResult)
         {
-
+            if (clientInitResult.State == InstanceInit.MoveFilesError)
+                _appCore.UIThread(() => _appCore.MessageService.Error("InstanceCopyFailed", true));
         }
 
         public void ChangeGameType(object parameter)

@@ -368,6 +368,7 @@
     <!--  endregion Accounts  -->
 
     <!--  region Library  -->
+    <s:String x:Key="InstanceCopyFailed">无法完整复制整合包。不完整的副本已保留。</s:String>
     <s:String x:Key="InstanceOperationUnavailable">当前无法操作整合包。请等待当前操作完成后重试。</s:String>
     <s:String x:Key="DeletingInstance">删除整合包</s:String>
     <s:String x:Key="DeletingInstanceDescription">

@@ -5,6 +5,7 @@ using Lexplosion.Logic.Management.Sources;
 using System.Linq;
 using System.Reflection;
 using System.Threading.Tasks;
+using System.Threading;
 using Lexplosion.Logic.FileSystem;
 using Lexplosion.Logic.Management;
 using Lexplosion.Logic.Management.Instances;
@@ -354,6 +355,58 @@ namespace Lexplosion.Tests
             _clients.SaveAllGroups();
 
             Assert.That(File.ReadAllText(path), Is.EqualTo(recovered));
+        }
+
+        [Test]
+        public void InstanceCopyReportsLockedSourceFile()
+        {
+            string source = Path.Combine(_root, "source");
+            string destination = Path.Combine(_root, "destination");
+            Directory.CreateDirectory(source);
+            Directory.CreateDirectory(destination);
+            string world = Path.Combine(source, "world.dat");
+            File.WriteAllText(world, "world");
+
+            using (var stream = File.Open(world, FileMode.Open, FileAccess.Write, FileShare.None))
+            {
+                Assert.Throws<IOException>(() => ClientsManager.CopyInstanceFiles(source, destination, false, CancellationToken.None));
+            }
+
+            Assert.That(File.ReadAllText(world), Is.EqualTo("world"));
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void InstanceCopyPreservesNewManifestAndCopiesWorlds(bool changeVersion)
+        {
+            string source = Path.Combine(_root, "source");
+            string destination = Path.Combine(_root, "destination");
+            Directory.CreateDirectory(Path.Combine(source, "mods"));
+            Directory.CreateDirectory(Path.Combine(source, "saves"));
+            Directory.CreateDirectory(destination);
+            File.WriteAllText(Path.Combine(source, DataFilesManager.MANIFEST_FILE), "old");
+            File.WriteAllText(Path.Combine(destination, DataFilesManager.MANIFEST_FILE), "new");
+            File.WriteAllText(Path.Combine(source, "mods", "mod.jar"), "mod");
+            File.WriteAllText(Path.Combine(source, "saves", "world.dat"), "world");
+
+            ClientsManager.CopyInstanceFiles(source, destination, changeVersion, CancellationToken.None);
+
+            Assert.That(File.ReadAllText(Path.Combine(destination, DataFilesManager.MANIFEST_FILE)), Is.EqualTo("new"));
+            Assert.That(File.ReadAllText(Path.Combine(destination, "saves", "world.dat")), Is.EqualTo("world"));
+            Assert.That(File.Exists(Path.Combine(destination, "mods", "mod.jar")), Is.EqualTo(!changeVersion));
+        }
+
+        [Test]
+        public void CancelledInstanceCopyDoesNotCopyFiles()
+        {
+            string source = Path.Combine(_root, "source");
+            string destination = Path.Combine(_root, "destination");
+            Directory.CreateDirectory(source);
+            Directory.CreateDirectory(destination);
+            File.WriteAllText(Path.Combine(source, "world.dat"), "world");
+
+            Assert.Throws<OperationCanceledException>(() => ClientsManager.CopyInstanceFiles(source, destination, false, new CancellationToken(true)));
+            Assert.That(Directory.GetFiles(destination), Is.Empty);
         }
 
         [Test]

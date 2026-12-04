@@ -695,6 +695,7 @@
     <!--  endregion Accounts  -->
 
     <!--  region Library  -->
+    <s:String x:Key="InstanceCopyFailed">Не вдалося повністю скопіювати збірку. Неповну копію збережено.</s:String>
     <s:String x:Key="InstanceOperationUnavailable">Операція зі збіркою недоступна. Дочекайтеся завершення поточної операції та повторіть спробу.</s:String>
     <s:String x:Key="DeletingInstance">Видалення збірки</s:String>
     <s:String x:Key="DeletingInstanceDescription">
