@@ -182,6 +182,31 @@ namespace Lexplosion.Tests
             Assert.That(JsonConvert.DeserializeObject<InstalledInstancesFormat>(File.ReadAllText(_registry)), Is.Empty);
         }
 
+        [TestCase(false)]
+        [TestCase(true)]
+        public void DeletingInstanceRemovesOnlyItsOwnExternalIdMapping(bool ownsMapping)
+        {
+            var directories = new WithDirectory(null);
+            directories.Create(_root);
+            var files = new DataFilesManager(directories);
+            var services = new AppServiceContainer(null, null, directories, files, null, null, null, null, null, null);
+            var client = new InstanceClient(new LocalSource(services), services, () => { }, "project", "copy");
+            client.CreatedLocally = true;
+
+            var installedField = typeof(ClientsManager).GetField("_installedInstances", BindingFlags.Instance | BindingFlags.NonPublic);
+            var installed = (ConcurrentDictionary<string, InstanceClient>)installedField.GetValue(_clients);
+            installed[client.LocalId] = client;
+
+            var pairsField = typeof(ClientsManager).GetField("_idsPairs", BindingFlags.Instance | BindingFlags.NonPublic);
+            var pairs = (ConcurrentDictionary<string, string>)pairsField.GetValue(_clients);
+            pairs[client.ExternalId] = ownsMapping ? client.LocalId : "original";
+
+            Assert.That(_clients.TryDeleteFromLibrary(client), Is.True);
+            Assert.That(pairs.ContainsKey("project"), Is.EqualTo(!ownsMapping));
+            if (!ownsMapping)
+                Assert.That(pairs["project"], Is.EqualTo("original"));
+        }
+
         [Test]
         public void FailedDirectoryCopyKeepsOriginalDirectory()
         {

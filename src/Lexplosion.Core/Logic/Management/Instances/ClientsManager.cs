@@ -37,7 +37,7 @@ namespace Lexplosion.Logic.Management.Instances
 		/// <summary>
 		/// Содержит пары состоящие из внешнего и внутреннего id.
 		/// </summary>
-		private Dictionary<string, string> _idsPairs = new();
+		private readonly ConcurrentDictionary<string, string> _idsPairs = new();
 		private readonly AppServiceContainer _services;
 
 		public int LibrarySize { get => _installedInstances.Count; }
@@ -339,9 +339,9 @@ namespace Lexplosion.Logic.Management.Instances
 				if (string.IsNullOrWhiteSpace(instance.ExternalId)) continue;
 
 				InstanceClient instanceClient;
-				if (_idsPairs.ContainsKey(instance.ExternalId))
+				if (instance.ExternalId != null && _idsPairs.TryGetValue(instance.ExternalId, out string localId) &&
+					_installedInstances.TryGetValue(localId, out instanceClient) && instanceClient.CreatedLocally)
 				{
-					instanceClient = _installedInstances[_idsPairs[instance.ExternalId]];
 					instanceClient.CheckUpdates();
 					instanceClient.UpdateInfo(instance.Name, null, instance.Categories, instance.Summary, instance.Description, instance.Author, instance.WebsiteUrl);
 					instanceClient.DownloadLogo(instance.LogoUrl, instanceClient.SaveAssets);
@@ -395,9 +395,9 @@ namespace Lexplosion.Logic.Management.Instances
                         continue;
 
                     InstanceClient instanceClient;
-                    if (_idsPairs.ContainsKey(instance.ExternalId))
+                    if (instance.ExternalId != null && _idsPairs.TryGetValue(instance.ExternalId, out string localId) &&
+                    	_installedInstances.TryGetValue(localId, out instanceClient) && instanceClient.CreatedLocally)
                     {
-                        instanceClient = _installedInstances[_idsPairs[instance.ExternalId]];
                         instanceClient.CheckUpdates();
                         instanceClient.UpdateInfo(instance.Name, null, instance.Categories, instance.Summary, instance.Description, instance.Author, instance.WebsiteUrl);
                         _ = instanceClient.DownloadLogoAsync(instance.LogoUrl, instanceClient.SaveAssets, cancellationToken);
@@ -430,9 +430,9 @@ namespace Lexplosion.Logic.Management.Instances
 			if (instance != null)
 			{
 				// TODO: тут пока нет необходимости получать лого, но потом она может появиться
-				if (_idsPairs.ContainsKey(instance.ExternalId))
+				if (instance.ExternalId != null && _idsPairs.TryGetValue(instance.ExternalId, out string localId) &&
+					_installedInstances.TryGetValue(localId, out instanceClient) && instanceClient.CreatedLocally)
 				{
-					instanceClient = _installedInstances[_idsPairs[instance.ExternalId]];
 					instanceClient.CheckUpdates();
 				}
 				else
@@ -476,7 +476,8 @@ namespace Lexplosion.Logic.Management.Instances
 				client.CreateLocalStruct(localId);
 
 				_installedInstances[localId] = client;
-				_idsPairs[client.ExternalId] = localId;
+				if (client.ExternalId != null)
+					_idsPairs[client.ExternalId] = localId;
 
 				AddToDefaultGroup(client);
 				SaveInstalledInstancesList();
@@ -521,7 +522,8 @@ namespace Lexplosion.Logic.Management.Instances
 				return false;
 			if (client.ExternalId != null)
 			{
-				_idsPairs.Remove(client.ExternalId);
+				// Копия сборки может иметь тот же внешний ID, но другой локальный ID.
+				((ICollection<KeyValuePair<string, string>>)_idsPairs).Remove(new KeyValuePair<string, string>(client.ExternalId, client.LocalId));
 			}
 
 			foreach (var group in _existsGroups)
