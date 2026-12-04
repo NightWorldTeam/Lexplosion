@@ -3,6 +3,7 @@ using System.IO;
 using System.Threading;
 using Lexplosion.Logic.FileSystem.Installers;
 using Lexplosion.Logic.FileSystem;
+using Lexplosion.Logic.Objects;
 using NUnit.Framework;
 
 namespace Lexplosion.Tests
@@ -50,6 +51,40 @@ namespace Lexplosion.Tests
 
             Assert.That(File.ReadAllText(destination), Is.EqualTo("old"));
             Assert.That(File.ReadAllText(source), Is.EqualTo("new"));
+        }
+
+        [TestCase("saves/")]
+        [TestCase("saves/world/..")]
+        [TestCase("../other")]
+        [TestCase("")]
+        public void MapRemovalDoesNotDeleteAllWorlds(string path)
+        {
+            string instance = Path.Combine(_root, "instance");
+            string world = Path.Combine(instance, "saves", "world");
+            string other = Path.Combine(_root, "other");
+            Directory.CreateDirectory(world);
+            Directory.CreateDirectory(other);
+
+            var addon = new InstalledAddonInfo { Type = AddonType.Maps, Path = path };
+            addon.RemoveFromDir(instance + Path.DirectorySeparatorChar);
+
+            Assert.That(Directory.Exists(world), Is.True);
+            Assert.That(Directory.Exists(other), Is.True);
+        }
+
+        [Test]
+        public void MapRemovalDeletesOnlySpecifiedWorld()
+        {
+            string first = Path.Combine(_root, "saves", "first");
+            string second = Path.Combine(_root, "saves", "second");
+            Directory.CreateDirectory(first);
+            Directory.CreateDirectory(second);
+
+            var addon = new InstalledAddonInfo { Type = AddonType.Maps, Path = "saves/first" };
+            addon.RemoveFromDir(_root + Path.DirectorySeparatorChar);
+
+            Assert.That(Directory.Exists(first), Is.False);
+            Assert.That(Directory.Exists(second), Is.True);
         }
 
         [Test]
