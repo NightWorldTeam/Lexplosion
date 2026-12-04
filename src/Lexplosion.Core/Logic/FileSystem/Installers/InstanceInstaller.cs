@@ -419,8 +419,8 @@ namespace Lexplosion.Logic.FileSystem.Installers
                 ZipFile.ExtractToDirectory(temp + zipFile, temp);
                 File.Delete(temp + zipFile);
 
-                withDirectory.DelFile(to + file);
-                File.Move(temp + file, to + file);
+                taskArgs.CancelToken.ThrowIfCancellationRequested();
+                WithDirectory.ReplaceDownloadedFile(temp + file, to + file);
 
                 return true;
             }
@@ -454,8 +454,8 @@ namespace Lexplosion.Logic.FileSystem.Installers
 
                 if (!TryMultipleDownload(url, file, temp, taskArgs)) return false;
 
-                withDirectory.DelFile(to + file);
-                File.Move(temp + file, to + file);
+                taskArgs.CancelToken.ThrowIfCancellationRequested();
+                WithDirectory.ReplaceDownloadedFile(temp + file, to + file);
 
                 return true;
             }

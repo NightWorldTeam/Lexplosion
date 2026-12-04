@@ -244,6 +244,17 @@ namespace Lexplosion.Logic.FileSystem
 			return result;
 		}
 
+		/// <summary>
+		/// Заменяет файл только после получения нового содержимого. Оба файла должны находиться на одном томе.
+		/// </summary>
+		internal static void ReplaceDownloadedFile(string source, string destination)
+		{
+			if (File.Exists(destination))
+				File.Replace(source, destination, null);
+			else
+				File.Move(source, destination);
+		}
+
 		public DownloadFileResult InstallFile(string url, string fileName, string path, TaskArgs taskArgs, IReadOnlyDictionary<string, string> headers = null)
 		{
 			Runtime.DebugWrite("INSTALL " + url);
@@ -252,37 +263,27 @@ namespace Lexplosion.Logic.FileSystem
 			try
 			{
 				tempDir = CreateTempDir();
-				if (!Directory.Exists(DirectoryPath + "/" + path))
-				{
-					Directory.CreateDirectory(DirectoryPath + "/" + path);
-				}
+				string destination = DirectoryPath + "/" + path + "/" + fileName;
+				Directory.CreateDirectory(Path.GetDirectoryName(destination));
 
 				var result = DownloadFile(url, fileName, tempDir, taskArgs, headers);
-                if (result.IsSucces)
+				if (result.IsSucces)
 				{
-					DelFile(DirectoryPath + "/" + path + "/" + fileName);
-					File.Move((tempDir + fileName).Replace("/", "\\"), (DirectoryPath + "/" + path + "/" + fileName).Replace("/", "\\"));
-					Directory.Delete(tempDir, true);
-				}
-				else
-				{
-					DelFile(tempDir + fileName);
-					DelFile(DirectoryPath + "/" + path + "/" + fileName);				
+					taskArgs.CancelToken.ThrowIfCancellationRequested();
+					ReplaceDownloadedFile(tempDir + fileName, destination);
 				}
 
-                return result;
-            }
+				return result;
+			}
 			catch (Exception ex)
 			{
-				if (tempDir != null)
-				{
-					DelFile(tempDir + fileName);
-					DelFile(DirectoryPath + "/" + path + "/" + fileName);
-				}
-
 				Runtime.DebugWrite($"Downloading error fileName: {fileName}, path: {path}, gamePath: {DirectoryPath}, url: {url}, Exception:" + ex);
-
 				return DownloadFileResult.HandleError();
+			}
+			finally
+			{
+				if (tempDir != null)
+					DelDirectory(tempDir);
 			}
 		}
 
