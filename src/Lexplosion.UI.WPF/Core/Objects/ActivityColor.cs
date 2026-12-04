@@ -16,9 +16,11 @@ namespace Lexplosion.UI.WPF.Core.Objects
         {
             get => _isSelected; set
             {
+                if (_isSelected == value)
+                    return;
+
                 _isSelected = value;
                 OnIsSelectedChanged();
-                OnPropertyChanged();
             }
         }
 
@@ -60,20 +62,24 @@ namespace Lexplosion.UI.WPF.Core.Objects
 
         public static bool TryCreateColor(string value, out ActivityColor? color) 
         {
-            if (value.IsHexColor()) 
-            {
-                color = new(value);
-                return true;
-            }
+            color = null;
+            if (string.IsNullOrWhiteSpace(value))
+                return false;
 
             try
             {
-                color = new((SolidColorBrush)new BrushConverter().ConvertFrom(value));
+                string input = value.Trim();
+                if (input.IsHexColor() && !input.StartsWith("#", StringComparison.Ordinal))
+                    input = "#" + input;
+
+                if (new BrushConverter().ConvertFrom(input) is not SolidColorBrush brush)
+                    return false;
+
+                color = new ActivityColor(Color.FromRgb(brush.Color.R, brush.Color.G, brush.Color.B), false);
                 return true;
             }
             catch
             {
-                color = null;
                 return false;
             }
         } 

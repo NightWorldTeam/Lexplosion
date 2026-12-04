@@ -205,7 +205,7 @@
                                     Visibility="{Binding HasSelectedImage, Converter={converters:BooleanToVisibilityConverter}}" />
 
             <!--  Circle Animation Block  -->
-            <Grid x:Name="PaintArea">
+            <Grid x:Name="PaintArea" Panel.ZIndex="1002" IsHitTestVisible="False" Visibility="Hidden">
                 <Grid.RenderTransform>
                     <TranslateTransform X="0" Y="0" />
                 </Grid.RenderTransform>

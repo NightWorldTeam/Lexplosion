@@ -9,9 +9,9 @@ using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
-using System.Threading;
 using System.Windows;
 using System.Windows.Media;
+using System.Windows.Media.Animation;
 using Lexplosion.Global;
 
 namespace Lexplosion.UI.WPF.Core.Services
@@ -28,6 +28,7 @@ namespace Lexplosion.UI.WPF.Core.Services
 
         private ResourceDictionary _selectedThemeResourceDictionary;
         private Color _selectedActivityColor;
+        private bool _updatingColorSelection;
 
 
         public Dictionary<string, Action<Action>> AnimationsList = [];
@@ -94,50 +95,53 @@ namespace Lexplosion.UI.WPF.Core.Services
         public void ChangeActivityColor(Color color, bool animatedChanging = false)
         {
             if (_selectedThemeResourceDictionary == null)
-            {
                 return;
-            }
 
-            if (animatedChanging)
+            var previous = ((SolidColorBrush)_selectedThemeResourceDictionary["ActivitySolidColorBrush"]).Color;
+            var brush = new SolidColorBrush(color);
+            _selectedThemeResourceDictionary["ActivityColor"] = color;
+            _selectedThemeResourceDictionary["ActivitySolidColorBrush"] = brush;
+            ChangeDefaultAdvancedButtonColors(color);
+
+            if (animatedChanging && AnimationPreferences.Enabled && previous != color)
             {
-                Runtime.TaskRun(() =>
+                var duration = new Duration(TimeSpan.FromMilliseconds(180));
+                brush.BeginAnimation(SolidColorBrush.ColorProperty, new ColorAnimation(previous, color, duration)
                 {
-                    var currentActivityColor = (Color)_selectedThemeResourceDictionary["ActivityColor"];
-                    var intervalColors = Gradient.GenerateGradient(currentActivityColor, color, 50);
-
-                    foreach (var gradColor in intervalColors)
-                    {
-                        App.Current.Dispatcher.Invoke(() =>
-                        {
-                            _selectedThemeResourceDictionary["ActivityColor"] = gradColor;
-                            _selectedThemeResourceDictionary["ActivitySolidColorBrush"] = new SolidColorBrush(gradColor);
-                        });
-
-                        Thread.Sleep(2);
-                    }
-
-                    App.Current.Dispatcher.Invoke(() =>
-                    {
-                        _selectedThemeResourceDictionary["ActivityColor"] = color;
-                        _selectedThemeResourceDictionary["ActivitySolidColorBrush"] = new SolidColorBrush(color);
-                        ActivityColorChanged?.Invoke();
-                        _selectedActivityColor = color;
-                        SelectedActivityColor = new(_selectedActivityColor, true);
-                        OnPropertyChanged(nameof(SelectedActivityColor));
-
-                        ChangeDefaultAdvancedButtonColors(color);
-                    });
+                    FillBehavior = FillBehavior.Stop
                 });
             }
-            else
-            {
-                _selectedThemeResourceDictionary["ActivityColor"] = color;
-                _selectedThemeResourceDictionary["ActivitySolidColorBrush"] = new SolidColorBrush(color);
-                ActivityColorChanged?.Invoke();
-                //_selectedActivityColor = color;
 
-                ChangeDefaultAdvancedButtonColors(color);
+            UpdateSelectedColor(color);
+            ActivityColorChanged?.Invoke();
+        }
+
+        /// <summary>
+        /// Keeps saved color, preset selection and every theme preview in sync.
+        /// </summary>
+        private void UpdateSelectedColor(Color color)
+        {
+            _selectedActivityColor = color;
+            _updatingColorSelection = true;
+            try
+            {
+                foreach (var preset in _colors)
+                    preset.IsSelected = preset.Brush.Color == color;
             }
+            finally
+            {
+                _updatingColorSelection = false;
+            }
+
+            SelectedActivityColor = _colors.FirstOrDefault(preset => preset.Brush.Color == color)
+                ?? new ActivityColor(color, true);
+
+            var previewBrush = new SolidColorBrush(color);
+            previewBrush.Freeze();
+            foreach (var theme in _themes)
+                theme.ChangeActivityBrush(previewBrush);
+
+            OnPropertyChanged(nameof(SelectedActivityColor));
         }
 
         public void AddTheme(ResourceDictionary resourceDictionary)
@@ -154,7 +158,13 @@ namespace Lexplosion.UI.WPF.Core.Services
 
         public void ChangeTheme(Theme theme, bool playAnimations = false, string[] animationsKeys = null, Action afterAnimation = null)
         {
-            var currentThemeName = string.Empty;
+            if (ReferenceEquals(SelectedTheme, theme))
+            {
+                afterAnimation?.Invoke();
+                return;
+            }
+
+            playAnimations = playAnimations && AnimationPreferences.Enabled;
             var resourceDictionaries = new List<ResourceDictionary>();
 
             if (playAnimations)
@@ -179,34 +189,42 @@ namespace Lexplosion.UI.WPF.Core.Services
                 {
                     if (result.Contains("_ColorTheme"))
                     {
-                        currentThemeName = result;
                         resourceDictionaries.Add(md);
                     }
                 }
             }
 
-            foreach (var s in resourceDictionaries)
+            _selectedThemeResourceDictionary = theme.ResourceDictionary;
+            var color = SelectedActivityColor == null
+                ? (Color)_selectedThemeResourceDictionary["ActivityColor"]
+                : _selectedActivityColor;
+
+            _selectedThemeResourceDictionary["ActivityColor"] = color;
+            _selectedThemeResourceDictionary["ActivitySolidColorBrush"] = new SolidColorBrush(color);
+            ChangeDefaultAdvancedButtonColors(color);
+
+            var dictionaries = App.Current.Resources.MergedDictionaries;
+            if (resourceDictionaries.Count == 0)
             {
-                App.Current.Resources.MergedDictionaries.Remove(s);
+                dictionaries.Add(_selectedThemeResourceDictionary);
+            }
+            else
+            {
+                int index = dictionaries.IndexOf(resourceDictionaries[0]);
+                if (!ReferenceEquals(dictionaries[index], _selectedThemeResourceDictionary))
+                    dictionaries[index] = _selectedThemeResourceDictionary;
+
+                foreach (var dictionary in resourceDictionaries.Skip(1))
+                {
+                    if (!ReferenceEquals(dictionary, _selectedThemeResourceDictionary))
+                        dictionaries.Remove(dictionary);
+                }
             }
 
-            _selectedThemeResourceDictionary = theme.ResourceDictionary;
-
-            if (_selectedActivityColor == default)
-                _selectedActivityColor = (Color)_selectedThemeResourceDictionary["ActivityColor"];
-            else
-                _selectedThemeResourceDictionary["ActivityColor"] = _selectedActivityColor;
-
-            SelectedActivityColor = new(_selectedActivityColor, true);
-            OnPropertyChanged(nameof(SelectedActivityColor));
-
-            App.Current.Resources.MergedDictionaries.Add(_selectedThemeResourceDictionary);
-
             SelectedTheme = theme;
-
+            UpdateSelectedColor(color);
             ColorThemeChanged?.Invoke();
 
-            // TODO: При быстрых вызовах смены темы, будет происходить утечка памяти июо circle animation создает brush в виде image картинки.
             if (playAnimations)
             {
                 if (animationsKeys == null)
@@ -222,24 +240,40 @@ namespace Lexplosion.UI.WPF.Core.Services
                         startAnimation(afterAnimation);
                 }
             }
+            else
+            {
+                afterAnimation?.Invoke();
+            }
         }
 
 
         public void SelectedColorChanged(ActivityColor color, bool isSelected)
         {
-            if (isSelected && color != null)
+            if (!isSelected || color?.Brush == null || _updatingColorSelection)
+                return;
+
+            var value = color.Brush.Color;
+            if (SelectedActivityColor == null || _selectedActivityColor != value)
+                ChangeActivityColor(value);
+            else
+                UpdateSelectedColor(value);
+
+            string hex = value.ToString();
+            if (_settingsCore.AccentColor != hex)
             {
-                ChangeActivityColor(color.Brush.Color);
-                _settingsCore.AccentColor = color.Brush.Color.ToString();
+                _settingsCore.AccentColor = hex;
                 _serviceContainer.DataFilesService.SaveSettings(_settingsCore);
             }
         }
 
         public void SelectedThemeChanged(Theme theme, bool isSelected)
         {
-            if (isSelected)
+            if (!isSelected || ReferenceEquals(SelectedTheme, theme))
+                return;
+
+            ChangeTheme(theme, theme.HasChangeAnimation);
+            if (_settingsCore.ThemeName != theme.Name)
             {
-                ChangeTheme(theme, theme.HasChangeAnimation);
                 _settingsCore.ThemeName = theme.Name;
                 _serviceContainer.DataFilesService.SaveSettings(_settingsCore);
             }
@@ -293,17 +327,10 @@ namespace Lexplosion.UI.WPF.Core.Services
                 color.SelectedEvent += SelectedColorChanged;
             }
 
-            var savedColorBrush = (SolidColorBrush)new BrushConverter().ConvertFrom(_settingsCore.AccentColor);
-            var savedColor = new ActivityColor(savedColorBrush);
-            savedColor.SelectedEvent += SelectedColorChanged;
-            if (savedColorBrush == null)
-            {
-                _colors[0].IsSelected = true;
-            }
+            if (ActivityColor.TryCreateColor(_settingsCore.AccentColor, out var savedColor))
+                SelectedColorChanged(savedColor, true);
             else
-            {
-                savedColor.IsSelected = true;
-            }
+                SelectedColorChanged(_colors[0], true);
 
         }
 

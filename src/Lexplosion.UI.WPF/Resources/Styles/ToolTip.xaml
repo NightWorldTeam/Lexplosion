@@ -17,8 +17,9 @@
         <Setter Property="TextBlock.FontWeight" Value="Medium" />
         <Setter Property="TextBlock.FontSize" Value="12" />
         <Setter Property="TextBlock.VerticalAlignment" Value="Center" />
-        <Setter Property="Placement" Value="Center" />
-        <Setter Property="PlacementRectangle" Value="16,-24,0,0" />
+        <Setter Property="core:WindowToolTipPlacement.IsEnabled" Value="True" />
+        <Setter Property="MaxWidth" Value="360" />
+        <Setter Property="MaxHeight" Value="240" />
         <Setter Property="ToolTipService.InitialShowDelay" Value="{DynamicResource SettingInitialShowDelay}" />
         <Setter Property="ToolTipService.BetweenShowDelay" Value="{DynamicResource SettingBetweenShowDelay}" />
         <Setter Property="Template">
@@ -29,7 +30,13 @@
                         MinHeight="32"
                         Background="Black"
                         CornerRadius="5">
-                        <ContentPresenter Margin="16,8" />
+                        <ContentPresenter Margin="16,8" ClipToBounds="True">
+                            <ContentPresenter.Resources>
+                                <DataTemplate DataType="{x:Type s:String}">
+                                    <TextBlock Text="{Binding}" TextWrapping="Wrap" />
+                                </DataTemplate>
+                            </ContentPresenter.Resources>
+                        </ContentPresenter>
                     </Border>
                 </ControlTemplate>
             </Setter.Value>
@@ -42,6 +49,9 @@
         TargetType="{x:Type ToolTip}" />
 
     <Style x:Key="RightToolTip" TargetType="{x:Type ToolTip}">
+        <Setter Property="core:WindowToolTipPlacement.IsEnabled" Value="True" />
+        <Setter Property="MaxWidth" Value="360" />
+        <Setter Property="MaxHeight" Value="240" />
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="{x:Type ToolTip}">

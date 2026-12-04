@@ -16,15 +16,7 @@ namespace Lexplosion.UI.WPF.Mvvm.Views.Windows
     /// </summary>
     public partial class MainWindow : Window
     {
-        private readonly DoubleAnimation _defaultChangeThemeAnimation = new DoubleAnimation()
-        {
-            From = 1700,
-            To = 0,
-            Duration = TimeSpan.FromSeconds(0.35 * 3),
-            EasingFunction = new SineEase
-            { EasingMode = EasingMode.EaseInOut }
-        };
-
+        private int _themeTransitionVersion;
 
         private readonly AppCore _appCore;
         private ScalingService _scalingService;
@@ -63,58 +55,61 @@ namespace Lexplosion.UI.WPF.Mvvm.Views.Windows
         private void PrepareAnimationForThemeService()
         {
             var themeService = _appCore.Settings.ThemeService;
+            themeService.BeforeAnimations.Add(() => CaptureTheme(new Point(101, 22)));
+            themeService.Animations.Add(() => AnimateTheme(TimeSpan.FromSeconds(1.05), null));
+            themeService.BeforeAnimationsList["welcome-page"] = () => CaptureTheme(new Point(309, 261));
+            themeService.AnimationsList["welcome-page"] = complete => AnimateTheme(TimeSpan.FromSeconds(1.4), complete);
+        }
 
-            _defaultChangeThemeAnimation.Completed += (sender, e) =>
+        /// <summary>
+        /// Captures the visible state before the dictionary swap, including the header.
+        /// Repeated changes replace the previous snapshot instead of accumulating brushes.
+        /// </summary>
+        private void CaptureTheme(Point center)
+        {
+            _themeTransitionVersion++;
+            // Capture the current visual state, including an interrupted transition.
+            var snapshot = CreateBrushFromVisual(ContainerGrid);
+            CircleReveal.BeginAnimation(EllipseGeometry.RadiusXProperty, null);
+            CircleReveal.BeginAnimation(EllipseGeometry.RadiusYProperty, null);
+            CircleReveal.Center = center;
+            double x = Math.Max(center.X, ContainerGrid.ActualWidth - center.X);
+            double y = Math.Max(center.Y, ContainerGrid.ActualHeight - center.Y);
+            double radius = Math.Sqrt(x * x + y * y);
+            CircleReveal.RadiusX = radius;
+            CircleReveal.RadiusY = radius;
+            PaintArea.Background = snapshot;
+            PaintArea.Visibility = Visibility.Visible;
+        }
+
+        private void AnimateTheme(TimeSpan duration, Action complete)
+        {
+            if (PaintArea.Background == null)
             {
+                complete?.Invoke();
+                return;
+            }
+
+            int version = _themeTransitionVersion;
+            var animation = new DoubleAnimation(CircleReveal.RadiusX, 0, new Duration(duration))
+            {
+                EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut },
+                FillBehavior = FillBehavior.Stop
+            };
+            animation.Completed += (sender, args) =>
+            {
+                if (version != _themeTransitionVersion)
+                    return;
+
                 PaintArea.Visibility = Visibility.Hidden;
+                PaintArea.Background = null;
+                CircleReveal.BeginAnimation(EllipseGeometry.RadiusXProperty, null);
+                CircleReveal.BeginAnimation(EllipseGeometry.RadiusYProperty, null);
+                complete?.Invoke();
             };
 
-            themeService.BeforeAnimations.Add(() =>
-            {
-                PaintArea.Opacity = 1;
-                PaintArea.Visibility = Visibility.Visible;
-                PaintArea.Background = CreateBrushFromVisual(this);
-            });
-
-            themeService.Animations.Add(() =>
-            {
-                PaintArea.BeginAnimation(OpacityProperty, _defaultChangeThemeAnimation);
-                CircleReveal.BeginAnimation(EllipseGeometry.RadiusXProperty, _defaultChangeThemeAnimation);
-                CircleReveal.BeginAnimation(EllipseGeometry.RadiusYProperty, _defaultChangeThemeAnimation);
-            });
-
-            /// 
-            /// Анимации для welcomepage
-            /// 
-
-            var welcomePageChangeThemeAnimation = new DoubleAnimation()
-            {
-                From = 1700,
-                To = 0,
-                Duration = TimeSpan.FromSeconds(0.35 * 4),
-                EasingFunction = new SineEase
-                { EasingMode = EasingMode.EaseInOut }
-            };
-
-            themeService.BeforeAnimationsList["welcome-page"] = () =>
-            {
-                CircleReveal.Center = new Point(309, 261);
-                PaintArea.Opacity = 1;
-                PaintArea.Visibility = Visibility.Visible;
-                PaintArea.Background = CreateBrushFromVisual(this);
-            };
-
-            themeService.AnimationsList["welcome-page"] = (complete) =>
-            {
-                welcomePageChangeThemeAnimation.Completed += (sender, e) =>
-                {
-                    CircleReveal.Center = new Point(101, 22);
-                    complete?.Invoke();
-                };
-                PaintArea.BeginAnimation(OpacityProperty, welcomePageChangeThemeAnimation);
-                CircleReveal.BeginAnimation(EllipseGeometry.RadiusXProperty, welcomePageChangeThemeAnimation);
-                CircleReveal.BeginAnimation(EllipseGeometry.RadiusYProperty, welcomePageChangeThemeAnimation);
-            };
+            CircleReveal.BeginAnimation(EllipseGeometry.RadiusXProperty, animation);
+            CircleReveal.BeginAnimation(EllipseGeometry.RadiusYProperty, animation);
         }
 
         private void OmWindowClosing(object sender, System.ComponentModel.CancelEventArgs e)
@@ -164,10 +159,11 @@ namespace Lexplosion.UI.WPF.Mvvm.Views.Windows
             if (v == null)
                 throw new ArgumentNullException("v");
 
-            var _dpi = System.Windows.Media.VisualTreeHelper.GetDpi(this);
-
-            var target = new RenderTargetBitmap((int)(this.ActualWidth * _dpi.DpiScaleX), (int)(this.ActualHeight * _dpi.DpiScaleY),
-                                                _dpi.PixelsPerInchX, _dpi.PixelsPerInchY, PixelFormats.Default);
+            var dpi = VisualTreeHelper.GetDpi(v);
+            var size = ((FrameworkElement)v).RenderSize;
+            var target = new RenderTargetBitmap(Math.Max(1, (int)Math.Ceiling(size.Width * dpi.DpiScaleX)),
+                Math.Max(1, (int)Math.Ceiling(size.Height * dpi.DpiScaleY)),
+                dpi.PixelsPerInchX, dpi.PixelsPerInchY, PixelFormats.Pbgra32);
             target.Render(v);
             var brush = new ImageBrush(target);
             brush.Freeze();

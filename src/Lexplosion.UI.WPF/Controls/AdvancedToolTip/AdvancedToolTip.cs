@@ -49,23 +49,6 @@ namespace Lexplosion.UI.WPF.Controls
             DefaultStyleKeyProperty.OverrideMetadata(typeof(AdvancedToolTip), new FrameworkPropertyMetadata(typeof(AdvancedToolTip)));
         }
 
-        public AdvancedToolTip()
-        {
-            Loaded += (object sender, RoutedEventArgs e) =>
-            {
-
-                var parent = Parent as UIElement;
-                PlacementTarget = parent;
-                var win = Window.GetWindow(this);
-
-                var top = win.Top;
-                var left = win.Left;
-                var right = win.Left + win.Width;
-                var bottom = win.Top + win.Height;
-            };
-        }
-
-
         public override void OnApplyTemplate()
         {
             //_body = Template.FindName(PART_BODY_GRID, this) as Grid;

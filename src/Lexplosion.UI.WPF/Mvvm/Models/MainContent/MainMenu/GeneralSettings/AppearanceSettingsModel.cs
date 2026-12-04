@@ -54,11 +54,6 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.MainContent.Content.GeneralSettings
                 {
                     _themeService.SelectedColorChanged(color, true);
                 }
-                else
-                {
-                    _themeService.SelectedColorChanged(SelectedColor, true);
-                }
-
                 OnPropertyChanged();
             }
         }

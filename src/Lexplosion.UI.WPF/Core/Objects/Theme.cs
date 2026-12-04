@@ -44,6 +44,9 @@ namespace Lexplosion.UI.WPF.Core.Objects
         {
             get => _isSelected; set
             {
+                if (_isSelected == value)
+                    return;
+
                 _isSelected = value;
                 OnSelectedChanged(value);
                 OnPropertyChanged();
@@ -64,10 +67,7 @@ namespace Lexplosion.UI.WPF.Core.Objects
             Name = name;
             DictionaryUri = new Uri(DefaultThemesResourcePath + fileName);
 
-            _dictionary = new ResourceDictionary()
-            {
-                Source = DictionaryUri
-            };
+
         }
 
         public Theme(ResourceDictionary dictionary)
