@@ -31,7 +31,6 @@ public sealed class HomeViewModel : ViewModelBase, IAsyncLoadable
 
 
 	public CatalogViewModel Catalog { get; }
-	public LibraryViewModel Library { get; }
 
 	public IEnumerable<InstanceModelBase> FeaturedInstances => _featuredController.Instances;
 
@@ -103,10 +102,9 @@ public sealed class HomeViewModel : ViewModelBase, IAsyncLoadable
 	#endregion Commands
 
 
-	public HomeViewModel(CatalogViewModel catalog, LibraryViewModel library, IInstanceController featuredController)
+	public HomeViewModel(CatalogViewModel catalog, IInstanceController featuredController)
 	{
 		Catalog = catalog;
-		Library = library;
 		_featuredController = featuredController;
 
 	}
