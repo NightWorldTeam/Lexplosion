@@ -94,6 +94,75 @@ namespace Lexplosion.Tests
             }
         }
 
+        [TestCase(false)]
+        [TestCase(true)]
+        public void PlatformMigrationPreservesExtendedDataAndPreviousContent(bool existing)
+        {
+            var directories = new WithDirectory(null);
+            directories.Create(_directory);
+            var files = new DataFilesManager(directories);
+            string instance = directories.GetInstancePath("modpack");
+            Directory.CreateDirectory(instance);
+            string path = Path.Combine(instance, DataFilesManager.INSTANCE_PLATFORM_DATA_FILE);
+            string oldPath = Path.Combine(instance, DataFilesManager.INSTANCE_PLATFORM_DATA_FILE_OLD);
+            const string legacy = "{\"id\":\"project\",\"instanceVersion\":\"v1\",\"sourceId\":\"custom-source\"}";
+            File.WriteAllText(oldPath, legacy);
+            if (existing)
+                File.WriteAllText(path, "{");
+
+            Assert.That(files.GetPlatfromData("modpack").id, Is.EqualTo("project"));
+            Assert.That(File.ReadAllText(path), Is.EqualTo(legacy));
+            Assert.That(File.Exists(oldPath), Is.False);
+            Assert.That(File.Exists(path + ".migration.bak"), Is.EqualTo(existing));
+            if (existing)
+                Assert.That(File.ReadAllText(path + ".migration.bak"), Is.EqualTo("{"));
+        }
+
+        [Test]
+        public void LockedPlatformDataIsNotReplacedByLegacyFile()
+        {
+            var directories = new WithDirectory(null);
+            directories.Create(_directory);
+            var files = new DataFilesManager(directories);
+            string instance = directories.GetInstancePath("modpack");
+            Directory.CreateDirectory(instance);
+            string path = Path.Combine(instance, DataFilesManager.INSTANCE_PLATFORM_DATA_FILE);
+            string oldPath = Path.Combine(instance, DataFilesManager.INSTANCE_PLATFORM_DATA_FILE_OLD);
+            const string current = "{\"id\":\"current\",\"instanceVersion\":\"v2\"}";
+            const string legacy = "{\"id\":\"old\",\"instanceVersion\":\"v1\"}";
+            File.WriteAllText(path, current);
+            File.WriteAllText(oldPath, legacy);
+
+            using (var stream = File.Open(path, FileMode.Open, FileAccess.Write, FileShare.Delete))
+            {
+                Assert.That(files.GetPlatfromData("modpack"), Is.Null);
+                Assert.That(File.Exists(path), Is.True);
+                Assert.That(File.Exists(oldPath), Is.True);
+            }
+
+            Assert.That(File.ReadAllText(path), Is.EqualTo(current));
+            Assert.That(File.ReadAllText(oldPath), Is.EqualTo(legacy));
+        }
+
+        [Test]
+        public void InvalidLegacyPlatformDataDoesNotReplaceCurrentFile()
+        {
+            var directories = new WithDirectory(null);
+            directories.Create(_directory);
+            var files = new DataFilesManager(directories);
+            string instance = directories.GetInstancePath("modpack");
+            Directory.CreateDirectory(instance);
+            string path = Path.Combine(instance, DataFilesManager.INSTANCE_PLATFORM_DATA_FILE);
+            string oldPath = Path.Combine(instance, DataFilesManager.INSTANCE_PLATFORM_DATA_FILE_OLD);
+            File.WriteAllText(path, "{");
+            File.WriteAllText(oldPath, "{}");
+
+            files.GetPlatfromData("modpack");
+
+            Assert.That(File.ReadAllText(path), Is.EqualTo("{"));
+            Assert.That(File.ReadAllText(oldPath), Is.EqualTo("{}"));
+        }
+
         [Test]
         public void FailedReadPreservesFileEvenWhenDeletionIsAllowed()
         {

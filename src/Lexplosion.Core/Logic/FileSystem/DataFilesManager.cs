@@ -481,34 +481,60 @@ namespace Lexplosion.Logic.FileSystem
 
         public InstancePlatformData GetPlatfromData(string instanceId)
         {
-            // Это должно было делаться методом TryGetFile, но из-за косяка с выпоском обновы пришлось делать этот костыль.
-            // TODO: где-нибудь через 2 месяца, когда большая часть пользователей уже запустит нвоый лаунчер и этот код откработает,
-            // то можно возвращаться на TryGetFile
             string filePath = _withDirectory.GetInstancePath(instanceId) + INSTANCE_PLATFORM_DATA_FILE;
-
-            var data = GetFile<InstancePlatformData>(filePath);
-            if (data == null || string.IsNullOrWhiteSpace(data.id) || string.IsNullOrWhiteSpace(data.instanceVersion))
+            lock (_fileLock)
             {
-                string oldFilePath = _withDirectory.GetInstancePath(instanceId) + INSTANCE_PLATFORM_DATA_FILE_OLD;
-                data = GetFile<InstancePlatformData>(oldFilePath);
-                if (data == null) return default(InstancePlatformData);
-
                 try
                 {
-                    if (File.Exists(filePath))
+                    // Ошибка доступа к новому файлу не является основанием для миграции старых данных.
+                    string content = ReadFile(filePath);
+                    InstancePlatformData data = null;
+                    if (content != null)
                     {
-                        File.Delete(filePath);
+                        try
+                        {
+                            data = JsonConvert.DeserializeObject<InstancePlatformData>(content);
+                        }
+                        catch (JsonException ex)
+                        {
+                            Runtime.DebugWrite("Повреждены данные платформы сборки " + instanceId + ": " + ex);
+                        }
                     }
 
-                    File.Move(oldFilePath, filePath);
+                    if (IsValidPlatformData(data))
+                        return data;
+
+                    string oldFilePath = _withDirectory.GetInstancePath(instanceId) + INSTANCE_PLATFORM_DATA_FILE_OLD;
+                    data = GetFile<InstancePlatformData>(oldFilePath);
+                    if (!IsValidPlatformData(data))
+                        return data;
+
+                    try
+                    {
+                        // Переносим исходный файл целиком, чтобы сохранить расширенные поля платформы.
+                        if (content != null)
+                            File.Replace(oldFilePath, filePath, filePath + ".migration.bak");
+                        else
+                            File.Move(oldFilePath, filePath);
+                    }
+                    catch (Exception ex)
+                    {
+                        Runtime.DebugWrite("Не удалось перенести данные платформы сборки " + instanceId + ": " + ex);
+                    }
+
+                    return data;
                 }
                 catch (Exception ex)
                 {
-                    Runtime.DebugWrite("Exception " + ex);
+                    Runtime.DebugWrite("Не удалось прочитать данные платформы сборки " + instanceId + ": " + ex);
+                    return null;
                 }
             }
+        }
 
-            return data;
+        private static bool IsValidPlatformData(InstancePlatformData data)
+        {
+            return data != null && !string.IsNullOrWhiteSpace(data.id) && !string.IsNullOrWhiteSpace(data.instanceVersion);
         }
 
         public T GetExtendedPlatfromData<T>(string instanceId) where T : InstancePlatformData
