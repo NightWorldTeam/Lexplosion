@@ -7,6 +7,7 @@ using Lexplosion.UI.WPF.Mvvm.Models.Mvvm.InstanceModel;
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.Collections.Specialized;
 using System.Linq;
 using System.Runtime.CompilerServices;
 using System.Threading;
@@ -79,8 +80,7 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.InstanceControllers
             _addInstanceModel = addInstanceModel;
 
             InstanceModelBase.GlobalAddedToLibrary += (im) => Add(im);
-            InstanceModelBase.GlobalDeletedEvent += Remove;
-            InstanceModelBase.GlobalGroupRemovedEvent += Remove;
+            // Удаление карточек определяется изменениями выбранной группы, а не глобальным событием.
         }
 
 
@@ -94,6 +94,9 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.InstanceControllers
         {
             _appCore.UiDispatcher.Invoke(() =>
             {
+                if (_instances.Any(instance => instance.CheckInstanceClient(instanceModelBase.InstanceClient)))
+                    return;
+
                 Runtime.DebugWrite(instanceModelBase.Id, color: ConsoleColor.Red);
                 _instances.Add(instanceModelBase);
                 InstanceAdded?.Invoke(instanceModelBase);
@@ -165,23 +168,64 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.InstanceControllers
 
         public void Remove(InstanceClient instanceClient)
         {
-            var i = Instances.Where(i => i.CheckInstanceClient(instanceClient)).ToArray()[0];
-            Remove(i);
+            _appCore.UiDispatcher.Invoke(() =>
+            {
+                var instance = _instances.FirstOrDefault(item => item.CheckInstanceClient(instanceClient));
+                if (instance != null)
+                    Remove(instance);
+            });
         }
 
         public void Remove(InstanceModelBase instanceModelBase)
         {
+            _appCore.UiDispatcher.Invoke(() => Remove(instanceModelBase, SelectedGroup, false));
+        }
+
+        private void Remove(InstanceModelBase instance, InstancesGroup group, bool removedFromGroup)
+        {
             Runtime.TaskRun(() =>
             {
-                // задержка, чтобы успела анимация проиграть, так или иначе сборка удалена, далее только "визуальная часть".
+                // Сохраняем анимацию, но не удаляем карточку из другой группы или после повторного добавления.
                 Thread.Sleep(320);
                 _appCore.UiDispatcher.Invoke(() =>
                 {
-                    if (_instances.Contains(instanceModelBase))
-                    {
-                        _instances.Remove(instanceModelBase);
-                    }
+                    if (!ReferenceEquals(SelectedGroup, group))
+                        return;
+
+                    if (removedFromGroup && group.Clients.Contains(instance.InstanceClient))
+                        return;
+
+                    if (_instances.Remove(instance))
+                        InstanceRemoved?.Invoke(instance);
                 });
+            });
+        }
+
+        private void OnSelectedGroupCollectionChanged(object sender, NotifyCollectionChangedEventArgs e)
+        {
+            if (e.Action != NotifyCollectionChangedAction.Remove && e.Action != NotifyCollectionChangedAction.Move)
+                return;
+
+            _appCore.UiDispatcher.Post(() =>
+            {
+                var group = SelectedGroup;
+                if (group == null || !ReferenceEquals(sender, group.Clients))
+                    return;
+
+                var client = (InstanceClient)e.OldItems[0];
+                var instance = _instances.FirstOrDefault(item => item.CheckInstanceClient(client));
+                if (instance == null)
+                    return;
+
+                if (e.Action == NotifyCollectionChangedAction.Remove)
+                {
+                    Remove(instance, group, true);
+                }
+                else
+                {
+                    int newIndex = Math.Min(e.NewStartingIndex, _instances.Count - 1);
+                    _instances.Move(_instances.IndexOf(instance), newIndex);
+                }
             });
         }
 
@@ -201,7 +245,14 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.InstanceControllers
 
         public void GroupItemsChanged(InstanceClient client)
         {
-            Add(client);
+            _appCore.UiDispatcher.Invoke(() =>
+            {
+                if (SelectedGroup != null && SelectedGroup.Clients.Contains(client) &&
+                    !_instances.Any(instance => instance.CheckInstanceClient(client)))
+                {
+                    Add(client);
+                }
+            });
         }
 
         public void SelectGroup(InstancesGroup instancesGroup)
@@ -209,12 +260,17 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.InstanceControllers
             if (SelectedGroup != null)
             {
                 SelectedGroup.NewInstanceAdded -= GroupItemsChanged;
+                if (SelectedGroup.Clients is INotifyCollectionChanged previousCollection)
+                    previousCollection.CollectionChanged -= OnSelectedGroupCollectionChanged;
+
                 SelectedGroup.IsSelected = false;
             }
 
             SelectedGroup = instancesGroup;
             SelectedGroup.IsSelected = true;
             SelectedGroup.NewInstanceAdded += GroupItemsChanged;
+            if (SelectedGroup.Clients is INotifyCollectionChanged currentCollection)
+                currentCollection.CollectionChanged += OnSelectedGroupCollectionChanged;
 
             _instances.Clear();
 

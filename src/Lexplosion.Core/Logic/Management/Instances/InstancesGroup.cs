@@ -166,27 +166,16 @@ namespace Lexplosion.Logic.Management.Instances
         {
             if (!_clientsKeys.TryGetValue(client, out int currentIndex)) return;
 
-            if (currentIndex < newIndex)
-            {
-                if (newIndex >= _clientsKeys.Count) newIndex = _clientsKeys.Count - 1;
-                for (int i = currentIndex; i < newIndex; i++)
-                {
-                    _clients[i] = _clients[i + 1];
-                    _clientsKeys[_clients[i]] = i;
-                }
-            }
-            else
-            {
-                for (int i = newIndex; i < currentIndex; i++)
-                {
-                    int ii = i + 1;
-                    _clients[ii] = _clients[i];
-                    _clientsKeys[_clients[ii]] = ii;
-                }
-            }
+            newIndex = Math.Max(0, Math.Min(newIndex, _clients.Count - 1));
+            if (currentIndex == newIndex)
+                return;
 
-            _clients[newIndex] = client;
-            _clientsKeys[client] = newIndex;
+            // Перемещаем сам элемент, не заменяя соседние сборки промежуточными дубликатами.
+            _clients.Move(currentIndex, newIndex);
+            for (int i = Math.Min(currentIndex, newIndex); i <= Math.Max(currentIndex, newIndex); i++)
+            {
+                _clientsKeys[_clients[i]] = i;
+            }
         }
 
         [MethodImpl(MethodImplOptions.Synchronized)]
@@ -197,15 +186,13 @@ namespace Lexplosion.Logic.Management.Instances
         {
             if (!_clientsKeys.TryGetValue(client, out int currentIndex)) return;
 
-            int endIndex = _clientsKeys.Count - 1;
-            for (int i = currentIndex; i < endIndex; i++)
-            {
-                _clients[i] = _clients[i + 1];
-                _clientsKeys[_clients[i]] = i;
-            }
-
-            _clients.RemoveAt(endIndex);
+            _clients.RemoveAt(currentIndex);
             _clientsKeys.Remove(client);
+
+            for (int index = currentIndex; index < _clients.Count; index++)
+            {
+                _clientsKeys[_clients[index]] = index;
+            }
         }
 
         public void SaveGroupInfo()
