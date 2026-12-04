@@ -71,6 +71,37 @@ namespace Lexplosion.Tests
             Assert.That(saved["missing-manifest"].IsInstalled, Is.True);
         }
 
+        [TestCase(false)]
+        [TestCase(true)]
+        public void RegistryRecoversFromBackupWithoutLosingSource(bool missing)
+        {
+            var original = new InstalledInstancesFormat
+            {
+                ["modpack"] = new InstalledInstance { Name = "Original", Type = InstanceSource.Modrinth, IsInstalled = true }
+            };
+            File.WriteAllText(_registry + ".bak", JsonConvert.SerializeObject(original));
+            if (!missing)
+                File.WriteAllText(_registry, "{");
+
+            _clients.DefineInstalledInstances();
+            _clients.SaveInstalledInstancesList();
+
+            var saved = JsonConvert.DeserializeObject<InstalledInstancesFormat>(File.ReadAllText(_registry));
+            Assert.That(saved["modpack"].Name, Is.EqualTo("Original"));
+            Assert.That(saved["modpack"].Type, Is.EqualTo(InstanceSource.Modrinth));
+            Assert.That(saved["modpack"].IsInstalled, Is.True);
+        }
+
+        [Test]
+        public void LoadingExistingRegistryCreatesBackup()
+        {
+            File.WriteAllText(_registry, "{}");
+
+            _clients.DefineInstalledInstances();
+
+            Assert.That(File.ReadAllText(_registry + ".bak"), Is.EqualTo("{}"));
+        }
+
         [Test]
         public void ParallelImportsReserveDifferentDirectories()
         {

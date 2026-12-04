@@ -149,7 +149,7 @@ namespace Lexplosion.Logic.Management.Instances
 					};
 				}
 
-				_services.DataFilesService.SaveFile(_services.DirectoryService.DirectoryPath + "/instanesList.json", JsonConvert.SerializeObject(list));
+				_services.DataFilesService.SaveFileWithBackup(_services.DirectoryService.DirectoryPath + "/instanesList.json", JsonConvert.SerializeObject(list));
 			}
 		}
 
@@ -161,20 +161,17 @@ namespace Lexplosion.Logic.Management.Instances
 			InstalledInstancesFormat list;
 			try
 			{
-				string content = _services.DataFilesService.ReadFile(_services.DirectoryService.DirectoryPath + "/instanesList.json");
-				if (content == null)
-					return;
-
-				list = JsonConvert.DeserializeObject<InstalledInstancesFormat>(content);
-				if (list == null)
-					throw new InvalidDataException("Пустой реестр сборок.");
+				list = _services.DataFilesService.ReadJsonWithBackup<InstalledInstancesFormat>(_services.DirectoryService.DirectoryPath + "/instanesList.json");
 			}
 			catch (Exception ex)
 			{
 				_libraryReadFailed = true;
 				Runtime.DebugWrite("Не удалось загрузить реестр сборок: " + ex);
+				LogUnregisteredInstances(null);
 				return;
 			}
+
+			LogUnregisteredInstances(list);
 
 			if (list != null)
 			{
@@ -226,6 +223,34 @@ namespace Lexplosion.Logic.Management.Instances
 						Runtime.DebugWrite("Не удалось загрузить манифест сборки: " + localId);
 					}
 				}
+			}
+		}
+
+		/// <summary>
+		/// Находит папки, для которых нет записи в реестре. Тип и имя сборки без реестра неизвестны.
+		/// </summary>
+		private void LogUnregisteredInstances(InstalledInstancesFormat list)
+		{
+			try
+			{
+				string path = _services.DirectoryService.InstancesPath;
+				if (!Directory.Exists(path))
+					return;
+
+				var knownIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+				if (list != null)
+					knownIds.UnionWith(list.Keys);
+
+				foreach (string directory in Directory.EnumerateDirectories(path))
+				{
+					string localId = Path.GetFileName(directory);
+					if (!knownIds.Contains(localId))
+						Runtime.DebugWrite("Папка сборки отсутствует в реестре: " + directory);
+				}
+			}
+			catch (Exception ex)
+			{
+				Runtime.DebugWrite("Не удалось проверить папки сборок: " + ex);
 			}
 		}
 

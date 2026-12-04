@@ -66,7 +66,7 @@ namespace Lexplosion.Logic.FileSystem
                     // Если настройки не удалось прочитать, не заменяем их значениями по умолчанию.
                     Settings settings = ReadSettings(file, instanceId);
                     settings.Merge(data);
-                    SaveFile(file, JsonConvert.SerializeObject(settings));
+                    SaveFileWithBackup(file, JsonConvert.SerializeObject(settings));
                 }
                 catch (Exception ex)
                 {
@@ -85,7 +85,6 @@ namespace Lexplosion.Logic.FileSystem
             else
             {
                 file = _withDirectory.GetInstancePath(instanceId) + "instanceSettings.json";
-
             }
 
             try
@@ -101,13 +100,7 @@ namespace Lexplosion.Logic.FileSystem
 
         private Settings ReadSettings(string file, string instanceId)
         {
-            string content = ReadFile(file);
-            if (content == null)
-                return new Settings();
-
-            var settings = JsonConvert.DeserializeObject<Settings>(content);
-            if (settings == null)
-                throw new InvalidDataException("Пустой файл настроек: " + file);
+            var settings = ReadJsonWithBackup<Settings>(file) ?? new Settings();
 
             if (instanceId != "")
                 settings.GamePath = null;
@@ -180,6 +173,71 @@ namespace Lexplosion.Logic.FileSystem
             }
             catch { }
 
+        }
+
+        /// <summary>
+        /// Сохраняет последнюю успешную версию критичных данных в отдельной резервной копии.
+        /// </summary>
+        internal bool SaveFileWithBackup(string file, string content)
+        {
+            lock (_fileLock)
+            {
+                if (!SaveFile(file, content))
+                    return false;
+
+                return SaveFile(file + ".bak", content);
+            }
+        }
+
+        /// <summary>
+        /// Восстанавливает данные из резервной копии при отсутствии или повреждении основного файла.
+        /// Ошибки доступа не считаются повреждением: при них сохранение должно быть отменено.
+        /// </summary>
+        internal T ReadJsonWithBackup<T>(string file) where T : class
+        {
+            lock (_fileLock)
+            {
+                string backupFile = file + ".bak";
+                Exception readError = null;
+
+                try
+                {
+                    string content = ReadFile(file);
+                    if (content != null)
+                    {
+                        var data = JsonConvert.DeserializeObject<T>(content);
+                        if (data == null)
+                            throw new InvalidDataException("Пустой файл: " + file);
+
+                        // Создаём копию и для файлов, сохранённых предыдущими версиями лаунчера.
+                        if (!File.Exists(backupFile))
+                            SaveFile(backupFile, content);
+
+                        return data;
+                    }
+                }
+                catch (Exception ex) when (ex is JsonException || ex is InvalidDataException)
+                {
+                    readError = ex;
+                    Runtime.DebugWrite("Повреждён файл " + file + ": " + ex);
+                }
+
+                string backupContent = ReadFile(backupFile);
+                if (backupContent == null)
+                {
+                    if (readError != null)
+                        throw new InvalidDataException("Нет резервной копии файла " + file, readError);
+
+                    return null;
+                }
+
+                var backup = JsonConvert.DeserializeObject<T>(backupContent);
+                if (backup == null)
+                    throw new InvalidDataException("Пустая резервная копия: " + backupFile);
+
+                Runtime.DebugWrite("Данные прочитаны из резервной копии " + backupFile);
+                return backup;
+            }
         }
 
         public bool SaveFile(string name, string content)
