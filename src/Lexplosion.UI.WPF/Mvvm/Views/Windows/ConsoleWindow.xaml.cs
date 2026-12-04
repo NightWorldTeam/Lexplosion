@@ -3,127 +3,70 @@ using Lexplosion.UI.WPF.Core;
 using Lexplosion.UI.WPF.Core.Services;
 using Lexplosion.UI.WPF.WindowComponents.Header;
 using System;
-using System.Collections;
-using System.Collections.Concurrent;
-using System.Collections.ObjectModel;
 using System.IO;
+using System.Linq;
 using System.Text;
+using System.Threading;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
-using System.Windows.Media;
 using System.Windows.Threading;
 
 namespace Lexplosion.UI.WPF.Mvvm.Views.Windows
 {
-    /// <summary>
-    /// Interaction logic for ConsoleWindow.xaml
-    /// </summary>
     public partial class ConsoleWindow : Window
     {
         private static ConsoleWindow _classInstance;
         private readonly AppCore _appCore;
-        private LaunchGame _gameManager;
-        private ScalingService _scalingService;
-        private ObservableCollection<ConsoleLog> _logs = [];
-        public FiltableObservableCollection Logs { get; } = [];
-
-        private StringBuilder _allStringContent = new();
-        private ICollection _selectedLogs;
-
-        private bool _hasSelectedItems;
-        private bool _isLastLineError;
-
-        private const int MAX_LINES_PER_TICK = 100;
         private readonly DispatcherTimer _uiUpdateTimer;
-        private readonly ConcurrentQueue<ConsoleLog> _tempLogs = new ConcurrentQueue<ConsoleLog>();
-
-        // TODO: Подумать, возможно код отсюда вынести в ViewModel, для большей расширяемости
-
-        #region Constructors
-
+        private LaunchGame _gameManager;
+        private Action<string> _receiveLog;
+        private ScalingService _scalingService;
+        private ConsoleLogStore _store;
+        private ConsoleLogPage _page;
+        private CancellationTokenSource _readCancellation;
+        private CancellationTokenSource _sessionCancellation = new();
+        private string _query = string.Empty;
+        private long _boundary = long.MaxValue;
+        private bool _backward = true;
+        private bool _follow = true;
+        private bool _refreshPending = true;
+        private bool _reading;
+        private bool _exporting;
+        private bool _closed;
+        private DateTime _searchAfter;
+        private int _generation;
 
         public ConsoleWindow(AppCore appCore, LaunchGame gameManager)
         {
             InitializeComponent();
+            _appCore = appCore;
             MouseDown += delegate { try { DragMove(); } catch { } };
 
-
-            _appCore = appCore;
-            _gameManager = gameManager;
-            Logs.Source = _logs;
-            LogsContainer.ItemsSource = Logs;
+            WHC.DataContext = new WindowHeaderArgs("WindowsOS", () => Close(), MaximazedWindow_ClickAction, () => WindowState = WindowState.Minimized, false);
+            Loaded += ConsoleWindow_Loaded;
+            Closed += OnClosed;
             LogsContainer.SelectionChanged += LogsContainer_SelectionChanged;
 
-            InstanceNamePlaceholder.Text = _gameManager.GameClientName;
-            GameVersionPlaceholder.Text = _gameManager.GameVersion;
-            //ModloaderPlaceholder.Text = _gameManager.
-
-            WHC.DataContext = new WindowHeaderArgs(
-                "WindowsOS",
-                () => CloseWindow_Click(null, null),
-                () => MaximazedWindow_Click(null, null),
-                () => MinimazedWindow_Click(null, null),
-                false);
-
-            _uiUpdateTimer = new System.Windows.Threading.DispatcherTimer();
-            _uiUpdateTimer.Interval = TimeSpan.FromMilliseconds(1000);
+            _uiUpdateTimer = new DispatcherTimer(DispatcherPriority.Background)
+            {
+                Interval = TimeSpan.FromMilliseconds(150)
+            };
             _uiUpdateTimer.Tick += ProcessLogQueue;
+            SetGameManager(gameManager);
             _uiUpdateTimer.Start();
         }
 
         private void ConsoleWindow_Loaded(object sender, RoutedEventArgs e)
         {
-            if (_scalingService != null) return;
+            if (_scalingService != null)
+                return;
 
             _scalingService = new ScalingService(_appCore, this, ContainerGrid);
             _scalingService.ChangeNoFactorSizeValues(Width, Height);
             _scalingService.Rescale(this, ContainerGrid);
         }
-
-        private void ProcessLogQueue(object sender, EventArgs e)
-        {
-            if (_tempLogs.IsEmpty) return;
-
-            int processedCount = 0;
-            bool needsScroll = false;
-
-            // Используем stringbuilder для большей эффективности сборка логов с троку
-            var sb = new StringBuilder();
-
-            while (processedCount < MAX_LINES_PER_TICK && _tempLogs.TryDequeue(out var log))
-            {
-
-                _logs.Add(log);
-                sb.AppendLine(log.Message);
-                processedCount++;
-                needsScroll = true;
-            }
-
-            // Закидываем в глобальный StringBuilder логи из очереди.
-            if (processedCount > 0)
-            {
-                _allStringContent.Append(sb.ToString());
-            }
-
-            if (needsScroll && VisualTreeHelper.GetChildrenCount(LogsContainer) > 0)
-            {
-                Border border = (Border)VisualTreeHelper.GetChild(LogsContainer, 0);
-                ScrollViewer scrollViewer = (ScrollViewer)VisualTreeHelper.GetChild(border, 0);
-
-                // Check if user is already at the bottom before autoscrolling
-                // (Optional: allows user to scroll up to read history without fighting the autoscroll)
-                if (scrollViewer.VerticalOffset >= scrollViewer.ScrollableHeight - 50)
-                {
-                    scrollViewer.ScrollToBottom();
-                }
-            }
-        }
-
-
-
-        #endregion Constructors
-
 
         public static void SetWindow(AppCore appCore, LaunchGame gameManager)
         {
@@ -134,67 +77,194 @@ namespace Lexplosion.UI.WPF.Mvvm.Views.Windows
                     Left = App.Current.MainWindow.Left + 322,
                     Top = App.Current.MainWindow.Top + 89
                 };
-
                 _classInstance.Show();
             }
             else
             {
-                _classInstance._gameManager.ProcessDataReceived -= _classInstance.AddNewLine;
+                _classInstance.SetGameManager(gameManager);
             }
-
-            _classInstance.SetGameManager(gameManager);
         }
-
-
-        #region Private Methods
-
 
         private void SetGameManager(LaunchGame gameManager)
         {
-            _logs.Clear();
-            _gameManager = gameManager;
-            gameManager.ProcessDataReceived += AddNewLine;
-        }
-
-
-        private void AddNewLine(string text)
-        {
-            if (string.IsNullOrEmpty(text))
+            if (ReferenceEquals(_gameManager, gameManager))
                 return;
 
-            _tempLogs.Enqueue(new ConsoleLog(text));
+            var store = new ConsoleLogStore();
+            ReleaseSession();
+
+            _store = store;
+            _sessionCancellation = new CancellationTokenSource();
+            _gameManager = gameManager;
+            // Capture this session, not the mutable window field. Late callbacks
+            // from a previous process cannot append to the new history.
+            _receiveLog = text =>
+            {
+                if (!string.IsNullOrEmpty(text))
+                    store.Append(text);
+            };
+            gameManager.ProcessDataReceived += _receiveLog;
+
+            InstanceNamePlaceholder.Text = gameManager.GameClientName;
+            GameVersionPlaceholder.Text = gameManager.GameVersion;
+            _page = null;
+            LogsContainer.ItemsSource = null;
+            RequestPage(long.MaxValue, true, true);
+        }
+
+        private void ReleaseSession()
+        {
+            if (_gameManager != null && _receiveLog != null)
+                _gameManager.ProcessDataReceived -= _receiveLog;
+
+            _generation++;
+            _readCancellation?.Cancel();
+            _sessionCancellation.Cancel();
+            _store?.Dispose();
+        }
+
+        private void OnClosed(object sender, EventArgs e)
+        {
+            _closed = true;
+            _classInstance = null;
+            _uiUpdateTimer.Stop();
+            _uiUpdateTimer.Tick -= ProcessLogQueue;
+            ReleaseSession();
+        }
+
+        private void RequestPage(long boundary, bool backward, bool follow)
+        {
+            _generation++;
+            _readCancellation?.Cancel();
+            _boundary = boundary;
+            _backward = backward;
+            _follow = follow;
+            _refreshPending = true;
+            UpdateButtons();
+        }
+
+        private async void ProcessLogQueue(object sender, EventArgs e)
+        {
+            if (_closed || _store == null)
+                return;
+
+            if (_store.Failure != null)
+            {
+                StatusText.Text = ResourceText("ConsoleStorageError");
+                return;
+            }
+
+            if (_reading || DateTime.UtcNow < _searchAfter)
+                return;
+
+            bool liveUpdate = _follow && _query.Length == 0 && (_page == null || _store.Count != _page.Total);
+            if (!_refreshPending && !liveUpdate)
+                return;
+
+            // Do not invalidate a user's selection while they are copying a fragment.
+            if (!_refreshPending && LogsContainer.SelectedItems.Count != 0)
+                return;
+
+            _reading = true;
+            bool requested = _refreshPending;
+            _refreshPending = false;
+            int generation = _generation;
+            var store = _store;
+            var cancellation = new CancellationTokenSource();
+            _readCancellation = cancellation;
+            string query = _query;
+            long boundary = _boundary;
+            bool backward = _backward;
+
+            if (requested)
+                StatusText.Text = ResourceText("LoadingEllipsis");
+
+            try
+            {
+                var page = await Task.Run(() => store.ReadPage(boundary, backward, query, cancellation.Token));
+                if (_closed || generation != _generation)
+                    return;
+
+                if (page.Rows.Count == 0 && _page != null && !_follow && query.Length != 0)
+                {
+                    StatusText.Text = ResourceText("ConsoleNoMoreMatches");
+                    if (backward)
+                        PreviousPageButton.IsEnabled = false;
+                    else
+                        NextPageButton.IsEnabled = false;
+                    return;
+                }
+
+                _page = page;
+                LogsContainer.ItemsSource = page.Rows;
+                StatusText.Text = page.Rows.Count == 0
+                    ? ResourceText("ConsoleNoMatches")
+                    : $"{page.Start + 1:N0} – {page.End:N0} / {page.Total:N0}";
+
+                if (page.Rows.Count != 0)
+                    LogsContainer.ScrollIntoView(_follow ? page.Rows[page.Rows.Count - 1] : page.Rows[0]);
+
+                UpdateButtons();
+            }
+            catch (OperationCanceledException)
+            {
+            }
+            catch (Exception error)
+            {
+                if (!_closed && generation == _generation)
+                    StatusText.Text = ResourceText("ConsoleStorageError");
+
+                Runtime.DebugWrite("Console read failed: " + error.GetType().Name);
+            }
+            finally
+            {
+                _readCancellation = null;
+                cancellation.Dispose();
+                _reading = false;
+            }
+        }
+
+        private void UpdateButtons()
+        {
+            PreviousPageButton.IsEnabled = _page != null && _page.Start > 0;
+            NextPageButton.IsEnabled = _page != null && _store != null && _page.End < _store.Count;
+        }
+
+        private void PreviousPage_Click(object sender, RoutedEventArgs e)
+        {
+            if (_page != null)
+                RequestPage(_page.Start, true, false);
+        }
+
+        private void NextPage_Click(object sender, RoutedEventArgs e)
+        {
+            if (_page != null)
+                RequestPage(_page.End, false, false);
+        }
+
+        private void LivePage_Click(object sender, RoutedEventArgs e)
+        {
+            RequestPage(long.MaxValue, true, true);
+        }
+
+        private void SearchBox_TextChanged(object sender, TextChangedEventArgs e)
+        {
+            if (!(sender is TextBox box) || _store == null)
+                return;
+
+            _query = box.Text ?? string.Empty;
+            _page = null;
+            _searchAfter = DateTime.UtcNow.AddMilliseconds(250);
+            RequestPage(long.MaxValue, true, true);
         }
 
         private void LogsContainer_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
-            _selectedLogs = LogsContainer.SelectedItems as ICollection;
-
-            _hasSelectedItems = _selectedLogs.Count > 0;
-
-            if (_hasSelectedItems)
-            {
-                FragmentCopyButton.Visibility = Visibility.Visible;
-
-                if (_logs.Count == _selectedLogs.Count)
-                {
-                    SelectAllButton.Visibility = Visibility.Collapsed;
-                    UnselectAllButton.Visibility = Visibility.Visible;
-                }
-            }
-            else
-            {
-                SelectAllButton.Visibility = Visibility.Visible;
-                UnselectAllButton.Visibility = Visibility.Collapsed;
-                FragmentCopyButton.Visibility = Visibility.Collapsed;
-            }
+            bool hasSelection = LogsContainer.SelectedItems.Count > 0;
+            FragmentCopyButton.Visibility = hasSelection ? Visibility.Visible : Visibility.Collapsed;
+            SelectAllButton.Visibility = hasSelection ? Visibility.Collapsed : Visibility.Visible;
+            UnselectAllButton.Visibility = hasSelection ? Visibility.Visible : Visibility.Collapsed;
         }
-
-
-        #endregion
-
-
-        #region Button Click
-
 
         private void SelectAllButton_Click(object sender, RoutedEventArgs e)
         {
@@ -206,106 +276,144 @@ namespace Lexplosion.UI.WPF.Mvvm.Views.Windows
             LogsContainer.UnselectAll();
         }
 
-        private void CopyAllButton_Click(object sender, RoutedEventArgs e)
+        private async void CopyAllButton_Click(object sender, RoutedEventArgs e)
         {
-            Clipboard.SetText(_allStringContent.ToString());
-        }
+            if (_exporting || _store == null)
+                return;
 
-        void Copy()
-        {
-            if (_selectedLogs.Count == Logs.Count)
+            _exporting = true;
+            var store = _store;
+            var token = _sessionCancellation.Token;
+            try
             {
-                Clipboard.SetText(_allStringContent.ToString());
+                string text = await Task.Run(() => store.CopyText(token));
+                if (!_closed && !token.IsCancellationRequested && text.Length != 0)
+                    Clipboard.SetText(text);
             }
-            else
+            catch (InvalidOperationException)
             {
-                var stringBuilder = new StringBuilder();
-                foreach (ConsoleLog log in _selectedLogs)
-                {
-                    stringBuilder.AppendLine(log.Message);
-                }
-
-                Clipboard.SetText(stringBuilder.ToString());
+                if (!_closed && !token.IsCancellationRequested)
+                    MessageBox.Show(this, ResourceText("ConsoleCopyLimit"));
+            }
+            catch (OperationCanceledException)
+            {
+            }
+            catch (Exception error)
+            {
+                ShowStorageError(error, token);
+            }
+            finally
+            {
+                _exporting = false;
             }
         }
 
         private void FragmentCopyButton_Click(object sender, RoutedEventArgs e)
         {
-            Copy();
+            CopySelection();
+        }
+
+        private void CopySelection()
+        {
+            var selected = LogsContainer.SelectedItems.Cast<ConsoleLog>().ToArray();
+            var text = new StringBuilder();
+            foreach (var row in selected)
+            {
+                if (text.Length + (long)row.Message.Length + Environment.NewLine.Length > ConsoleLogStore.CopyCharacterLimit)
+                {
+                    MessageBox.Show(this, ResourceText("ConsoleCopyLimit"));
+                    return;
+                }
+
+                text.AppendLine(row.Message);
+            }
+
+            if (text.Length != 0)
+                Clipboard.SetText(text.ToString());
         }
 
         private void LogsContainer_KeyDown(object sender, KeyEventArgs e)
         {
-            if ((Keyboard.Modifiers & ModifierKeys.Control) == ModifierKeys.Control)
-            {
-                if (e.Key == Key.A)
-                {
-                    LogsContainer.SelectAll();
-                }
+            if ((Keyboard.Modifiers & ModifierKeys.Control) == 0)
+                return;
 
-                if (e.Key == Key.C)
-                {
-                    Copy();
-                }
+            if (e.Key == Key.A)
+            {
+                LogsContainer.SelectAll();
+                e.Handled = true;
+            }
+            else if (e.Key == Key.C)
+            {
+                CopySelection();
+                e.Handled = true;
             }
         }
 
-
-        #endregion Button Clicked
-
-
-        private void CloseWindow_Click(object sender, RoutedEventArgs e)
+        private async void Button_Click(object sender, RoutedEventArgs e)
         {
-            _classInstance = null;
-            _gameManager.ProcessDataReceived -= AddNewLine;
-            _allStringContent.Clear();
-            Close();
-        }
+            if (_exporting || _store == null)
+                return;
 
-        private void MaximazedWindow_Click(object sender, RoutedEventArgs e)
-        {
-            if (this.WindowState == WindowState.Maximized)
-            {
-                this.WindowState = WindowState.Normal;
-            }
-            else
-            {
-                this.WindowState = WindowState.Maximized;
-            }
-        }
-
-        private void MinimazedWindow_Click(object sender, RoutedEventArgs e)
-        {
-            this.WindowState = WindowState.Minimized;
-        }
-
-        private void SearchBox_TextChanged(object sender, TextChangedEventArgs e)
-        {
-            var tb = (sender as TextBox);
-            Logs.Filter = (i =>
-            {
-                return (i as ConsoleLog).Message.IndexOf(tb.Text, System.StringComparison.InvariantCultureIgnoreCase) > -1;
-            });
-        }
-
-        private void Button_Click(object sender, RoutedEventArgs e)
-        {
-            var stringBuilder = new StringBuilder();
-            foreach (ConsoleLog log in _selectedLogs ?? _logs)
-            {
-                stringBuilder.AppendLine(log.Message);
-            }
-
-            var dialog = new System.Windows.Forms.SaveFileDialog()
+            using var dialog = new System.Windows.Forms.SaveFileDialog
             {
                 FileName = $"{_gameManager.GameClientName} {_gameManager.GameVersion} {DateTime.Now}".Replace(":", "_"),
                 Filter = "Text Files(*.txt)|*.txt|All(*.*)|*"
             };
+            if (dialog.ShowDialog() != System.Windows.Forms.DialogResult.OK)
+                return;
 
-            if (dialog.ShowDialog() == System.Windows.Forms.DialogResult.OK)
+            var selected = LogsContainer.SelectedItems.Cast<ConsoleLog>().ToArray();
+            var store = _store;
+            var token = _sessionCancellation.Token;
+            string fileName = dialog.FileName;
+            _exporting = true;
+            try
             {
-                File.WriteAllText(dialog.FileName, stringBuilder.ToString());
+                await Task.Run(() =>
+                {
+                    using var writer = new StreamWriter(fileName, false, new UTF8Encoding(false));
+                    if (selected.Length == 0)
+                    {
+                        store.Export(writer, token);
+                    }
+                    else
+                    {
+                        foreach (var row in selected)
+                        {
+                            token.ThrowIfCancellationRequested();
+                            writer.WriteLine(row.Message);
+                        }
+                    }
+                });
             }
+            catch (OperationCanceledException)
+            {
+            }
+            catch (Exception error)
+            {
+                ShowStorageError(error, token);
+            }
+            finally
+            {
+                _exporting = false;
+            }
+        }
+
+        private void ShowStorageError(Exception error, CancellationToken token)
+        {
+            Runtime.DebugWrite("Console operation failed: " + error.GetType().Name);
+            if (!_closed && !token.IsCancellationRequested)
+                MessageBox.Show(this, ResourceText("ConsoleStorageError"));
+        }
+
+        private string ResourceText(string key)
+        {
+            return TryFindResource(key) as string ?? key;
+        }
+
+        private void MaximazedWindow_ClickAction()
+        {
+            WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
         }
     }
 }

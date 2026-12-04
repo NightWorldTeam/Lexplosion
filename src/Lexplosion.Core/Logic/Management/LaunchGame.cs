@@ -645,7 +645,8 @@ namespace Lexplosion.Logic.Management
 			_activeAccount?.SetInGameStatus(GameClientName);
 
 			_processDataReceived?.Invoke("Выполняется запуск игры...");
-			_processDataReceived?.Invoke($"\"{_javaPath}\" {command}");
+			// The command can contain account credentials; do not persist it in console history.
+			_processDataReceived?.Invoke($"\"{_javaPath}\"");
 
 			Runtime.DebugWrite("Run javaPath " + _javaPath);
 			Runtime.DebugWrite($"Minecraft run command: \"{_javaPath}\" {command}");
