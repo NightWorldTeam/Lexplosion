@@ -100,7 +100,7 @@
         </DataTemplate>
     </UserControl.Resources>
 
-    <ScrollViewer x:Name="PageScroll" Margin="0,0,-10,4">
+    <ScrollViewer x:Name="PageScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
         <Grid Background="Transparent" ShowGridLines="False">
 
             <Grid.RowDefinitions>
@@ -110,8 +110,8 @@
 
             <Border
                 MinWidth="424"
-                MinHeight="342"
-                Margin="0,16,10,16"
+                MinHeight="300"
+                Margin="0,12,0,8"
                 VerticalAlignment="Stretch"
                 MouseDown="Border_MouseDown">
                 <Grid>
@@ -121,7 +121,7 @@
                     </Grid.RowDefinitions>
 
                     <controls:DragDropBoard
-                        Margin="0,0,0,16"
+                        Margin="0,0,0,8"
                         AvailableFileExtensions="{Binding Model.AvailableFileExtensions}"
                         Background="Transparent"
                         ImportAction="{Binding Model.ImportAction}">
@@ -207,7 +207,7 @@
 
             <Border
                 Grid.Row="1"
-                Margin="0,0,10,8"
+                Margin="0,0,0,8"
                 VerticalAlignment="Stretch"
                 BorderBrush="{DynamicResource SeparateSolidColorBrush}"
                 BorderThickness="0,1,0,0"

@@ -3,6 +3,7 @@ using System.Windows.Controls;
 using System;
 using System.Windows.Controls.Primitives;
 using System.Windows.Threading;
+using System.Windows.Input;
 
 namespace Lexplosion.UI.WPF.Controls
 {
@@ -43,10 +44,16 @@ namespace Lexplosion.UI.WPF.Controls
                     FilterItems(combo, search.Text);
             };
 
+            MouseButtonEventHandler mouse = (s, args) => args.Handled = true;
+            search.AddHandler(UIElement.MouseDownEvent, mouse);
+            search.AddHandler(UIElement.MouseUpEvent, mouse);
+
             EventHandler closed = null;
             closed = (s, args) =>
             {
                 search.TextChanged -= changed;
+                search.RemoveHandler(UIElement.MouseDownEvent, mouse);
+                search.RemoveHandler(UIElement.MouseUpEvent, mouse);
                 combo.ItemContainerGenerator.StatusChanged -= generated;
                 combo.DropDownClosed -= closed;
                 FilterItems(combo, string.Empty);
@@ -56,10 +63,10 @@ namespace Lexplosion.UI.WPF.Controls
             search.TextChanged += changed;
             combo.ItemContainerGenerator.StatusChanged += generated;
             combo.DropDownClosed += closed;
-            combo.Dispatcher.BeginInvoke(DispatcherPriority.Input, new Action(() =>
+            combo.Dispatcher.BeginInvoke(DispatcherPriority.ContextIdle, new Action(() =>
             {
                 if (combo.IsDropDownOpen)
-                    search.Focus();
+                    Keyboard.Focus(search);
             }));
         }
 

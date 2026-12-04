@@ -385,7 +385,6 @@ namespace Lexplosion.UI.WPF.Controls
                 return;
 
             SetCurrentValue(SelectedColorProperty, _draftColor);
-            PalettePopup.IsOpen = false;
         }
 
         private void CancelColor(object sender, RoutedEventArgs e)

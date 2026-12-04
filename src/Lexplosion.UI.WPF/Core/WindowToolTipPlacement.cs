@@ -41,22 +41,9 @@ namespace Lexplosion.UI.WPF.Core
                 return;
 
             if ((bool)e.NewValue)
-            {
-                popup.Placement = PlacementMode.Custom;
-                popup.CustomPopupPlacementCallback = (size, target, offset) =>
-                {
-                    if (!TryGetWindowBounds(popup.PlacementTarget, out var bounds, out var targetSize))
-                        return new[] { new CustomPopupPlacement(new Point(0, target.Height + 4), PopupPrimaryAxis.None) };
-
-                    return new[] { new CustomPopupPlacement(CalculateDropDown(bounds, size, targetSize), PopupPrimaryAxis.None) };
-                };
                 popup.Opened += OnDropDownOpened;
-            }
             else
-            {
                 popup.Opened -= OnDropDownOpened;
-                popup.CustomPopupPlacementCallback = null;
-            }
         }
 
         private static void OnDropDownOpened(object sender, EventArgs e)
@@ -66,21 +53,19 @@ namespace Lexplosion.UI.WPF.Core
                 !TryGetWindowBounds(combo, out var bounds, out var target))
                 return;
 
-            double available = Math.Max(bounds.Bottom - target.Height - 4, -bounds.Top - 4);
-            child.SetCurrentValue(FrameworkElement.MaxHeightProperty, Math.Max(0, Math.Min(combo.MaxDropDownHeight, available)));
-            child.SetCurrentValue(FrameworkElement.MaxWidthProperty, bounds.Width);
-        }
+            // Window bounds are screen DIPs; the combo and its popup use local layout units.
+            double scale = combo.ActualHeight > 0 ? target.Height / combo.ActualHeight : 1;
+            if (scale <= 0)
+                return;
 
-        /// <summary>
-        /// Aligns a dropdown with its owner and opens above if there is more room there.
-        /// </summary>
-        public static Point CalculateDropDown(Rect bounds, Size popup, Size target)
-        {
-            double below = bounds.Bottom - target.Height - 4;
-            double above = -bounds.Top - 4;
-            double y = popup.Height <= below || below >= above ? target.Height + 4 : -popup.Height - 4;
-            return new Point(Math.Max(bounds.Left, Math.Min(0, bounds.Right - popup.Width)),
-                Math.Max(bounds.Top, Math.Min(y, bounds.Bottom - popup.Height)));
+            double below = (bounds.Bottom - target.Height) / scale - 4;
+            double above = -bounds.Top / scale - 4;
+            double desired = child.DesiredSize.Height;
+            bool openAbove = desired > below && above > below;
+            popup.SetCurrentValue(Popup.PlacementProperty, openAbove ? PlacementMode.Top : PlacementMode.Bottom);
+            popup.SetCurrentValue(Popup.VerticalOffsetProperty, openAbove ? -4d : 4d);
+            child.SetCurrentValue(FrameworkElement.MaxHeightProperty,
+                Math.Max(0, Math.Min(combo.MaxDropDownHeight, openAbove ? above : below)));
         }
 
         private static readonly DependencyProperty OriginalSizeProperty = DependencyProperty.RegisterAttached(
