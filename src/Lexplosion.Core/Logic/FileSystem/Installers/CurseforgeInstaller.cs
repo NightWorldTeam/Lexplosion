@@ -162,7 +162,7 @@ namespace Lexplosion.Logic.FileSystem.Installers
 
 					TasksPerfomer perfomer = null;
 					if (filesCount > 0)
-						perfomer = new TasksPerfomer(7, filesCount);
+						perfomer = new TasksPerfomer(7);
 
 					var noDownloaded = new ConcurrentBag<InstanceManifest.FileData>();
 					int downloadedCount = 0;
@@ -204,7 +204,7 @@ namespace Lexplosion.Logic.FileSystem.Installers
 									result.Value1.IsDisable = true;
 								}
 
-								downloadedCount++;
+								Interlocked.Increment(ref downloadedCount);
 								AddonsDownloadEventInvoke(filesCount, downloadedCount);
 
 								lock (fileBlock)
@@ -228,9 +228,10 @@ namespace Lexplosion.Logic.FileSystem.Installers
 						if (cancelToken.IsCancellationRequested) break;
 					}
 
+					// Дожидаемся рабочих потоков до сохранения итогового списка аддонов.
+					perfomer?.WaitEnd();
 					if (!cancelToken.IsCancellationRequested)
 					{
-						perfomer?.WaitEnd();
 
 						Runtime.DebugWrite("ДОКАЧИВАЕМ " + noDownloaded.Count);
 						foreach (InstanceManifest.FileData file in noDownloaded)
@@ -290,7 +291,7 @@ namespace Lexplosion.Logic.FileSystem.Installers
 								_fileDownloadHandler?.Invoke(addonInfo.name, 100, DownloadFileProgress.Successful);
 							}
 
-							downloadedCount++;
+							Interlocked.Increment(ref downloadedCount);
 							AddonsDownloadEventInvoke(filesCount, downloadedCount);
 						}
 					}

@@ -1,44 +1,40 @@
-﻿using System.Threading;
+﻿using System;
+using System.Collections.Concurrent;
+using System.Threading;
 
 namespace Lexplosion.Tools
 {
 	class TasksPerfomer
 	{
-		private Semaphore _sem; // этот семафор нужен чтобы за раз потоков не запустилось больше установленного количества
-		private ManualResetEvent _endEvent = new ManualResetEvent(false); // эта хуйня сработает когда все потоки завершат работу
+		private readonly SemaphoreSlim _sem;
+		private readonly int _threadsCount;
+		private readonly ConcurrentQueue<Exception> _errors = new();
 
-		private int _remainingTasksCount;
-
-		public TasksPerfomer(int threadsCount, int totalTasksCount)
+		public TasksPerfomer(int threadsCount)
 		{
-			_sem = new Semaphore(threadsCount, threadsCount);
-			_remainingTasksCount = totalTasksCount;
+			_threadsCount = threadsCount;
+			_sem = new SemaphoreSlim(threadsCount, threadsCount);
 		}
 
 		public void ExecuteTask(ThreadStart task)
 		{
-			_sem.WaitOne();
+			_sem.Wait();
 			try
 			{
-				var thread = new Thread(delegate ()
+				var thread = new Thread(() =>
 				{
-					_sem.WaitOne();
-
 					try
 					{
 						task();
 					}
+					catch (Exception ex)
+					{
+						_errors.Enqueue(ex);
+					}
 					finally
 					{
-						_remainingTasksCount--; // TODO: сделать Interlocked 
-						if (_remainingTasksCount < 1)
-						{
-							_endEvent.Set();
-						}
-
 						_sem.Release();
 					}
-
 				});
 
 #if DEBUG
@@ -46,12 +42,27 @@ namespace Lexplosion.Tools
 #endif
 				thread.Start();
 			}
-			finally
+			catch
 			{
 				_sem.Release();
+				throw;
 			}
 		}
 
-		public void WaitEnd() => _endEvent.WaitOne();
+		/// <summary>
+		/// Вызывается после постановки задач. Ожидает все запущенные задачи, даже если часть была пропущена при отмене.
+		/// </summary>
+		public void WaitEnd()
+		{
+			for (int i = 0; i < _threadsCount; i++)
+			{
+				_sem.Wait();
+			}
+
+			_sem.Release(_threadsCount);
+
+			if (!_errors.IsEmpty)
+				throw new AggregateException(_errors);
+		}
 	}
 }

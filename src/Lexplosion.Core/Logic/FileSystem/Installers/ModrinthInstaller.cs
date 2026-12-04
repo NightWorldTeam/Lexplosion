@@ -247,7 +247,7 @@ namespace Lexplosion.Logic.FileSystem.Installers
 
 					TasksPerfomer perfomer = null;
 					if (filesCount > 0)
-						perfomer = new TasksPerfomer(7, filesCount);
+						perfomer = new TasksPerfomer(7);
 
 					var noDownloaded = new ConcurrentBag<SetValues<ModrinthProjectFile, AddonInstallingInfo>>();
 
@@ -274,7 +274,7 @@ namespace Lexplosion.Logic.FileSystem.Installers
 
 							if (result.Value2 == DownloadAddonRes.Successful)
 							{
-								downloadedCount++;
+								Interlocked.Increment(ref downloadedCount);
 								AddonsDownloadEventInvoke(totalFilesCount, downloadedCount);
 
 								lock (fileBlock)
@@ -298,9 +298,10 @@ namespace Lexplosion.Logic.FileSystem.Installers
 						if (cancelToken.IsCancellationRequested) break;
 					}
 
+					// Дожидаемся рабочих потоков до сохранения итогового списка аддонов.
+					perfomer?.WaitEnd();
 					if (!cancelToken.IsCancellationRequested)
 					{
-						perfomer?.WaitEnd();
 
 						Runtime.DebugWrite("ДОКАЧИВАЕМ " + noDownloaded.Count);
 						foreach (SetValues<ModrinthProjectFile, AddonInstallingInfo> addonData in noDownloaded)
@@ -348,7 +349,7 @@ namespace Lexplosion.Logic.FileSystem.Installers
 								_fileDownloadHandler?.Invoke(addonData.Value2.FileName, 100, DownloadFileProgress.Successful);
 							}
 
-							downloadedCount++;
+							Interlocked.Increment(ref downloadedCount);
 							AddonsDownloadEventInvoke(totalFilesCount, downloadedCount);
 						}
 					}
@@ -387,7 +388,7 @@ namespace Lexplosion.Logic.FileSystem.Installers
 						_fileDownloadHandler?.Invoke(fileName, 100, DownloadFileProgress.Error);
 					}
 
-					downloadedCount++;
+					Interlocked.Increment(ref downloadedCount);
 					AddonsDownloadEventInvoke(totalFilesCount, downloadedCount);
 					_fileDownloadHandler?.Invoke(fileName, 100, DownloadFileProgress.Successful);
 				}
