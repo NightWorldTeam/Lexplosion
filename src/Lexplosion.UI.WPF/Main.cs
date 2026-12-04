@@ -82,6 +82,11 @@ namespace Lexplosion.UI.WPF
             //return;
             // Подписываемся на эвент для загрузки всех строенных dll'ников
             AppDomain.CurrentDomain.AssemblyResolve += AssemblyResolve;
+            App.Current.DispatcherUnhandledException += (sender, args) =>
+            {
+                Debug.WriteLine(args.Exception);
+                Runtime.DebugWrite(args.Exception);
+            };
 
 #if DEBUG
             // Debug-only local telemetry; no code path starts probes in Release.

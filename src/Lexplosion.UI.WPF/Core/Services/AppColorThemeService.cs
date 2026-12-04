@@ -1,6 +1,7 @@
 ﻿using Lexplosion.Logic;
 using Lexplosion.Logic.Management;
 using Lexplosion.UI.WPF.Core.Objects;
+using Lexplosion.UI.WPF.Core.Resources.Theme;
 using Lexplosion.UI.WPF.Core.ViewModel;
 using Lexplosion.UI.WPF.Extensions;
 using Lexplosion.UI.WPF.NWColorTools;
@@ -9,9 +10,12 @@ using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
+using System.IO;
+using Newtonsoft.Json;
 using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
+using System.Windows.Threading;
 using Lexplosion.Global;
 
 namespace Lexplosion.UI.WPF.Core.Services
@@ -25,6 +29,10 @@ namespace Lexplosion.UI.WPF.Core.Services
 
         private readonly Settings _settingsCore;
         private readonly AppServiceContainer _serviceContainer;
+        private readonly CustomThemeStore _customThemes;
+        private FileSystemWatcher _themeWatcher;
+        private readonly DispatcherTimer _themeReloadTimer;
+        private readonly Dispatcher _dispatcher;
 
         private ResourceDictionary _selectedThemeResourceDictionary;
         private Color _selectedActivityColor;
@@ -44,6 +52,9 @@ namespace Lexplosion.UI.WPF.Core.Services
         private ObservableCollection<Theme> _themes = [];
         public IEnumerable<Theme> Themes { get => _themes; set => _themes = new ObservableCollection<Theme>(value); }
 
+        private readonly ObservableCollection<Theme> _favoriteThemes = [];
+        public ReadOnlyObservableCollection<Theme> FavoriteThemes { get; }
+
         private ObservableCollection<ActivityColor> _colors = new ObservableCollection<ActivityColor>();
         public IEnumerable<ActivityColor> Colors { get => _colors; }
         private ObservableCollection<string> _headerTemplateNames = new ObservableCollection<string>();
@@ -59,11 +70,21 @@ namespace Lexplosion.UI.WPF.Core.Services
 
         public AppColorThemeService(AppServiceContainer serviceContainer, Settings settings)
         {
+            FavoriteThemes = new ReadOnlyObservableCollection<Theme>(_favoriteThemes);
             _settingsCore = settings;
             _serviceContainer = serviceContainer;
+            _dispatcher = App.Current.Dispatcher;
+            _customThemes = new CustomThemeStore(Path.Combine(serviceContainer.DirectoryService.DirectoryPath, "themes"));
+            _themeReloadTimer = new DispatcherTimer(DispatcherPriority.Background, _dispatcher)
+            {
+                Interval = TimeSpan.FromMilliseconds(350)
+            };
+            _themeReloadTimer.Tick += OnThemeReload;
             LoadDefaultTheme();
             LoadActivityColors();
             LoadHeaderTemplates();
+            StartThemeWatcher();
+            App.Current.Exit += OnApplicationExit;
         }
 
 
@@ -98,10 +119,8 @@ namespace Lexplosion.UI.WPF.Core.Services
                 return;
 
             var previous = ((SolidColorBrush)_selectedThemeResourceDictionary["ActivitySolidColorBrush"]).Color;
-            var brush = new SolidColorBrush(color);
-            _selectedThemeResourceDictionary["ActivityColor"] = color;
-            _selectedThemeResourceDictionary["ActivitySolidColorBrush"] = brush;
-            ChangeDefaultAdvancedButtonColors(color);
+            ThemeResources.ApplyAccent(_selectedThemeResourceDictionary, color);
+            var brush = (SolidColorBrush)_selectedThemeResourceDictionary["ActivitySolidColorBrush"];
 
             if (animatedChanging && AnimationPreferences.Enabled && previous != color)
             {
@@ -138,22 +157,187 @@ namespace Lexplosion.UI.WPF.Core.Services
 
             var previewBrush = new SolidColorBrush(color);
             previewBrush.Freeze();
+            var builtInBrush = previewBrush;
+            if (SelectedTheme?.CustomDefinition != null)
+            {
+                builtInBrush = ActivityColor.TryCreateColor(_settingsCore.AccentColor, out var savedColor)
+                    ? savedColor.Brush : null;
+            }
+
             foreach (var theme in _themes)
-                theme.ChangeActivityBrush(previewBrush);
+            {
+                if (ReferenceEquals(theme, SelectedTheme))
+                    theme.ChangeActivityBrush(previewBrush);
+                else if (theme.CustomDefinition == null && builtInBrush != null)
+                    theme.ChangeActivityBrush(builtInBrush);
+            }
 
             OnPropertyChanged(nameof(SelectedActivityColor));
         }
 
         public void AddTheme(ResourceDictionary resourceDictionary)
         {
-            var theme = new Theme(resourceDictionary);
-            _themes.Add(theme);
+            RegisterTheme(new Theme(resourceDictionary));
         }
 
         public void AddAndActiveTheme(ResourceDictionary resourceDictionary)
         {
             AddTheme(resourceDictionary);
-            ChangeTheme(_themes[_themes.Count - 1]);
+            SelectedThemeChanged(_themes[_themes.Count - 1], true);
+        }
+
+        /// <summary>
+        /// Saves a new user theme and registers it for immediate selection.
+        /// </summary>
+        public Theme CreateCustomTheme(CustomThemeDefinition definition)
+        {
+            if (definition != null && _themes.Any(theme => string.Equals(theme.Name, definition.Name, StringComparison.OrdinalIgnoreCase)))
+                throw new InvalidDataException("A theme with this name already exists.");
+
+            var theme = _customThemes.Save(definition);
+            RegisterTheme(theme);
+            return theme;
+        }
+
+        /// <summary>
+        /// Imports a validated theme through the same persistence path as newly created themes.
+        /// </summary>
+        public Theme ImportCustomTheme(string path)
+        {
+            if (!string.Equals(Path.GetExtension(path), ".lexTheme", StringComparison.OrdinalIgnoreCase))
+                throw new InvalidDataException("Invalid theme file extension.");
+
+            var theme = _customThemes.Load(path);
+            return CreateCustomTheme(theme.CustomDefinition);
+        }
+
+        public string ThemesDirectory => _customThemes.DirectoryPath;
+
+        /// <summary>
+        /// Determines whether a theme is a currently registered user theme.
+        /// </summary>
+        public bool IsInstalledCustomTheme(Theme theme)
+        {
+            return theme?.CustomDefinition != null && _themes.Contains(theme);
+        }
+
+        /// <summary>
+        /// Exports a registered theme without modifying its installed file or saved accent.
+        /// </summary>
+        public void ExportCustomTheme(Theme theme, string path)
+        {
+            if (!IsInstalledCustomTheme(theme))
+                throw new InvalidDataException("Theme is no longer installed.");
+
+            var directory = Path.GetFullPath(ThemesDirectory).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) + Path.DirectorySeparatorChar;
+            if (Path.GetFullPath(path).StartsWith(directory, StringComparison.OrdinalIgnoreCase))
+                throw new InvalidDataException("Export outside the installed themes directory.");
+
+            _customThemes.Export(theme, path);
+        }
+
+        /// <summary>
+        /// Deletes the installed file before removing its collection entries and saved preferences.
+        /// An active theme falls back to Open Space.
+        /// </summary>
+        public void DeleteCustomTheme(Theme theme)
+        {
+            if (!IsInstalledCustomTheme(theme))
+                throw new InvalidDataException("Theme is no longer installed.");
+
+            _customThemes.Delete(theme);
+            var settingsChanged = _settingsCore.SetFavoriteTheme(theme.Name, false);
+            settingsChanged |= _settingsCore.SetCustomThemeAccentColor(theme.Name, null);
+
+            if (ReferenceEquals(SelectedTheme, theme))
+            {
+                var fallback = _themes.First(item => item.CustomDefinition == null && item.Name == "Open Space");
+                ChangeTheme(fallback);
+                _settingsCore.ThemeName = fallback.Name;
+                settingsChanged = true;
+            }
+
+            theme.IsFavorite = false;
+            UnregisterTheme(theme);
+
+            if (settingsChanged)
+                _serviceContainer.DataFilesService.SaveSettings(_settingsCore);
+        }
+
+        /// <summary>
+        /// Restores a custom theme's file-defined accent without selecting an inactive theme.
+        /// </summary>
+        public void ResetCustomThemeAccent(Theme theme)
+        {
+            if (!IsInstalledCustomTheme(theme))
+                return;
+
+            if (ReferenceEquals(SelectedTheme, theme))
+            {
+                SelectedColorChanged(new ActivityColor(theme.DefaultActivityColor, false), true);
+                return;
+            }
+
+            if (_settingsCore.SetCustomThemeAccentColor(theme.Name, null))
+                _serviceContainer.DataFilesService.SaveSettings(_settingsCore);
+
+            theme.ChangeActivityBrush(new SolidColorBrush(theme.DefaultActivityColor));
+        }
+
+        /// <summary>
+        /// Pins or unpins a registered custom theme and persists the change.
+        /// </summary>
+        public void ToggleFavoriteTheme(Theme theme)
+        {
+            if (!IsInstalledCustomTheme(theme))
+                return;
+
+            var favorite = !theme.IsFavorite;
+            if (_settingsCore.SetFavoriteTheme(theme.Name, favorite))
+                _serviceContainer.DataFilesService.SaveSettings(_settingsCore);
+
+            theme.IsFavorite = favorite;
+            if (favorite)
+                _favoriteThemes.Add(theme);
+            else
+                _favoriteThemes.Remove(theme);
+        }
+
+        private void RegisterTheme(Theme theme)
+        {
+            if (theme.CustomDefinition != null)
+            {
+                theme.ChangeActivityBrush(new SolidColorBrush(GetThemeAccent(theme)));
+                theme.IsFavorite = _settingsCore.IsFavoriteTheme(theme.Name);
+            }
+
+            theme.SelectedEvent += SelectedThemeChanged;
+            _themes.Add(theme);
+            if (theme.IsFavorite)
+                _favoriteThemes.Add(theme);
+        }
+
+        /// <summary>
+        /// Detaches a removed or replaced theme from the service's observable collections.
+        /// </summary>
+        private void UnregisterTheme(Theme theme)
+        {
+            theme.SelectedEvent -= SelectedThemeChanged;
+            theme.IsSelected = false;
+            _favoriteThemes.Remove(theme);
+            _themes.Remove(theme);
+        }
+
+        /// <summary>
+        /// Uses the shared built-in accent or a custom theme's independent override.
+        /// </summary>
+        private Color GetThemeAccent(Theme theme)
+        {
+            var savedColor = theme.CustomDefinition == null
+                ? _settingsCore.AccentColor
+                : _settingsCore.GetCustomThemeAccentColor(theme.Name);
+
+            return ActivityColor.TryCreateColor(savedColor, out var color) ? color.Brush.Color : theme.DefaultActivityColor;
         }
 
         public void ChangeTheme(Theme theme, bool playAnimations = false, string[] animationsKeys = null, Action afterAnimation = null)
@@ -193,13 +377,9 @@ namespace Lexplosion.UI.WPF.Core.Services
             }
 
             _selectedThemeResourceDictionary = theme.ResourceDictionary;
-            var color = SelectedActivityColor == null
-                ? (Color)_selectedThemeResourceDictionary["ActivityColor"]
-                : _selectedActivityColor;
+            var color = GetThemeAccent(theme);
 
-            _selectedThemeResourceDictionary["ActivityColor"] = color;
-            _selectedThemeResourceDictionary["ActivitySolidColorBrush"] = new SolidColorBrush(color);
-            ChangeDefaultAdvancedButtonColors(color);
+            ThemeResources.ApplyAccent(_selectedThemeResourceDictionary, color);
 
             var dictionaries = App.Current.Resources.MergedDictionaries;
             if (resourceDictionaries.Count == 0)
@@ -283,6 +463,15 @@ namespace Lexplosion.UI.WPF.Core.Services
                 UpdateSelectedColor(value);
 
             string hex = value.ToString();
+            if (SelectedTheme?.CustomDefinition != null)
+            {
+                var customAccent = value == SelectedTheme.DefaultActivityColor ? null : hex;
+                if (_settingsCore.SetCustomThemeAccentColor(SelectedTheme.Name, customAccent))
+                    _serviceContainer.DataFilesService.SaveSettings(_settingsCore);
+
+                return;
+            }
+
             if (_settingsCore.AccentColor != hex)
             {
                 _settingsCore.AccentColor = hex;
@@ -292,7 +481,7 @@ namespace Lexplosion.UI.WPF.Core.Services
 
         public void SelectedThemeChanged(Theme theme, bool isSelected)
         {
-            if (!isSelected || ReferenceEquals(SelectedTheme, theme))
+            if (!isSelected || theme == null || !_themes.Contains(theme) || ReferenceEquals(SelectedTheme, theme))
                 return;
 
             ChangeTheme(theme, theme.HasChangeAnimation);
@@ -325,13 +514,147 @@ namespace Lexplosion.UI.WPF.Core.Services
                 //Runtime.DebugWrite(theme.Name + " >>> " + GlobalData.GeneralSettings.ThemeName, color: System.ConsoleColor.Red);
             }
 
-            var savedTheme = _themes.FirstOrDefault(t => t.Name == _settingsCore.ThemeName);
+            LoadCustomThemes();
+
+            var savedTheme = _themes.FirstOrDefault(t => string.Equals(t.Name, _settingsCore.ThemeName, StringComparison.OrdinalIgnoreCase));
 
             if (savedTheme == null)
                 _themes[0].IsSelected = true;
             else
                 savedTheme.IsSelected = true;
 
+        }
+
+        /// <summary>
+        /// Watches the launcher data directory for added, changed and removed theme files.
+        /// A debounced rescan also handles file copies and atomic renames.
+        /// </summary>
+        private void StartThemeWatcher()
+        {
+            try
+            {
+                _themeWatcher = _customThemes.Watch();
+                _themeWatcher.Created += OnThemeFileChanged;
+                _themeWatcher.Changed += OnThemeFileChanged;
+                _themeWatcher.Deleted += OnThemeFileChanged;
+                _themeWatcher.Renamed += OnThemeFileChanged;
+                _themeWatcher.Error += OnThemeWatcherError;
+                _themeWatcher.EnableRaisingEvents = true;
+
+                // Cover files added between the initial scan and enabling the watcher.
+                QueueThemeReload();
+            }
+            catch (Exception exception) when (exception is IOException || exception is UnauthorizedAccessException || exception is ArgumentException)
+            {
+                Runtime.DebugWrite("Unable to watch themes: " + exception.Message);
+            }
+        }
+
+        private void OnThemeFileChanged(object sender, FileSystemEventArgs e)
+        {
+            QueueThemeReload();
+        }
+
+        private void OnThemeWatcherError(object sender, ErrorEventArgs e)
+        {
+            QueueThemeReload();
+        }
+
+        private void QueueThemeReload()
+        {
+            if (_dispatcher.HasShutdownStarted)
+                return;
+
+            _dispatcher.BeginInvoke(DispatcherPriority.Background, new Action(() =>
+            {
+                if (_themeWatcher == null)
+                    return;
+
+                _themeReloadTimer.Stop();
+                _themeReloadTimer.Start();
+            }));
+        }
+
+        private void OnThemeReload(object sender, EventArgs e)
+        {
+            _themeReloadTimer.Stop();
+            LoadCustomThemes();
+        }
+
+        private void OnApplicationExit(object sender, ExitEventArgs e)
+        {
+            _themeReloadTimer.Stop();
+            _themeWatcher?.Dispose();
+            _themeWatcher = null;
+            App.Current.Exit -= OnApplicationExit;
+        }
+
+        /// <summary>
+        /// Reconciles the available themes with the directory while retaining unchanged instances.
+        /// A file that cannot be read keeps its last valid version until corrected or removed.
+        /// </summary>
+        private void LoadCustomThemes()
+        {
+            var previous = _themes.Where(theme => theme.CustomThemePath != null)
+                .ToDictionary(theme => theme.CustomThemePath, StringComparer.OrdinalIgnoreCase);
+            var loaded = new List<Theme>();
+            var names = new HashSet<string>(_themes.Where(theme => theme.CustomThemePath == null).Select(theme => theme.Name),
+                StringComparer.OrdinalIgnoreCase);
+
+            try
+            {
+                foreach (var path in _customThemes.EnumerateFiles().OrderBy(path => path, StringComparer.OrdinalIgnoreCase))
+                {
+                    previous.TryGetValue(path, out var existing);
+                    Theme theme;
+                    try
+                    {
+                        theme = _customThemes.Load(path, existing);
+                    }
+                    catch (Exception exception) when (exception is IOException || exception is UnauthorizedAccessException || exception is JsonException || exception is InvalidDataException)
+                    {
+                        Runtime.DebugWrite("Unable to load custom theme: " + exception.Message);
+                        theme = existing;
+                    }
+
+                    if (theme != null && names.Add(theme.Name))
+                        loaded.Add(theme);
+                }
+            }
+            catch (Exception exception) when (exception is IOException || exception is UnauthorizedAccessException)
+            {
+                Runtime.DebugWrite("Unable to enumerate custom themes: " + exception.Message);
+                return;
+            }
+
+            var selected = SelectedTheme;
+            foreach (var theme in previous.Values)
+            {
+                if (loaded.Contains(theme))
+                    continue;
+
+                UnregisterTheme(theme);
+            }
+
+            foreach (var theme in loaded)
+            {
+                if (!_themes.Contains(theme))
+                    RegisterTheme(theme);
+            }
+
+            if (selected?.CustomThemePath == null || loaded.Contains(selected))
+                return;
+
+            var replacement = loaded.FirstOrDefault(theme => string.Equals(theme.CustomThemePath, selected.CustomThemePath, StringComparison.OrdinalIgnoreCase))
+                ?? loaded.FirstOrDefault(theme => string.Equals(theme.Name, selected.Name, StringComparison.OrdinalIgnoreCase))
+                ?? _themes.First(theme => theme.Name == "Open Space");
+
+            ChangeTheme(replacement);
+            if (_settingsCore.ThemeName != replacement.Name)
+            {
+                _settingsCore.ThemeName = replacement.Name;
+                _serviceContainer.DataFilesService.SaveSettings(_settingsCore);
+            }
         }
 
         protected virtual void LoadActivityColors()
@@ -357,7 +680,9 @@ namespace Lexplosion.UI.WPF.Core.Services
                 color.SelectedEvent += SelectedColorChanged;
             }
 
-            if (ActivityColor.TryCreateColor(_settingsCore.AccentColor, out var savedColor))
+            if (SelectedTheme?.CustomDefinition != null)
+                UpdateSelectedColor((Color)SelectedTheme.ResourceDictionary["ActivityColor"]);
+            else if (ActivityColor.TryCreateColor(_settingsCore.AccentColor, out var savedColor))
                 SelectedColorChanged(savedColor, true);
             else
                 SelectedColorChanged(_colors[0], true);
@@ -365,50 +690,5 @@ namespace Lexplosion.UI.WPF.Core.Services
         }
 
 
-        /// <summary>
-        /// Изменяет цвет у всех advanced button со стандартным стилем.
-        /// </summary>
-        /// <param name="color">Фон кнопки</param>
-        private void ChangeDefaultAdvancedButtonColors(Color color)
-        {
-            var hoverColor = Color.FromRgb(51, 51, 51);
-            var pressedColor = Color.FromRgb(77, 77, 77);
-            var disabledColor = Color.FromRgb(179, 179, 179);
-
-            if (color != System.Windows.Media.Colors.Black)
-            {
-                var luminance = ColorTools.CalculateLuminance(color);
-                Func<Color, float, Color> colorSelectorByLuminance = luminance < 140 ? ColorTools.GetLighterColor : ColorTools.GetDarkerColor;
-
-                hoverColor = colorSelectorByLuminance(color, 10);
-                pressedColor = colorSelectorByLuminance(color, 20);
-                disabledColor = colorSelectorByLuminance(color, -70);
-            }
-
-            ////*** Default Button Background ***//
-
-            _selectedThemeResourceDictionary["DefaultButtonBackgroundColor"] = color;
-            _selectedThemeResourceDictionary["DefaultButtonBackgroundColorBrush"] = new SolidColorBrush(color);
-
-            ////*** Default Button Hover Background ***//
-            _selectedThemeResourceDictionary["DefaultButtonHoverBackgroundColor"] = hoverColor;
-            _selectedThemeResourceDictionary["DefaultButtonHoverBackgroundColorBrush"] = new SolidColorBrush(hoverColor);
-
-            //*** Default Button Pressed Background ***//
-            _selectedThemeResourceDictionary["DefaultButtonPressedBackgroundColor"] = pressedColor;
-            _selectedThemeResourceDictionary["DefaultButtonPressedBackgroundColorBrush"] = new SolidColorBrush(pressedColor);
-
-            ////*** Default Button Disable Background ***//
-            _selectedThemeResourceDictionary["DefaultButtonDisableBackgroundColor"] = disabledColor;
-            _selectedThemeResourceDictionary["DefaultButtonDisableBackgroundColorBrush"] = new SolidColorBrush(disabledColor);
-
-            ///*** Default Button Foreground Color ***/
-            var foregroundColor = ColorTools.ForegroundByColor(color);
-            _selectedThemeResourceDictionary["DefaultButtonForegroundColor"] = foregroundColor;
-            _selectedThemeResourceDictionary["DefaultButtonForegroundColorBrush"] = new SolidColorBrush(foregroundColor);
-
-            _selectedThemeResourceDictionary["BrandColorForegroundColor"] = foregroundColor;
-            _selectedThemeResourceDictionary["BrandColorForegroundSolidColorBrush"] = new SolidColorBrush(foregroundColor);
-        }
     }
 }

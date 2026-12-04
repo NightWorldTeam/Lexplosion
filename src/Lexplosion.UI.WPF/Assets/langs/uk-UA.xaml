@@ -832,4 +832,27 @@
     <s:String x:Key="PartnerServersEmpty">Партнерські сервери поки відсутні.</s:String>
     <s:String x:Key="PartnerServersLoadFailed">Не вдалося завантажити партнерські сервери.</s:String>
     <s:String x:Key="PartnerServersRetry">Повторити</s:String>
+    <s:String x:Key="ImportTheme">Імпорт теми</s:String>
+    <s:String x:Key="OpenThemesFolder">Папка тем</s:String>
+    <s:String x:Key="ThemeDropHint">Перетягніть файли .lexTheme на цю сторінку</s:String>
+    <s:String x:Key="ThemeImportSuccess">Тему імпортовано: {0}</s:String>
+    <s:String x:Key="ThemeImportFailed">Не вдалося імпортувати тему: {0}</s:String>
+    <s:String x:Key="ThemeFolderOpenFailed">Не вдалося відкрити папку тем</s:String>
+    <s:String x:Key="BuiltInThemes">Вбудовані теми</s:String>
+    <s:String x:Key="CustomThemes">Користувацькі теми</s:String>
+    <s:String x:Key="ThemeManagerTitle">Менеджер тем</s:String>
+    <s:String x:Key="LocalThemes">Локальні</s:String>
+    <s:String x:Key="FavoriteThemes">Обране</s:String>
+    <s:String x:Key="SearchThemes">Пошук тем</s:String>
+    <s:String x:Key="DarkThemes">Темні</s:String>
+    <s:String x:Key="LightThemes">Світлі</s:String>
+    <s:String x:Key="ToggleFavoriteTheme">Додати або прибрати з обраного</s:String>
+    <s:String x:Key="ShowThemeFile">Показати файл теми</s:String>
+    <s:String x:Key="ResetThemeAccent">Скинути акцент</s:String>
+    <s:String x:Key="ThemeExportSuccess">Тему експортовано: {0}</s:String>
+    <s:String x:Key="ThemeExportFailed">Не вдалося експортувати тему: {0}</s:String>
+    <s:String x:Key="DeleteThemeTitle">Видалення теми</s:String>
+    <s:String x:Key="DeleteThemeDescription">Видалити тему «{0}» з комп’ютера?</s:String>
+    <s:String x:Key="ThemeDeleteSuccess">Тему видалено: {0}</s:String>
+    <s:String x:Key="ThemeDeleteFailed">Не вдалося видалити тему: {0}</s:String>
 </ResourceDictionary>

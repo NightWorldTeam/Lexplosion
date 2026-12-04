@@ -2,12 +2,20 @@
 using Lexplosion.UI.WPF.Core.Objects;
 using Lexplosion.UI.WPF.Core.Services;
 using System.Collections.Generic;
+using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Windows;
 using System.Windows.Media;
 using System.Windows.Input;
+using System.Windows.Data;
+using System.Windows.Threading;
 using Lexplosion.UI.WPF.Commands;
+using Lexplosion.UI.WPF.Mvvm.ViewModels.Modal;
 using Lexplosion.Global;
+using System;
+using System.IO;
+using System.Diagnostics;
+using Newtonsoft.Json;
 
 namespace Lexplosion.UI.WPF.Mvvm.Models.MainContent.Content.GeneralSettings
 {
@@ -44,6 +52,89 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.MainContent.Content.GeneralSettings
 
         public IEnumerable<ActivityColor> Colors { get => _themeService.Colors; }
         public IEnumerable<Theme> Themes { get => _themeService.Themes; }
+        public ICollectionView BuiltInThemes { get; }
+        public ReadOnlyObservableCollection<Theme> FavoriteThemes => _themeService.FavoriteThemes;
+
+        private RelayCommand _openThemeManagerCommand;
+        public ICommand OpenThemeManagerCommand => RelayCommand.GetCommand(ref _openThemeManagerCommand, OpenThemeManager);
+
+        private void OpenThemeManager()
+        {
+            _appCore.ModalNavigationStore.Open(new ThemeManagerViewModel(_appCore, this));
+        }
+
+        private RelayCommand _selectThemeCommand;
+        public ICommand SelectThemeCommand => RelayCommand.GetCommand<Theme>(ref _selectThemeCommand, SelectTheme, value => value is Theme);
+
+        /// <summary>
+        /// Applies selection after the current input event, outside the control's toggle and binding updates.
+        /// </summary>
+        private void SelectTheme(Theme theme)
+        {
+            Application.Current.Dispatcher.BeginInvoke(DispatcherPriority.Normal,
+                new Action(() => _themeService.SelectedThemeChanged(theme, true)));
+        }
+
+        /// <summary>
+        /// Shows the built-in themes independently of the user's pinned themes.
+        /// </summary>
+        private ICollectionView CreateBuiltInThemeView()
+        {
+            var source = new CollectionViewSource { Source = _themeService.Themes };
+            var view = source.View;
+            view.Filter = item => item is Theme theme && theme.CustomDefinition == null;
+
+            return view;
+        }
+
+        private RelayCommand _openThemesFolderCommand;
+        public ICommand OpenThemesFolderCommand => RelayCommand.GetCommand(ref _openThemesFolderCommand, OpenThemesFolder);
+
+        private RelayCommand _importThemesCommand;
+        public ICommand ImportThemesCommand => RelayCommand.GetCommand(ref _importThemesCommand, SelectThemeFiles);
+
+        public void ImportThemes(IEnumerable<string> paths)
+        {
+            foreach (var path in paths)
+            {
+                try
+                {
+                    _themeService.ImportCustomTheme(path);
+                    _appCore.MessageService.Success("ThemeImportSuccess", true, Path.GetFileName(path));
+                }
+                catch (Exception exception) when (exception is IOException || exception is UnauthorizedAccessException || exception is JsonException || exception is InvalidDataException)
+                {
+                    _appCore.MessageService.Error("ThemeImportFailed", true, Path.GetFileName(path));
+                    Runtime.DebugWrite("Unable to import theme: " + exception.Message);
+                }
+            }
+        }
+
+        private void SelectThemeFiles()
+        {
+            var dialog = new Microsoft.Win32.OpenFileDialog
+            {
+                Filter = "Lexplosion themes (*.lexTheme)|*.lexTheme",
+                Multiselect = true
+            };
+
+            if (dialog.ShowDialog() == true)
+                ImportThemes(dialog.FileNames);
+        }
+
+        private void OpenThemesFolder()
+        {
+            try
+            {
+                Directory.CreateDirectory(_themeService.ThemesDirectory);
+                Process.Start(new ProcessStartInfo(_themeService.ThemesDirectory) { UseShellExecute = true });
+            }
+            catch (Exception exception) when (exception is IOException || exception is UnauthorizedAccessException || exception is Win32Exception)
+            {
+                _appCore.MessageService.Error("ThemeFolderOpenFailed", true);
+                Runtime.DebugWrite("Unable to open themes folder: " + exception.Message);
+            }
+        }
 
         public IEnumerable<string> HeaderTemplates { get => _themeService.HeaderTemplateNames; }
 
@@ -169,6 +260,7 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.MainContent.Content.GeneralSettings
             _isScalingAnimationEnabled = _appCore.Settings.Core.IsScalingAnimationEnabled;
             _isCenterWindowAuto = _appCore.Settings.Core.IsCenterWindowAuto;
             _themeService = _appCore.Settings.ThemeService;
+            BuiltInThemes = CreateBuiltInThemeView();
             PropertyChangedEventManager.AddHandler(_themeService, OnAccentColorChanged, nameof(AppColorThemeService.SelectedActivityColor));
             _isSidebarBannerEnabled = GlobalData.GeneralSettings.DisplayPremiumBanner;
         }
@@ -176,6 +268,7 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.MainContent.Content.GeneralSettings
 
         private void OnAccentColorChanged(object sender, PropertyChangedEventArgs e)
         {
+            OnPropertyChanged(nameof(SelectedTheme));
             OnPropertyChanged(nameof(SelectedColor));
             OnPropertyChanged(nameof(SelectedAccentColor));
             OnPropertyChanged(nameof(NewHexActivityColor));

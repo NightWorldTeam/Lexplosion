@@ -1127,4 +1127,27 @@
     <s:String x:Key="ColorPickerCustom">Custom</s:String>
     <s:String x:Key="ColorPickerSave">Save color</s:String>
     <s:String x:Key="ColorPickerSaved">Saved colors</s:String>
+    <s:String x:Key="ImportTheme">Import theme</s:String>
+    <s:String x:Key="OpenThemesFolder">Themes folder</s:String>
+    <s:String x:Key="ThemeDropHint">Drop .lexTheme files onto this page</s:String>
+    <s:String x:Key="ThemeImportSuccess">Theme imported: {0}</s:String>
+    <s:String x:Key="ThemeImportFailed">Unable to import theme: {0}</s:String>
+    <s:String x:Key="ThemeFolderOpenFailed">Unable to open themes folder</s:String>
+    <s:String x:Key="BuiltInThemes">Built-in themes</s:String>
+    <s:String x:Key="CustomThemes">Custom themes</s:String>
+    <s:String x:Key="ThemeManagerTitle">Theme manager</s:String>
+    <s:String x:Key="LocalThemes">Local</s:String>
+    <s:String x:Key="FavoriteThemes">Favorites</s:String>
+    <s:String x:Key="SearchThemes">Search themes</s:String>
+    <s:String x:Key="DarkThemes">Dark</s:String>
+    <s:String x:Key="LightThemes">Light</s:String>
+    <s:String x:Key="ToggleFavoriteTheme">Toggle favorite</s:String>
+    <s:String x:Key="ShowThemeFile">Show theme file</s:String>
+    <s:String x:Key="ResetThemeAccent">Reset accent</s:String>
+    <s:String x:Key="ThemeExportSuccess">Theme exported: {0}</s:String>
+    <s:String x:Key="ThemeExportFailed">Unable to export theme: {0}</s:String>
+    <s:String x:Key="DeleteThemeTitle">Delete theme</s:String>
+    <s:String x:Key="DeleteThemeDescription">Delete the theme “{0}” from this computer?</s:String>
+    <s:String x:Key="ThemeDeleteSuccess">Theme deleted: {0}</s:String>
+    <s:String x:Key="ThemeDeleteFailed">Unable to delete theme: {0}</s:String>
 </ResourceDictionary>

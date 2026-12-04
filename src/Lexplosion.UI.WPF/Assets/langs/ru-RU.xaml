@@ -1127,4 +1127,27 @@
     <s:String x:Key="ColorPickerCustom">Свой цвет</s:String>
     <s:String x:Key="ColorPickerSave">Сохранить цвет</s:String>
     <s:String x:Key="ColorPickerSaved">Сохранённые цвета</s:String>
+    <s:String x:Key="ImportTheme">Импорт темы</s:String>
+    <s:String x:Key="OpenThemesFolder">Папка тем</s:String>
+    <s:String x:Key="ThemeDropHint">Перетащите файлы .lexTheme на эту страницу</s:String>
+    <s:String x:Key="ThemeImportSuccess">Тема импортирована: {0}</s:String>
+    <s:String x:Key="ThemeImportFailed">Не удалось импортировать тему: {0}</s:String>
+    <s:String x:Key="ThemeFolderOpenFailed">Не удалось открыть папку тем</s:String>
+    <s:String x:Key="BuiltInThemes">Встроенные темы</s:String>
+    <s:String x:Key="CustomThemes">Пользовательские темы</s:String>
+    <s:String x:Key="ThemeManagerTitle">Менеджер тем</s:String>
+    <s:String x:Key="LocalThemes">Локальные</s:String>
+    <s:String x:Key="FavoriteThemes">Избранное</s:String>
+    <s:String x:Key="SearchThemes">Поиск тем</s:String>
+    <s:String x:Key="DarkThemes">Тёмные</s:String>
+    <s:String x:Key="LightThemes">Светлые</s:String>
+    <s:String x:Key="ToggleFavoriteTheme">Добавить или убрать из избранного</s:String>
+    <s:String x:Key="ShowThemeFile">Показать файл темы</s:String>
+    <s:String x:Key="ResetThemeAccent">Сбросить акцент</s:String>
+    <s:String x:Key="ThemeExportSuccess">Тема экспортирована: {0}</s:String>
+    <s:String x:Key="ThemeExportFailed">Не удалось экспортировать тему: {0}</s:String>
+    <s:String x:Key="DeleteThemeTitle">Удаление темы</s:String>
+    <s:String x:Key="DeleteThemeDescription">Удалить тему «{0}» с компьютера?</s:String>
+    <s:String x:Key="ThemeDeleteSuccess">Тема удалена: {0}</s:String>
+    <s:String x:Key="ThemeDeleteFailed">Не удалось удалить тему: {0}</s:String>
 </ResourceDictionary>

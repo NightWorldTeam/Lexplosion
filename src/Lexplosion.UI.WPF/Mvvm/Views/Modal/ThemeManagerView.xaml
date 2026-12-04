@@ -1,0 +1,232 @@
+<UserControl
+    x:Class="Lexplosion.UI.WPF.Mvvm.Views.Modal.ThemeManagerView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="clr-namespace:Lexplosion.UI.WPF.Controls"
+    xmlns:converters="clr-namespace:Lexplosion.UI.WPF.Core.Converters"
+    xmlns:core="clr-namespace:Lexplosion.UI.WPF.Core"
+    xmlns:modal="clr-namespace:Lexplosion.UI.WPF.Mvvm.ViewModels.Modal"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    d:DataContext="{d:DesignInstance Type=modal:ThemeManagerViewModel}"
+    d:DesignWidth="800"
+    d:DesignHeight="560"
+    mc:Ignorable="d">
+    <UserControl.Resources>
+        <converters:ThemeColumnsConverter x:Key="ThemeColumnsConverter" />
+        <core:BindingProxy x:Key="ThemeManagerProxy" Data="{Binding}" />
+
+        <ContextMenu
+            x:Key="ThemeActionsMenu"
+            DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}"
+            StaysOpen="False">
+            <ContextMenu.Template>
+                <ControlTemplate TargetType="ContextMenu">
+                    <Border
+                        Padding="3,4"
+                        Background="{DynamicResource PrimarySolidColorBrush}"
+                        BorderBrush="{DynamicResource SeparateSolidColorBrush}"
+                        BorderThickness="1"
+                        CornerRadius="5">
+                        <StackPanel>
+                            <controls:AdvancedButton
+                                Click="CloseThemeMenu"
+                                Command="{Binding Data.ExportThemeCommand, Source={StaticResource ThemeManagerProxy}}"
+                                CommandParameter="{Binding}"
+                                IconData="{DynamicResource PDExport}"
+                                Template="{DynamicResource ContextActionButtonTemplate}"
+                                Text="{DynamicResource Export}" />
+                            <controls:AdvancedButton
+                                Click="CloseThemeMenu"
+                                Command="{Binding Data.ShowThemeFileCommand, Source={StaticResource ThemeManagerProxy}}"
+                                CommandParameter="{Binding}"
+                                IconData="{DynamicResource PDFolder}"
+                                Template="{DynamicResource ContextActionButtonTemplate}"
+                                Text="{DynamicResource ShowThemeFile}" />
+                            <controls:AdvancedButton
+                                Click="CloseThemeMenu"
+                                Command="{Binding Data.ResetThemeAccentCommand, Source={StaticResource ThemeManagerProxy}}"
+                                CommandParameter="{Binding}"
+                                IconData="{DynamicResource PDReload}"
+                                Template="{DynamicResource ContextActionButtonTemplate}"
+                                Text="{DynamicResource ResetThemeAccent}" />
+                            <controls:AdvancedButton
+                                Click="CloseThemeMenu"
+                                Command="{Binding Data.DeleteThemeCommand, Source={StaticResource ThemeManagerProxy}}"
+                                CommandParameter="{Binding}"
+                                IconData="{DynamicResource PDDelete}"
+                                Template="{DynamicResource ContextActionButtonTemplate}"
+                                Text="{DynamicResource Delete}" />
+                        </StackPanel>
+                    </Border>
+                </ControlTemplate>
+            </ContextMenu.Template>
+        </ContextMenu>
+    </UserControl.Resources>
+    <Grid>
+        <Border
+            x:Name="ThemeDropTarget"
+            Width="{Binding ActualWidth, Converter={converters:WindowWidthToXProcentWidth}, ConverterParameter=80, RelativeSource={RelativeSource AncestorType=Window}}"
+            Height="{Binding ActualHeight, Converter={converters:WindowHeightToXProcentHeight}, ConverterParameter=85, RelativeSource={RelativeSource AncestorType=Window}}"
+            MaxWidth="1000"
+            MaxHeight="760"
+            Background="{DynamicResource PrimarySolidColorBrush}"
+            CornerRadius="10"
+            AllowDrop="True">
+            <Border.Style>
+                <Style TargetType="Border">
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding IsConfirming}" Value="True">
+                            <Setter Property="IsEnabled" Value="False" />
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </Border.Style>
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+
+                <Border
+                    Margin="0,12,0,0"
+                    Padding="16,0,16,8"
+                    BorderBrush="{DynamicResource SeparateSolidColorBrush}"
+                    BorderThickness="0,0,0,1">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock
+                            VerticalAlignment="Center"
+                            FontSize="18"
+                            FontWeight="Medium"
+                            Foreground="{DynamicResource PrimaryForegroundSolidColorBrush}"
+                            Text="{DynamicResource ThemeManagerTitle}" />
+                        <controls:AdvancedButton
+                            Grid.Column="1"
+                            Padding="8"
+                            Command="{Binding CloseCommand}"
+                            IconData="{DynamicResource PDClose}"
+                            IsCancel="True"
+                            Style="{StaticResource TransparentAdvancedButton}" />
+                    </Grid>
+                </Border>
+
+                <controls:UIUnderlineTabControl
+                    Grid.Row="1"
+                    Height="36"
+                    Margin="16,4,16,0"
+                    HorizontalAlignment="Left"
+                    Background="Transparent"
+                    BorderBrush="Transparent"
+                    BorderThickness="0"
+                    SelectedIndex="{Binding SelectedTab, Mode=TwoWay}"
+                    TabPanelPadding="0">
+                    <TabItem Header="LocalThemes" Style="{StaticResource UITabItem}" />
+                    <TabItem Header="FavoriteThemes" Style="{StaticResource UITabItem}" />
+                </controls:UIUnderlineTabControl>
+
+                <Grid Grid.Row="2" Margin="16,8,16,8">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="132" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <controls:SearchBox
+                        Height="32"
+                        Style="{StaticResource sm-searchbox-default}"
+                        Placeholder="{DynamicResource SearchThemes}"
+                        Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}" />
+                    <ComboBox
+                        Grid.Column="1"
+                        Height="32"
+                        Margin="8,0,0,0"
+                        SelectedIndex="{Binding PaletteFilter, Mode=TwoWay}">
+                        <ComboBoxItem Content="{DynamicResource All}" />
+                        <ComboBoxItem Content="{DynamicResource DarkThemes}" />
+                        <ComboBoxItem Content="{DynamicResource LightThemes}" />
+                    </ComboBox>
+                    <StackPanel Grid.Column="2" Margin="8,0,0,0" VerticalAlignment="Center" Orientation="Horizontal">
+                        <Button
+                            Command="{Binding Model.ImportThemesCommand}"
+                            Content="FileUpload"
+                            Style="{StaticResource x32IconButtonActivityColor}"
+                            ToolTip="{DynamicResource ImportTheme}"
+                            AutomationProperties.Name="{DynamicResource ImportTheme}" />
+                        <Button
+                            Margin="8,0,0,0"
+                            Command="{Binding Model.OpenThemesFolderCommand}"
+                            Content="Folder"
+                            Style="{StaticResource x32IconButtonActivityColor}"
+                            ToolTip="{DynamicResource OpenThemesFolder}"
+                            AutomationProperties.Name="{DynamicResource OpenThemesFolder}" />
+                    </StackPanel>
+                </Grid>
+
+                <Grid Grid.Row="3" Margin="0,0,0,6" ClipToBounds="True">
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                        <ItemsControl
+                            Margin="12,0,12,12"
+                            VerticalAlignment="Top"
+                            ItemsSource="{Binding Themes}"
+                            Tag="{Binding ToggleFavoriteCommand}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <UniformGrid Columns="{Binding ActualWidth, RelativeSource={RelativeSource AncestorType=ItemsControl}, Converter={StaticResource ThemeColumnsConverter}, ConverterParameter=170}" />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <ContentControl Content="{Binding}" ContentTemplate="{StaticResource ThemePreviewTemplate}">
+                                        <ContentControl.Style>
+                                            <Style TargetType="ContentControl">
+                                                <Setter Property="ContextMenu" Value="{StaticResource ThemeActionsMenu}" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding CustomDefinition}" Value="{x:Null}">
+                                                        <Setter Property="ContextMenu" Value="{x:Null}" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </ContentControl.Style>
+                                    </ContentControl>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+                    <TextBlock
+                        HorizontalAlignment="Center"
+                        VerticalAlignment="Center"
+                        Foreground="{DynamicResource SecondaryForegroundSolidColorBrush}"
+                        Text="{DynamicResource SearchNoResults}">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Setter Property="Visibility" Value="Collapsed" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding Themes.IsEmpty}" Value="True">
+                                        <Setter Property="Visibility" Value="Visible" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+                </Grid>
+
+                <ContentControl
+                    x:Name="DragDropField"
+                    Grid.RowSpan="4"
+                    Panel.ZIndex="1"
+                    Visibility="Collapsed"
+                    AllowDrop="True"
+                    Style="{StaticResource ThemeDropOverlay}" />
+            </Grid>
+        </Border>
+
+        <controls:ModalControl
+            Content="{Binding Confirmation}"
+            IsOpen="{Binding IsConfirming}" />
+    </Grid>
+</UserControl>

@@ -319,4 +319,7 @@
     <DataTemplate DataType="{x:Type profile:ProfileCosmeticsViewModel}">
         <profile1:ProfileCosmeticsView />
     </DataTemplate>
+    <DataTemplate DataType="{x:Type modalvm:ThemeManagerViewModel}">
+        <modalviews:ThemeManagerView />
+    </DataTemplate>
 </ResourceDictionary>

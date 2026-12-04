@@ -22,6 +22,7 @@
         <ResourceDictionary Source="Styles/ToggleButton.xaml" />
         <ResourceDictionary Source="Styles/Slider.xaml" />
         <ResourceDictionary Source="Styles/RadioButton.xaml" />
+        <ResourceDictionary Source="Styles/ThemeSelector.xaml" />
         <ResourceDictionary Source="Styles/ScrollViewer.xaml" />
         <ResourceDictionary Source="Styles/ScrollBar.xaml" />
         <ResourceDictionary Source="Styles/ComboBox.xaml" />

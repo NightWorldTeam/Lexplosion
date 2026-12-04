@@ -1,5 +1,6 @@
 ﻿using System;
 using System.IO;
+using System.Collections.Generic;
 using System.Linq;
 using System.Runtime.Serialization;
 using System.Runtime.Serialization.Formatters.Binary;
@@ -59,6 +60,10 @@ namespace Lexplosion.Logic
         public string AccentColor = string.Empty;
         [OptionalField]
         public string[] CustomAccentColors;
+        [OptionalField]
+        public Dictionary<string, string> CustomThemeAccentColors;
+        [OptionalField]
+        public string[] FavoriteThemeNames;
         [OptionalField]
         public string[] FavoriteInstanceIds;
         public string ThemeName = string.Empty;
@@ -144,6 +149,8 @@ namespace Lexplosion.Logic
                 if (string.IsNullOrWhiteSpace(ThemeName)) ThemeName = settings.ThemeName;
                 if (string.IsNullOrWhiteSpace(AccentColor)) AccentColor = settings.AccentColor;
                 if (CustomAccentColors == null) CustomAccentColors = settings.CustomAccentColors;
+                if (CustomThemeAccentColors == null) CustomThemeAccentColors = settings.CustomThemeAccentColors;
+                if (FavoriteThemeNames == null) FavoriteThemeNames = settings.FavoriteThemeNames;
                 if (string.IsNullOrWhiteSpace(AppHeaderTemplateName)) AppHeaderTemplateName = settings.AppHeaderTemplateName;
                 if (ZoomLevel == 1) ZoomLevel = settings.ZoomLevel;
             }
@@ -168,6 +175,8 @@ namespace Lexplosion.Logic
                 if (!string.IsNullOrWhiteSpace(settings.ThemeName)) ThemeName = settings.ThemeName;
                 if (!string.IsNullOrWhiteSpace(settings.AccentColor)) AccentColor = settings.AccentColor;
                 if (settings.CustomAccentColors != null) CustomAccentColors = settings.CustomAccentColors;
+                if (settings.CustomThemeAccentColors != null) CustomThemeAccentColors = settings.CustomThemeAccentColors;
+                if (settings.FavoriteThemeNames != null) FavoriteThemeNames = settings.FavoriteThemeNames;
                 if (settings.FavoriteInstanceIds != null) FavoriteInstanceIds = settings.FavoriteInstanceIds;
                 if (!string.IsNullOrWhiteSpace(settings.AppHeaderTemplateName)) AppHeaderTemplateName = settings.AppHeaderTemplateName;
                 if (settings.ZoomLevel > 0) ZoomLevel = settings.ZoomLevel;
@@ -181,6 +190,71 @@ namespace Lexplosion.Logic
 			IsScalingAnimationEnabled = settings.IsScalingAnimationEnabled;
 			DisplayPremiumBanner = settings.DisplayPremiumBanner;
 		}
+
+        /// <summary>
+        /// Returns a saved accent override for a custom theme, or null for its original accent.
+        /// </summary>
+        public string GetCustomThemeAccentColor(string themeName)
+        {
+            if (string.IsNullOrWhiteSpace(themeName) || CustomThemeAccentColors == null)
+                return null;
+
+            foreach (var entry in CustomThemeAccentColors)
+            {
+                if (string.Equals(entry.Key, themeName, StringComparison.OrdinalIgnoreCase))
+                    return entry.Value;
+            }
+
+            return null;
+        }
+
+        /// <summary>
+        /// Saves an accent independently of the built-in theme accent. Null removes the override.
+        /// Existing settings may use a case-sensitive dictionary, so match names explicitly.
+        /// </summary>
+        public bool SetCustomThemeAccentColor(string themeName, string color)
+        {
+            if (string.IsNullOrWhiteSpace(themeName) || GetCustomThemeAccentColor(themeName) == color)
+                return false;
+
+            CustomThemeAccentColors ??= new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            var keys = CustomThemeAccentColors.Keys.Where(key => string.Equals(key, themeName, StringComparison.OrdinalIgnoreCase)).ToArray();
+
+            foreach (var key in keys)
+            {
+                CustomThemeAccentColors.Remove(key);
+            }
+
+            if (color != null)
+                CustomThemeAccentColors[themeName] = color;
+
+            return true;
+        }
+
+        /// <summary>
+        /// Checks whether a user theme is pinned to the quick selector.
+        /// Theme names are unique and compared case-insensitively.
+        /// </summary>
+        public bool IsFavoriteTheme(string themeName)
+        {
+            return !string.IsNullOrWhiteSpace(themeName) && (FavoriteThemeNames?.Contains(themeName, StringComparer.OrdinalIgnoreCase) ?? false);
+        }
+
+        /// <summary>
+        /// Updates the persisted favorite names without introducing duplicates.
+        /// </summary>
+        public bool SetFavoriteTheme(string themeName, bool favorite)
+        {
+            if (string.IsNullOrWhiteSpace(themeName) || IsFavoriteTheme(themeName) == favorite)
+                return false;
+
+            var names = FavoriteThemeNames ?? Array.Empty<string>();
+            FavoriteThemeNames = favorite
+                ? names.Concat(new[] { themeName }).ToArray()
+                : names.Where(name => !string.Equals(name, themeName, StringComparison.OrdinalIgnoreCase)).ToArray();
+
+            return true;
+        }
 
         /// <summary>
         /// Checks a locally stored favorite by its stable instance identifier.

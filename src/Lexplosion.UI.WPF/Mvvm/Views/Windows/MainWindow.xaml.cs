@@ -55,37 +55,30 @@ namespace Lexplosion.UI.WPF.Mvvm.Views.Windows
         private void PrepareAnimationForThemeService()
         {
             var themeService = _appCore.Settings.ThemeService;
-            themeService.BeforeAnimations.Add(() => CaptureTheme(new Point(101, 22)));
-            themeService.Animations.Add(() => AnimateTheme(TimeSpan.FromSeconds(1.05), null));
-            themeService.BeforeAnimationsList["welcome-page"] = () => CaptureTheme(new Point(309, 261));
-            themeService.AnimationsList["welcome-page"] = complete => AnimateTheme(TimeSpan.FromSeconds(1.4), complete);
+            themeService.BeforeAnimations.Add(CaptureTheme);
+            themeService.Animations.Add(() => AnimateTheme(TimeSpan.FromMilliseconds(350), null));
+            themeService.BeforeAnimationsList["welcome-page"] = CaptureTheme;
+            themeService.AnimationsList["welcome-page"] = complete => AnimateTheme(TimeSpan.FromMilliseconds(350), complete);
         }
 
         /// <summary>
-        /// Captures the visible state before the dictionary swap, including the header.
-        /// Repeated changes replace the previous snapshot instead of accumulating brushes.
+        /// Captures the current theme before the dictionary swap, excluding the previous transition.
         /// </summary>
-        private void CaptureTheme(Point center)
+        private void CaptureTheme()
         {
-            bool interrupted = PaintArea.Background != null;
             ClearThemeTransition();
 
-            // Do not capture another full-window bitmap while a transition is
-            // already running. The most recent requested theme wins immediately.
-            if (interrupted || !IsLoaded || ContainerGrid.ActualWidth <= 0 || ContainerGrid.ActualHeight <= 0)
+            if (!IsLoaded || ContainerGrid.ActualWidth <= 0 || ContainerGrid.ActualHeight <= 0)
                 return;
 
-            var snapshot = CreateBrushFromVisual(ContainerGrid);
-            CircleReveal.Center = center;
-            double x = Math.Max(center.X, ContainerGrid.ActualWidth - center.X);
-            double y = Math.Max(center.Y, ContainerGrid.ActualHeight - center.Y);
-            double radius = Math.Sqrt(x * x + y * y);
-            CircleReveal.RadiusX = radius;
-            CircleReveal.RadiusY = radius;
-            PaintArea.Background = snapshot;
+            PaintArea.Background = CreateBrushFromVisual(ContainerGrid);
+            PaintArea.Opacity = 1;
             PaintArea.Visibility = Visibility.Visible;
         }
 
+        /// <summary>
+        /// Fades the old snapshot out over the live new theme without capturing a second bitmap.
+        /// </summary>
         private void AnimateTheme(TimeSpan duration, Action complete)
         {
             if (PaintArea.Background == null)
@@ -95,12 +88,11 @@ namespace Lexplosion.UI.WPF.Mvvm.Views.Windows
             }
 
             int version = _themeTransitionVersion;
-            var animation = new DoubleAnimation(CircleReveal.RadiusX, 0, new Duration(duration))
+            var animation = new DoubleAnimation(1, 0, duration)
             {
                 EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut },
                 FillBehavior = FillBehavior.HoldEnd
             };
-            var verticalAnimation = animation.Clone();
             animation.Completed += (sender, args) =>
             {
                 if (version != _themeTransitionVersion)
@@ -110,8 +102,7 @@ namespace Lexplosion.UI.WPF.Mvvm.Views.Windows
                 complete?.Invoke();
             };
 
-            CircleReveal.BeginAnimation(EllipseGeometry.RadiusXProperty, animation);
-            CircleReveal.BeginAnimation(EllipseGeometry.RadiusYProperty, verticalAnimation);
+            PaintArea.BeginAnimation(OpacityProperty, animation);
         }
 
         private void ClearThemeTransition()
@@ -119,8 +110,8 @@ namespace Lexplosion.UI.WPF.Mvvm.Views.Windows
             _themeTransitionVersion++;
             PaintArea.Visibility = Visibility.Hidden;
             PaintArea.Background = null;
-            CircleReveal.BeginAnimation(EllipseGeometry.RadiusXProperty, null);
-            CircleReveal.BeginAnimation(EllipseGeometry.RadiusYProperty, null);
+            PaintArea.BeginAnimation(OpacityProperty, null);
+            PaintArea.Opacity = 1;
         }
 
         private void OmWindowClosing(object sender, System.ComponentModel.CancelEventArgs e)
@@ -181,12 +172,5 @@ namespace Lexplosion.UI.WPF.Mvvm.Views.Windows
             return brush;
         }
 
-        private void Dba_Completed(object sender, EventArgs e, Border border)
-        {
-            PaintArea.Visibility = Visibility.Hidden;
-            border.IsEnabled = true;
-            // TODO: !IMPORTANT! Придумать как от этого избавиться. 
-            //GC.Collect();
-        }
     }
 }

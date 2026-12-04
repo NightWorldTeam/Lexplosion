@@ -505,4 +505,27 @@
     <s:String x:Key="PartnerServersEmpty">暂无合作伙伴服务器。</s:String>
     <s:String x:Key="PartnerServersLoadFailed">无法加载合作伙伴服务器。</s:String>
     <s:String x:Key="PartnerServersRetry">重试</s:String>
+    <s:String x:Key="ImportTheme">导入主题</s:String>
+    <s:String x:Key="OpenThemesFolder">主题文件夹</s:String>
+    <s:String x:Key="ThemeDropHint">将 .lexTheme 文件拖到此页面</s:String>
+    <s:String x:Key="ThemeImportSuccess">已导入主题：{0}</s:String>
+    <s:String x:Key="ThemeImportFailed">无法导入主题：{0}</s:String>
+    <s:String x:Key="ThemeFolderOpenFailed">无法打开主题文件夹</s:String>
+    <s:String x:Key="BuiltInThemes">内置主题</s:String>
+    <s:String x:Key="CustomThemes">自定义主题</s:String>
+    <s:String x:Key="ThemeManagerTitle">主题管理器</s:String>
+    <s:String x:Key="LocalThemes">本地</s:String>
+    <s:String x:Key="FavoriteThemes">收藏</s:String>
+    <s:String x:Key="SearchThemes">搜索主题</s:String>
+    <s:String x:Key="DarkThemes">深色</s:String>
+    <s:String x:Key="LightThemes">浅色</s:String>
+    <s:String x:Key="ToggleFavoriteTheme">切换收藏</s:String>
+    <s:String x:Key="ShowThemeFile">显示主题文件</s:String>
+    <s:String x:Key="ResetThemeAccent">重置强调色</s:String>
+    <s:String x:Key="ThemeExportSuccess">主题已导出：{0}</s:String>
+    <s:String x:Key="ThemeExportFailed">无法导出主题：{0}</s:String>
+    <s:String x:Key="DeleteThemeTitle">删除主题</s:String>
+    <s:String x:Key="DeleteThemeDescription">从此计算机删除主题“{0}”？</s:String>
+    <s:String x:Key="ThemeDeleteSuccess">主题已删除：{0}</s:String>
+    <s:String x:Key="ThemeDeleteFailed">无法删除主题：{0}</s:String>
 </ResourceDictionary>

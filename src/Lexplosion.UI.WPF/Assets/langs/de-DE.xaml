@@ -831,4 +831,27 @@
     <s:String x:Key="PartnerServersEmpty">Derzeit sind keine Partnerserver verfügbar.</s:String>
     <s:String x:Key="PartnerServersLoadFailed">Partnerserver konnten nicht geladen werden.</s:String>
     <s:String x:Key="PartnerServersRetry">Erneut versuchen</s:String>
+    <s:String x:Key="ImportTheme">Design importieren</s:String>
+    <s:String x:Key="OpenThemesFolder">Designordner</s:String>
+    <s:String x:Key="ThemeDropHint">Ziehen Sie .lexTheme-Dateien auf diese Seite</s:String>
+    <s:String x:Key="ThemeImportSuccess">Design importiert: {0}</s:String>
+    <s:String x:Key="ThemeImportFailed">Design konnte nicht importiert werden: {0}</s:String>
+    <s:String x:Key="ThemeFolderOpenFailed">Designordner konnte nicht geöffnet werden</s:String>
+    <s:String x:Key="BuiltInThemes">Integrierte Designs</s:String>
+    <s:String x:Key="CustomThemes">Benutzerdefinierte Designs</s:String>
+    <s:String x:Key="ThemeManagerTitle">Designverwaltung</s:String>
+    <s:String x:Key="LocalThemes">Lokal</s:String>
+    <s:String x:Key="FavoriteThemes">Favoriten</s:String>
+    <s:String x:Key="SearchThemes">Designs suchen</s:String>
+    <s:String x:Key="DarkThemes">Dunkel</s:String>
+    <s:String x:Key="LightThemes">Hell</s:String>
+    <s:String x:Key="ToggleFavoriteTheme">Favoritenstatus ändern</s:String>
+    <s:String x:Key="ShowThemeFile">Designdatei anzeigen</s:String>
+    <s:String x:Key="ResetThemeAccent">Akzent zurücksetzen</s:String>
+    <s:String x:Key="ThemeExportSuccess">Design exportiert: {0}</s:String>
+    <s:String x:Key="ThemeExportFailed">Design konnte nicht exportiert werden: {0}</s:String>
+    <s:String x:Key="DeleteThemeTitle">Design löschen</s:String>
+    <s:String x:Key="DeleteThemeDescription">Design „{0}“ von diesem Computer löschen?</s:String>
+    <s:String x:Key="ThemeDeleteSuccess">Design gelöscht: {0}</s:String>
+    <s:String x:Key="ThemeDeleteFailed">Design konnte nicht gelöscht werden: {0}</s:String>
 </ResourceDictionary>
