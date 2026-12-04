@@ -237,6 +237,55 @@ namespace Lexplosion.Tests
             Assert.That(files.GetGroups().Select(group => group.Name), Is.EquivalentTo(new[] { "Original", "Added" }));
         }
 
+        [TestCase(false)]
+        [TestCase(true)]
+        public void SavingGroupsPreservesUnavailableRegisteredInstances(bool unreadableRegistry)
+        {
+            var registry = new InstalledInstancesFormat
+            {
+                ["missing-manifest"] = new InstalledInstance { Name = "Original", IsInstalled = true }
+            };
+            File.WriteAllText(_registry, unreadableRegistry ? "{" : JsonConvert.SerializeObject(registry));
+            string path = Path.Combine(_root, DataFilesManager.INSTANCES_GROUPS_FILE);
+            var group = new InstalledInstancesGroup
+            {
+                Id = Guid.NewGuid(),
+                Name = "Original group",
+                InstancesIds = new() { "missing-manifest" }
+            };
+            File.WriteAllText(path, JsonConvert.SerializeObject(new[] { group }));
+
+            _clients.DefineInstalledInstances();
+            _clients.DefineExistsGroups();
+            _clients.SaveAllGroups();
+
+            var saved = JsonConvert.DeserializeObject<InstalledInstancesGroup[]>(File.ReadAllText(path));
+            Assert.That(saved.Single(item => item.Id == group.Id).InstancesIds, Is.EqualTo(group.InstancesIds));
+        }
+
+        [Test]
+        public void FailedInitialGroupReadDoesNotOverwriteLaterReadableGroups()
+        {
+            string path = Path.Combine(_root, DataFilesManager.INSTANCES_GROUPS_FILE);
+            File.WriteAllText(path, "{");
+
+            _clients.DefineInstalledInstances();
+            _clients.DefineExistsGroups();
+
+            var group = new InstalledInstancesGroup
+            {
+                Id = Guid.NewGuid(),
+                Name = "Original group",
+                InstancesIds = new()
+            };
+            string recovered = JsonConvert.SerializeObject(new[] { group });
+            File.WriteAllText(path, recovered);
+
+            _clients.SaveAllGroups();
+
+            Assert.That(File.ReadAllText(path), Is.EqualTo(recovered));
+        }
+
         [Test]
         public void NewLibraryCanSaveRegistry()
         {

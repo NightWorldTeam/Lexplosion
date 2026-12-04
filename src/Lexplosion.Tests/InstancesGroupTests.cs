@@ -1,4 +1,6 @@
+using System;
 using System.Collections.Generic;
+using Lexplosion.Logic.Objects;
 using System.Collections.Specialized;
 using System.Linq;
 using Lexplosion.Logic.Management.Instances;
@@ -51,6 +53,28 @@ namespace Lexplosion.Tests
 
             group.RemoveInstance(clients[2]);
             Assert.That(group.Clients, Is.EqualTo(new[] { clients[0], clients[3] }));
+        }
+
+        [Test]
+        public void UnloadedClientRemainsInSavedGroupWhenVisibleClientsChange()
+        {
+            var clients = CreateClients();
+            var original = new InstalledInstancesGroup
+            {
+                Id = Guid.NewGuid(),
+                InstancesIds = new() { clients[0].LocalId, clients[1].LocalId, clients[2].LocalId, "deleted" }
+            };
+            var loaded = new[] { clients[0], clients[2] }.ToDictionary(client => client.LocalId);
+            var group = new InstancesGroup(original, loaded, null, id => id == clients[1].LocalId);
+
+            group.RemoveInstance(clients[0]);
+            Assert.That(group.BuildInstalledInstanceGroup().InstancesIds, Is.EqualTo(new[] { clients[2].LocalId, clients[1].LocalId }));
+
+            group.AddInstance(clients[1]);
+            Assert.That(group.BuildInstalledInstanceGroup().InstancesIds, Is.EqualTo(new[] { clients[2].LocalId, clients[1].LocalId }));
+
+            group.RemoveInstance(clients[1]);
+            Assert.That(group.BuildInstalledInstanceGroup().InstancesIds, Is.EqualTo(new[] { clients[2].LocalId }));
         }
 
         private static InstanceClient[] CreateClients()

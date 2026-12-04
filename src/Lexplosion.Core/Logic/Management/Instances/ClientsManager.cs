@@ -31,6 +31,7 @@ namespace Lexplosion.Logic.Management.Instances
 		// Записи, которые не удалось загрузить, должны остаться в реестре.
 		private readonly InstalledInstancesFormat _unloadedInstances = new();
 		private bool _libraryReadFailed;
+		private bool _groupsReadFailed;
 		private List<InstancesGroup> _existsGroups = new(); //первая группа всегда all
 
 		/// <summary>
@@ -256,7 +257,20 @@ namespace Lexplosion.Logic.Management.Instances
 
 		internal void DefineExistsGroups()
 		{
-			var groups = _services.DataFilesService.GetGroups();
+			HashSet<InstalledInstancesGroup> groups;
+			try
+			{
+				groups = _services.DataFilesService.ReadGroups();
+			}
+			catch (Exception ex)
+			{
+				_groupsReadFailed = true;
+				Runtime.DebugWrite("Не удалось загрузить группы сборок: " + ex);
+				groups = new();
+			}
+
+			// Если реестр не прочитан, нельзя отличить недоступную сборку от удалённой.
+			bool PreserveUnloaded(string id) => _libraryReadFailed || _unloadedInstances.ContainsKey(id);
 
 			using (var enumerator = groups.GetEnumerator())
 			{
@@ -272,12 +286,12 @@ namespace Lexplosion.Logic.Management.Instances
 				{
 					// если первая группа не all, то сначала добавляем группу all, а потом текущую группу
 					_existsGroups.Add(new InstancesGroup(_installedInstances.Values, _services));
-					_existsGroups.Add(new InstancesGroup(groupInfo, _installedInstances, _services));
+					_existsGroups.Add(new InstancesGroup(groupInfo, _installedInstances, _services, PreserveUnloaded));
 				}
 				else
 				{
 					//если первая группа all, то добавляем в нее сборки, которых не хватает, и закидываем группу в список
-					var group = new InstancesGroup(groupInfo, _installedInstances, _services);
+					var group = new InstancesGroup(groupInfo, _installedInstances, _services, PreserveUnloaded);
 					group.AddIfNotExists(_installedInstances.Values);
 					_existsGroups.Add(group);
 				}
@@ -287,7 +301,7 @@ namespace Lexplosion.Logic.Management.Instances
 				{
 					groupInfo = enumerator.Current;
 					if (groupInfo.Id == InstancesGroup.AllInctancesGroupId) continue; // группу all мы уже добавили в начале
-					_existsGroups.Add(new InstancesGroup(groupInfo, _installedInstances, _services));
+					_existsGroups.Add(new InstancesGroup(groupInfo, _installedInstances, _services, PreserveUnloaded));
 				}
 			}
 		}
@@ -442,6 +456,12 @@ namespace Lexplosion.Logic.Management.Instances
 
 		public void SaveAllGroups()
 		{
+			if (_groupsReadFailed)
+			{
+				Runtime.DebugWrite("Сохранение списка групп пропущено: исходный список не загружен.");
+				return;
+			}
+
 			_services.DataFilesService.RewriteGroupsInfo(_existsGroups.Select(x => x.BuildInstalledInstanceGroup()));
 		}
 

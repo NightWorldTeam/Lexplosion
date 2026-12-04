@@ -21,6 +21,7 @@ namespace Lexplosion.Logic.Management.Instances
         /// </summary>
         private ObservableCollection<InstanceClient> _clients = new();
         private Dictionary<InstanceClient, int> _clientsKeys = new();
+        private readonly List<string> _unloadedClientIds = new();
 
         public byte[] Logo { get; private set; }
 
@@ -102,7 +103,7 @@ namespace Lexplosion.Logic.Management.Instances
         /// <param name="group">Информация о группе</param>
         /// <param name="clients">Список со всеми установленными сборками. Ключ - внутренний id, значение - сам инстанс клиент</param>
         /// <param name="fileServices">сервисы</param>
-        internal InstancesGroup(InstalledInstancesGroup group, IDictionary<string, InstanceClient> clients, IFileServicesContainer fileServices)
+        internal InstancesGroup(InstalledInstancesGroup group, IDictionary<string, InstanceClient> clients, IFileServicesContainer fileServices, Func<string, bool> preserveUnloaded = null)
         {
             Id = group.Id;
             Name = group.Name;
@@ -110,10 +111,15 @@ namespace Lexplosion.Logic.Management.Instances
             HasSummary = !string.IsNullOrEmpty(group.Summary);
             _fileServices = fileServices;
 
-            foreach (var clientId in group.InstancesIds)
+            foreach (var clientId in group.InstancesIds ?? new List<string>())
             {
+                if (string.IsNullOrWhiteSpace(clientId))
+                    continue;
+
                 if (clients.TryGetValue(clientId, out InstanceClient client))
                     AddClient(client);
+                else if (preserveUnloaded?.Invoke(clientId) == true)
+                    _unloadedClientIds.Add(clientId);
             }
         }
 
@@ -156,6 +162,7 @@ namespace Lexplosion.Logic.Management.Instances
         {
             if (_clientsKeys.ContainsKey(client)) return;
 
+            _unloadedClientIds.RemoveAll(id => string.Equals(id, client.LocalId, StringComparison.OrdinalIgnoreCase));
             _clients.Add(client);
             _clientsKeys[client] = _clients.Count - 1;
             NewInstanceAdded?.Invoke(client);
@@ -248,6 +255,7 @@ namespace Lexplosion.Logic.Management.Instances
 
         }
 
+        [MethodImpl(MethodImplOptions.Synchronized)]
         internal InstalledInstancesGroup BuildInstalledInstanceGroup()
         {
             return new InstalledInstancesGroup()
@@ -255,7 +263,8 @@ namespace Lexplosion.Logic.Management.Instances
                 Name = Name,
                 Summary = Summary,
                 Id = Id,
-                InstancesIds = _clients.Select(x => x.LocalId).ToList(),
+                // Недоступные сборки не отображаются, но не должны терять принадлежность к группе.
+                InstancesIds = _clients.Select(x => x.LocalId).Concat(_unloadedClientIds).Distinct(StringComparer.OrdinalIgnoreCase).ToList(),
             };
         }
     }

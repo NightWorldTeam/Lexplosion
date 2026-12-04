@@ -565,12 +565,17 @@ namespace Lexplosion.Logic.FileSystem
             }
         }
 
-        public HashSet<InstalledInstancesGroup> GetGroups()
+        internal HashSet<InstalledInstancesGroup> ReadGroups()
         {
             string file = $"{_withDirectory.DirectoryPath}/{INSTANCES_GROUPS_FILE}";
+            return ReadJsonWithBackup<HashSet<InstalledInstancesGroup>>(file) ?? new();
+        }
+
+        public HashSet<InstalledInstancesGroup> GetGroups()
+        {
             try
             {
-                return ReadJsonWithBackup<HashSet<InstalledInstancesGroup>>(file) ?? new();
+                return ReadGroups();
             }
             catch (Exception ex)
             {
