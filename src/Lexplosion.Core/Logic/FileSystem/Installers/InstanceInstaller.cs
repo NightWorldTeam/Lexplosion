@@ -49,6 +49,49 @@ namespace Lexplosion.Logic.FileSystem.Installers
             webService = services.WebService;
         }
 
+        /// <summary>
+        /// Определяет, находится ли относительный путь в каталоге сохранений сборки.
+        /// </summary>
+        internal static bool IsWorldSavePath(string relativePath)
+        {
+            if (string.IsNullOrWhiteSpace(relativePath))
+                return false;
+
+            string path = relativePath.Replace('\\', '/').TrimStart('/');
+            return string.Equals(path, "saves", StringComparison.OrdinalIgnoreCase) ||
+                path.StartsWith("saves/", StringComparison.OrdinalIgnoreCase);
+        }
+
+        /// <summary>
+        /// Запоминает миры, существовавшие до переноса файлов, чтобы не смешивать их с архивом.
+        /// </summary>
+        internal static HashSet<string> GetExistingWorlds(string instancePath)
+        {
+            string saves = Path.Combine(instancePath, "saves");
+            var worlds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            if (Directory.Exists(saves))
+            {
+                foreach (string world in Directory.EnumerateDirectories(saves))
+                {
+                    worlds.Add(Path.GetFileName(world));
+                }
+            }
+
+            return worlds;
+        }
+
+        /// <summary>
+        /// Проверяет, относится ли путь к миру, существовавшему до обновления.
+        /// </summary>
+        internal static bool IsExistingWorldPath(string relativePath, HashSet<string> worlds)
+        {
+            if (!IsWorldSavePath(relativePath))
+                return false;
+
+            string[] segments = relativePath.Replace('\\', '/').TrimStart('/').Split('/');
+            return segments.Length >= 2 && worlds.Contains(segments[1]);
+        }
+
         public struct Assets
         {
             public struct AssetFile

@@ -194,7 +194,8 @@ namespace Lexplosion.Logic.FileSystem.Installers
 				{
 					foreach (string file in localFiles.Files)
 					{
-						withDirectory.DelFile(withDirectory.InstancesPath + instanceId + file);
+						if (!IsWorldSavePath(file))
+							withDirectory.DelFile(withDirectory.InstancesPath + instanceId + file);
 					}
 				}
 
