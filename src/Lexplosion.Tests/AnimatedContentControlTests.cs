@@ -5,6 +5,9 @@ using Lexplosion.Logic.Lifecycle;
 using Lexplosion.UI.WPF.Core.Lifecycle;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Media;
+using System.Windows.Shapes;
+using Lexplosion.UI.WPF.Core;
 using System.Windows.Threading;
 using Lexplosion.UI.WPF.Controls;
 using NUnit.Framework;
@@ -101,12 +104,77 @@ namespace Lexplosion.Tests
             }
         }
 
+        [TestCase(ContentControlAnimation.Fade)]
+        [TestCase(ContentControlAnimation.SoftReveal)]
+        [TestCase(ContentControlAnimation.SlideToLeft)]
+        [TestCase(ContentControlAnimation.SlideToRight)]
+        [TestCase(ContentControlAnimation.SlideToTop)]
+        [TestCase(ContentControlAnimation.SlideToBottom)]
+        public void EntranceIsPreparedBeforeFirstRenderAndSettles(ContentControlAnimation animation)
+        {
+            if (!AnimationPreferences.Enabled)
+                Assert.Ignore("Animations are disabled by the current environment.");
+
+            var host = CreateHost(new object(), animation);
+            var window = CreateWindow(host);
+
+            try
+            {
+                window.Show();
+                window.UpdateLayout();
+                host.ApplyTemplate();
+
+                var next = new object();
+                host.Content = next;
+                var presenter = (ContentPresenter)host.Template.FindName("PART_FirstContent", host);
+
+                Assert.That(presenter.Content, Is.SameAs(next));
+                Assert.That(host.IsTransitioning, Is.True);
+
+                if (animation == ContentControlAnimation.Fade || animation == ContentControlAnimation.SoftReveal)
+                {
+                    Assert.That(presenter.Opacity, Is.LessThan(0.5));
+                }
+                else
+                {
+                    var transform = presenter.RenderTransform as TranslateTransform;
+                    Assert.That(transform, Is.Not.Null);
+                    var offset = animation == ContentControlAnimation.SlideToTop || animation == ContentControlAnimation.SlideToBottom
+                        ? transform.Y : transform.X;
+                    var expectedSign = animation == ContentControlAnimation.SlideToRight || animation == ContentControlAnimation.SlideToBottom ? -1 : 1;
+                    var distance = animation == ContentControlAnimation.SlideToTop || animation == ContentControlAnimation.SlideToBottom
+                        ? presenter.ActualHeight : presenter.ActualWidth;
+                    Assert.That(offset * expectedSign, Is.EqualTo(distance).Within(0.01));
+                    Assert.That(presenter.Opacity, Is.Zero);
+                    var snapshot = (Rectangle)host.Template.FindName("PART_PaintArea", host);
+                    Assert.That(snapshot.Fill, Is.TypeOf<ImageBrush>());
+                    Assert.That(snapshot.Visibility, Is.EqualTo(Visibility.Visible));
+                    Assert.That(snapshot.IsHitTestVisible, Is.False);
+                }
+
+                WaitForContent(host, next);
+                Assert.That(presenter.Opacity, Is.EqualTo(1));
+                Assert.That(presenter.RenderTransform, Is.Null);
+                var paintArea = (Rectangle)host.Template.FindName("PART_PaintArea", host);
+                Assert.That(paintArea.Fill, Is.Null);
+                Assert.That(paintArea.Visibility, Is.EqualTo(Visibility.Collapsed));
+            }
+            finally
+            {
+                window.Close();
+            }
+        }
+
         private static AnimatedContentControl CreateHost(object content, ContentControlAnimation animation)
         {
             var grid = new FrameworkElementFactory(typeof(Grid));
             grid.SetValue(UIElement.ClipToBoundsProperty, true);
             var first = new FrameworkElementFactory(typeof(ContentPresenter), "PART_FirstContent");
             grid.AppendChild(first);
+            var snapshot = new FrameworkElementFactory(typeof(Rectangle), "PART_PaintArea");
+            snapshot.SetValue(UIElement.VisibilityProperty, Visibility.Collapsed);
+            snapshot.SetValue(UIElement.IsHitTestVisibleProperty, false);
+            grid.AppendChild(snapshot);
 
             return new AnimatedContentControl
             {

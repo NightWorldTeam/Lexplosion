@@ -132,6 +132,70 @@ namespace Lexplosion.Tests
             Assert.That(published, Is.EqualTo(new[] { "library", "settings" }));
         }
 
+        [Test]
+        public void DeferredHeavyPageDoesNotPublishBeforeItsRenderOpportunity()
+        {
+            var published = new List<object>();
+            var coordinator = new NavigationTransitionCoordinator(Dispatcher.CurrentDispatcher, published.Add);
+            coordinator.Resume();
+
+            coordinator.Request("library", waitForRender: true);
+            Assert.That(published, Is.Empty);
+
+            coordinator.Request("settings");
+            DrainDispatcher();
+
+            Assert.That(published, Is.EqualTo(new[] { "settings" }));
+        }
+
+        [Test]
+        public void ImmediatePublicationCancelsDeferredHeavyPage()
+        {
+            var published = new List<object>();
+            var coordinator = new NavigationTransitionCoordinator(Dispatcher.CurrentDispatcher, published.Add);
+            coordinator.Resume();
+
+            coordinator.Request("library", waitForRender: true);
+            coordinator.ShowImmediately("settings");
+            DrainDispatcher();
+
+            Assert.That(published, Is.EqualTo(new[] { "settings" }));
+        }
+
+        [Test]
+        public void DeferredHeavyPageCanStillPublishWhenRenderingIsUnavailable()
+        {
+            var published = new List<object>();
+            var coordinator = new NavigationTransitionCoordinator(Dispatcher.CurrentDispatcher, published.Add);
+            coordinator.Resume();
+
+            var frame = new DispatcherFrame();
+            var deadline = DateTime.UtcNow.AddSeconds(3);
+            var timer = new DispatcherTimer(DispatcherPriority.Background)
+            {
+                Interval = TimeSpan.FromMilliseconds(10)
+            };
+            timer.Tick += (sender, args) =>
+            {
+                if (published.Count != 0 || DateTime.UtcNow >= deadline)
+                    frame.Continue = false;
+            };
+
+            try
+            {
+                coordinator.Request("library", waitForRender: true);
+                timer.Start();
+                Dispatcher.PushFrame(frame);
+
+                Assert.That(published, Is.EqualTo(new[] { "library" }));
+            }
+            finally
+            {
+                timer.Stop();
+                coordinator.Suspend();
+            }
+        }
+
         private static void DrainDispatcher()
         {
             var frame = new DispatcherFrame();

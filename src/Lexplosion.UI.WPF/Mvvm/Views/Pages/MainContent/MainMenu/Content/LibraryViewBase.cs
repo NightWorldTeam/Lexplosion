@@ -129,6 +129,9 @@ namespace Lexplosion.UI.WPF.Mvvm.Views.Pages.MainContent.MainMenu
 
         private void OnVisibilityChanged(object sender, DependencyPropertyChangedEventArgs e)
         {
+#if DEBUG
+            using var trace = UiDebugTrace.Measure(IsVisible ? "library.activate" : "library.deactivate", 0);
+#endif
             if (!IsVisible)
             {
                 InvalidateDrag();

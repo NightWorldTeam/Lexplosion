@@ -87,6 +87,10 @@ namespace Lexplosion.UI.WPF.Controls
             // updating the selected ViewModel. Start the caret on this input
             // event instead of queuing it behind page layout and DataTemplates.
             _selectedItem = selected;
+#if DEBUG
+            UiDebugTrace.Navigate(selected.DataContext is Lexplosion.UI.WPF.Core.Objects.LeftPanelMenuItem item ? item.Content : selected.DataContext);
+            PerformanceTelemetry.Record("navigation.sidebar.checked", 0);
+#endif
             if (IsLoaded)
                 MoveCaret(selected, true);
 

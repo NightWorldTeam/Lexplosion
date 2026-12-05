@@ -14,6 +14,10 @@
                             ContentTemplate="{TemplateBinding ContentTemplate}"
                             ContentTemplateSelector="{TemplateBinding ContentTemplateSelector}"
                             ContentStringFormat="{TemplateBinding ContentStringFormat}" />
+                        <Rectangle
+                            x:Name="PART_PaintArea"
+                            IsHitTestVisible="False"
+                            Visibility="Collapsed" />
                     </Grid>
                 </ControlTemplate>
             </Setter.Value>

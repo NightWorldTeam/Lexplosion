@@ -34,6 +34,7 @@ namespace Lexplosion.UI.WPF.Mvvm.Views.Pages.MainContent.MainMenu
         private UserControl _catalogView;
         private LibraryViewBase _libraryView;
         private MainMenuLayoutViewModel _preparingLibrary;
+        private int _pageRevealVersion;
 
         public object DisplayedContent
         {
@@ -62,6 +63,9 @@ namespace Lexplosion.UI.WPF.Mvvm.Views.Pages.MainContent.MainMenu
         private void OnUnloaded(object sender, RoutedEventArgs e)
         {
             _transitionCoordinator.Suspend();
+            ++_pageRevealVersion;
+            PageRevealOverlay.BeginAnimation(OpacityProperty, null);
+            PageRevealOverlay.Opacity = 0;
             AttachModel(null);
         }
 
@@ -102,12 +106,19 @@ namespace Lexplosion.UI.WPF.Mvvm.Views.Pages.MainContent.MainMenu
             if (e.PropertyName == nameof(MainMenuLayoutViewModel.Content) ||
                 string.IsNullOrEmpty(e.PropertyName))
             {
-                _transitionCoordinator.Request(_observedModel.Content);
+                var content = _observedModel.Content;
+                bool heavyPage = content is CatalogViewModel || content is LibraryViewModel;
+
+                _transitionCoordinator.Request(content, heavyPage && IsVisible && AnimationPreferences.Enabled);
             }
         }
 
         private void PublishContent(object content)
         {
+#if DEBUG
+            UiDebugTrace.Navigate(content);
+            using var trace = UiDebugTrace.Measure("main.publish-content", 0);
+#endif
             _selectedContent = content;
             UpdateResponsiveContent();
         }
@@ -133,7 +144,12 @@ namespace Lexplosion.UI.WPF.Mvvm.Views.Pages.MainContent.MainMenu
 
             if (!ReferenceEquals(_displayedModel, content) || libraryLayoutChanged)
             {
+                bool sectionChanged = !ReferenceEquals(_displayedModel, content);
                 _displayedModel = content;
+
+                if (sectionChanged)
+                    RevealPage(content);
+
                 DisplayedContent = GetPageContent(content);
             }
 
@@ -257,6 +273,36 @@ namespace Lexplosion.UI.WPF.Mvvm.Views.Pages.MainContent.MainMenu
                 _libraryView == null && model.Content is CatalogViewModel;
         }
 
+        /// <summary>
+        /// Reveals the main page through a flat themed overlay instead of animating
+        /// the opacity of the entire virtualized page. Cached views stay attached.
+        /// </summary>
+        private void RevealPage(object content)
+        {
+            int version = ++_pageRevealVersion;
+            PageRevealOverlay.BeginAnimation(OpacityProperty, null);
+            PageRevealOverlay.Opacity = 0;
+            if (content == null || !AnimationPreferences.Enabled)
+                return;
+
+            PageRevealOverlay.Opacity = 1;
+            Dispatcher.BeginInvoke(new Action(() =>
+            {
+                if (version != _pageRevealVersion)
+                    return;
+
+                PageRevealOverlay.Opacity = 0;
+                if (!IsLoaded || !AnimationPreferences.Enabled)
+                    return;
+
+                var fade = new DoubleAnimation(1, 0, TimeSpan.FromMilliseconds(500))
+                {
+                    FillBehavior = FillBehavior.Stop
+                };
+                PageRevealOverlay.BeginAnimation(OpacityProperty, fade, HandoffBehavior.SnapshotAndReplace);
+            }), DispatcherPriority.Loaded);
+        }
+
         private Grid ShowCachedPage(UserControl page)
         {
             if (_cachedPages == null)
@@ -264,38 +310,39 @@ namespace Lexplosion.UI.WPF.Mvvm.Views.Pages.MainContent.MainMenu
 
             bool switchingInPlace = ReferenceEquals(DisplayedContent, _cachedPages);
 #if DEBUG
-            if (switchingInPlace)
-                UiDebugTrace.Navigate(page.DataContext);
-
-            using var trace = UiDebugTrace.Measure("main.cached-page.switch", 3);
+            using var trace = UiDebugTrace.Measure("main.cached-page.switch", 0);
 #endif
             foreach (UIElement child in _cachedPages.Children)
             {
-                if (ReferenceEquals(child, page))
+                if (ReferenceEquals(child, page) || child.Visibility == Visibility.Hidden)
                     continue;
 
-                child.BeginAnimation(OpacityProperty, null);
+#if DEBUG
+                using var hideTrace = UiDebugTrace.Measure("main.cached-page.hide", 0);
+#endif
                 child.Visibility = Visibility.Hidden;
             }
 
-            // Hidden rather than Collapsed: no invalidation of the existing measured
-            // layout just because selection changes. No extra page is preloaded.
-            page.Visibility = Visibility.Visible;
+            // Keep the measured layout of inactive pages; do not invalidate
+            // visibility on children already in their requested state.
+            if (page.Visibility != Visibility.Visible)
+            {
+#if DEBUG
+                using var showTrace = UiDebugTrace.Measure("main.cached-page.show", 0);
+#endif
+                page.Visibility = Visibility.Visible;
+            }
+
             if (!_cachedPages.Children.Contains(page))
+            {
+#if DEBUG
+                using var attachTrace = UiDebugTrace.Measure("main.cached-page.attach", 0);
+#endif
                 _cachedPages.Children.Add(page);
+            }
 
             if (!switchingInPlace)
                 _cachedPages.DataContext = page.DataContext;
-
-            if (switchingInPlace && AnimationPreferences.Enabled)
-            {
-                var fade = new DoubleAnimation(0.85, 1, MainContent.TransitionDuration)
-                {
-                    EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut },
-                    FillBehavior = FillBehavior.Stop
-                };
-                page.BeginAnimation(OpacityProperty, fade, HandoffBehavior.SnapshotAndReplace);
-            }
 
             return _cachedPages;
         }

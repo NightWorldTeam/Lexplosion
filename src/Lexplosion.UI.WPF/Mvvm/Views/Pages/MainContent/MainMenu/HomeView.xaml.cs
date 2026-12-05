@@ -83,6 +83,9 @@ public partial class HomeView : UserControl
 		if (_isActive)
 			return;
 
+#if DEBUG
+		using var trace = UiDebugTrace.Measure("catalog.home.activate", 0);
+#endif
 		_isActive = true;
 		AttachFeaturedNotifier();
 
@@ -96,6 +99,9 @@ public partial class HomeView : UserControl
 
 	private void DeactivateHome(bool clearVisuals)
 	{
+#if DEBUG
+		using var trace = UiDebugTrace.Measure("catalog.home.deactivate", 0);
+#endif
 		_isActive = false;
 		_sliderTimer.Stop();
 		DetachFeaturedNotifier();
@@ -208,6 +214,9 @@ public partial class HomeView : UserControl
 	/// </summary>
 	private void UpdateStickyFilter()
 	{
+#if DEBUG
+		using var trace = UiDebugTrace.Measure("catalog.home.sticky-filter", 3);
+#endif
 		if (!_isActive || !IsLoaded || PageScrollViewer == null || FilterPanel == null || FilterStickyAnchor == null || CatalogBlock == null)
 			return;
 

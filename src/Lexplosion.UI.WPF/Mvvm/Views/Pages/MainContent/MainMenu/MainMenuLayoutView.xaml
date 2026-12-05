@@ -32,11 +32,17 @@
             x:Name="MainContent"
             AutomationProperties.AutomationId="qa.content.main"
             Grid.Column="1"
-            AnimationType="SoftReveal"
-            TransitionDuration="0:0:0.28"
+            AnimationType="None"
             Content="{Binding DisplayedContent, ElementName=Root}"
             KeyboardNavigation.IsTabStop="False"
             KeyboardNavigation.TabNavigation="None" />
+
+        <Border
+            x:Name="PageRevealOverlay"
+            Grid.Column="1"
+            Background="{DynamicResource PageSolidColorBrush}"
+            IsHitTestVisible="False"
+            Opacity="0" />
 
         <!--  Latest News View  -->
         <news:LatestNewsView Grid.ColumnSpan="2" DataContext="{Binding LatestNewsViewModel}" Visibility="{Binding Model.HasUnseenNews, UpdateSourceTrigger=PropertyChanged, Converter={converters:BooleanToVisibilityConverter}}" />

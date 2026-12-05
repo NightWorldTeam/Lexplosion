@@ -40,7 +40,8 @@ namespace Lexplosion.UI.WPF.Controls
 
         private TabItem _selectedTabItem;
         private bool _underlineUpdatePending;
-        private int _previousSelectedIndex = -1;
+        private int _displayedIndex = -1;
+        private AnimatedContentControl _animatedContent;
 
         #region Dependency Properties
 
@@ -170,7 +171,13 @@ namespace Lexplosion.UI.WPF.Controls
 
             _cachedContentHost?.Children.Clear();
             _cachedContent.Clear();
+            if (_animatedContent != null)
+                _animatedContent.TransitionCompleted -= OnContentTransitionCompleted;
+
             base.OnApplyTemplate();
+            _animatedContent = GetTemplateChild("PART_AnimatedContent") as AnimatedContentControl;
+            if (_animatedContent != null)
+                _animatedContent.TransitionCompleted += OnContentTransitionCompleted;
             _cachedContentHost = Template.FindName("PART_CachedContent", this) as Grid;
 
             _line = Template.FindName(PART_LINE_NAME, this) as Border;
@@ -194,16 +201,6 @@ namespace Lexplosion.UI.WPF.Controls
 
         protected override void OnSelectionChanged(SelectionChangedEventArgs e)
         {
-            // Update BEFORE base: TabControl synchronizes SelectedContent in base,
-            // so AnimatedContentControl must see the new direction before its content changes.
-            if (ReferenceEquals(e.OriginalSource, this) &&
-                SelectedIndex >= 0 && SelectedIndex != _previousSelectedIndex)
-            {
-                bool backwards = _previousSelectedIndex >= 0 && SelectedIndex < _previousSelectedIndex;
-                UpdateContentDirection(backwards);
-                _previousSelectedIndex = SelectedIndex;
-            }
-
 #if DEBUG
             using (UiDebugTrace.Measure("tabs.selection", 3))
 #endif
@@ -265,20 +262,40 @@ namespace Lexplosion.UI.WPF.Controls
                 return;
             }
 
-            if (_contentUpdatePending || ReferenceEquals(DisplayedContent, SelectedContent))
+            if (_contentUpdatePending || ReferenceEquals(DisplayedContent, SelectedContent) || IsContentTransitionActive())
                 return;
 
             _contentUpdatePending = true;
             Dispatcher.BeginInvoke(new Action(() =>
             {
                 _contentUpdatePending = false;
-                if (IsLoaded)
+                if (IsLoaded && !IsContentTransitionActive())
                     ApplyDisplayedContent(SelectedContent);
-            }), DispatcherPriority.Loaded);
+            }), DispatcherPriority.Background);
+        }
+
+        /// <summary>
+        /// Lets a visible transition finish before publishing the latest requested tab.
+        /// The header selection remains responsive, and intermediate requests are discarded.
+        /// </summary>
+        private bool IsContentTransitionActive()
+        {
+            return !KeepContentAlive && EnableAnimations && AnimationPreferences.Enabled &&
+                _animatedContent?.IsTransitioning == true;
+        }
+
+        private void OnContentTransitionCompleted(object sender, EventArgs e)
+        {
+            if (IsLoaded)
+                QueueContentNavigation();
         }
 
         private void ApplyDisplayedContent(object content)
         {
+            bool backwards = _displayedIndex >= 0 && SelectedIndex >= 0 && SelectedIndex < _displayedIndex;
+            UpdateContentDirection(backwards);
+            _displayedIndex = SelectedIndex;
+
             if (KeepContentAlive && _cachedContentHost != null)
                 ShowCachedContent(content);
 

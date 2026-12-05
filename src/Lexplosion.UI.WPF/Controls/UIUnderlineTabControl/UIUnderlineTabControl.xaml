@@ -120,7 +120,8 @@
                             <Grid>
                                 <local:AnimatedContentControl x:Name="PART_AnimatedContent"
                                                               AutomationProperties.AutomationId="qa.content.tab"
-                                                              AnimationType="{TemplateBinding EffectiveContentAnimation}" />
+                                                              AnimationType="{TemplateBinding EffectiveContentAnimation}"
+                                                              TransitionDuration="0:0:0.55" />
                                 <Grid x:Name="PART_CachedContent" Visibility="Collapsed" />
                             </Grid>
                         </Border>
