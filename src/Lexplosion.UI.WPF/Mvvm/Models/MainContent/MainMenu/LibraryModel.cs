@@ -148,9 +148,19 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.MainContent
 
             OpenInstanceGroup(_defaultGroup);
 
-            InstancesCollectionViewSource.CollectionChanged += (sender, args) => RefreshFavorites();
+            InstancesCollectionViewSource.CollectionChanged += (sender, args) =>
+            {
+                if (args.Action != NotifyCollectionChangedAction.Move)
+                    RefreshFavorites();
+            };
             if (_defaultGroup.Clients is INotifyCollectionChanged allClients)
-                allClients.CollectionChanged += (sender, args) => _appCore.UiDispatcher.Invoke(RefreshFavorites);
+            {
+                allClients.CollectionChanged += (sender, args) =>
+                {
+                    if (args.Action != NotifyCollectionChangedAction.Move)
+                        _appCore.UiDispatcher.Invoke(RefreshFavorites);
+                };
+            }
 
             RefreshFavorites();
 
@@ -221,28 +231,51 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.MainContent
         /// </summary>
         internal void RefreshFavorites()
         {
-            var ids = _appCore.Settings?.Core.FavoriteInstanceIds ?? Array.Empty<string>();
-            var favorites = Array.Empty<InstanceModelBase>();
+            var available = new HashSet<InstanceClient>(_defaultGroup.Clients);
+            var known = FavoriteInstances.Concat(_instanceController.Instances)
+                .Where(instance => available.Contains(instance.InstanceClient))
+                .GroupBy(instance => instance.InstanceClient)
+                .Select(group => group.Last())
+                .ToArray();
 
-            if (ids.Length != 0)
-            {
-                var availableIds = new HashSet<string>(_defaultGroup.Clients.Select(client => client.LocalId), StringComparer.Ordinal);
-                var known = FavoriteInstances.Concat(_instanceController.Instances)
-                    .Where(instance => !string.IsNullOrEmpty(instance.LocalId) && availableIds.Contains(instance.LocalId))
-                    .GroupBy(instance => instance.LocalId, StringComparer.Ordinal)
-                    .ToDictionary(group => group.Key, group => group.Last(), StringComparer.Ordinal);
+            MigrateLegacyFavorites(known);
 
-                favorites = ids.Distinct(StringComparer.Ordinal)
-                    .Where(known.ContainsKey)
-                    .Select(id => known[id])
-                    .ToArray();
-            }
+            var favorites = known.Where(instance => instance.IsFavorite).ToArray();
 
             if (FavoriteInstances.SequenceEqual(favorites))
                 return;
 
             FavoriteInstances = favorites;
             OnPropertyChanged(nameof(FavoriteInstances));
+        }
+
+        /// <summary>
+        /// Transfers legacy favorites to instance assets once, retaining IDs
+        /// for clients that have not been loaded yet.
+        /// </summary>
+        private void MigrateLegacyFavorites(IEnumerable<InstanceModelBase> instances)
+        {
+            var settings = _appCore.Settings;
+            var ids = settings?.Core.FavoriteInstanceIds;
+            if (settings == null || ids == null || ids.Length == 0)
+                return;
+
+            var legacyIds = new HashSet<string>(ids, StringComparer.Ordinal);
+            bool changed = false;
+            foreach (var instance in instances)
+            {
+                if (string.IsNullOrEmpty(instance.LocalId) || !legacyIds.Contains(instance.LocalId))
+                    continue;
+
+                if (!instance.IsFavorite)
+                    instance.ToggleFavorite();
+
+                if (instance.IsFavorite)
+                    changed |= settings.Core.SetFavoriteInstance(instance.LocalId, false);
+            }
+
+            if (changed)
+                settings.SaveCore();
         }
 
         /// <summary>

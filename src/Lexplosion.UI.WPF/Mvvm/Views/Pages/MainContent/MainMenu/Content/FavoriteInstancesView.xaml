@@ -24,24 +24,44 @@
     <StackPanel>
         <TextBlock Margin="0,0,0,8" FontSize="15" FontWeight="Medium"
                    Foreground="{DynamicResource PrimaryForegroundSolidColorBrush}" Text="{DynamicResource FavoriteInstances}" />
-        <ScrollViewer x:Name="FavoriteScroll" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
-            <ItemsControl ItemsSource="{Binding Model.FavoriteInstances}" MinWidth="{Binding ViewportWidth, ElementName=FavoriteScroll}">
-                <ItemsControl.ItemsPanel>
-                    <ItemsPanelTemplate>
-                        <UniformGrid Rows="1" />
-                    </ItemsPanelTemplate>
-                </ItemsControl.ItemsPanel>
-                <ItemsControl.ItemTemplate>
+        <ListBox ItemsSource="{Binding Model.FavoriteInstances}"
+                 Background="Transparent" BorderThickness="0"
+                 ScrollViewer.CanContentScroll="True"
+                 ScrollViewer.HorizontalScrollBarVisibility="Auto"
+                 ScrollViewer.VerticalScrollBarVisibility="Disabled"
+                 VirtualizingPanel.IsVirtualizing="True"
+                 VirtualizingPanel.VirtualizationMode="Recycling"
+                 VirtualizingPanel.ScrollUnit="Pixel"
+                 VirtualizingPanel.CacheLength="0.5,0.5"
+                 VirtualizingPanel.CacheLengthUnit="Page">
+            <ListBox.ItemContainerStyle>
+                <Style TargetType="ListBoxItem">
+                    <Setter Property="Padding" Value="0" />
+                    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                    <Setter Property="Template">
+                        <Setter.Value>
+                            <ControlTemplate TargetType="ListBoxItem">
+                                <ContentPresenter />
+                            </ControlTemplate>
+                        </Setter.Value>
+                    </Setter>
+                </Style>
+            </ListBox.ItemContainerStyle>
+            <ListBox.ItemsPanel>
+                <ItemsPanelTemplate>
+                    <VirtualizingStackPanel Orientation="Horizontal" />
+                </ItemsPanelTemplate>
+            </ListBox.ItemsPanel>
+            <ListBox.ItemTemplate>
                     <DataTemplate>
-                        <oldinstanceform:OldInstanceForm Margin="0,0,10,0" MinWidth="220"
+                        <oldinstanceform:OldInstanceForm Margin="0,0,10,0" Width="240"
                                                          IsCompact="True" StretchToAvailableWidth="True" CanBeDeleted="True"
                                                          FavoriteCommand="{Binding Data.ToggleFavoriteCommand, Source={StaticResource LibraryProxy}}"
                                                          LogoButtonCommand="{Binding Data.OpenInstanceProfileMenuCommand, Source={StaticResource LibraryProxy}}"
                                                          LogoButtonCommandParameter="{Binding}"
                                                          OpenAddonsPageCommand="{Binding Data.OpenAddonsPageCommand, Source={StaticResource LibraryProxy}}" />
                     </DataTemplate>
-                </ItemsControl.ItemTemplate>
-            </ItemsControl>
-        </ScrollViewer>
+            </ListBox.ItemTemplate>
+        </ListBox>
     </StackPanel>
 </UserControl>

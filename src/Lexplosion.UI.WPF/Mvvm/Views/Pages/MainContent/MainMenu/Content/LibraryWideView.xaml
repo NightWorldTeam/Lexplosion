@@ -281,7 +281,7 @@
                                             <MultiDataTrigger>
                                                 <MultiDataTrigger.Conditions>
                                                     <Condition Binding="{Binding Model.IsSelectedGroupDefault}" Value="True" />
-                                                    <Condition Binding="{Binding Model.SearchText, Converter={converters:IsStringNullOrEmptyConverter}}" Value="True" />
+                                                    <Condition Binding="{Binding Model.CanReorderInstances}" Value="True" />
                                                     <Condition Binding="{Binding Model.FavoriteInstances, Converter={converters:IsCollectionEmptyConverter}}" Value="False" />
                                                 </MultiDataTrigger.Conditions>
                                                 <Setter Property="ItemsSource" Value="{StaticResource InstancesWithFavorites}" />
