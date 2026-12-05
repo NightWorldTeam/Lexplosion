@@ -157,17 +157,23 @@ namespace Lexplosion.UI.WPF.Mvvm.Model.Modal
             var dynamicStateHandler = new DynamicStateData<ImportInterruption, InterruptionType>();
             var importData = new ImportData(dynamicStateHandler.GetHandler, OnInstanceCopyResultHandler);
 
+            InstanceClient copy;
             if (IsCopyWithoutChanges)
             {
-                return (_clientsManager.CopyClient(instanceClient, importData), importData);
+                copy = _clientsManager.CopyClient(instanceClient, importData);
             }
             else
             {
-                return (_clientsManager.CopyClient(instanceClient, Version, ClientType, ModloaderVersion, (uncopiedAddons) =>
+                copy = _clientsManager.CopyClient(instanceClient, Version, ClientType, ModloaderVersion, (uncopiedAddons) =>
                 {
                     _appCore.ModalNavigationStore.Open(new InstanceCopyErrorsViewModel(_appCore, instanceClient.Name, uncopiedAddons));
-                }, importData), importData);
+                }, importData);
             }
+
+            if (copy == null)
+                _appCore.MessageService.Warning("InstanceOperationUnavailable", true);
+
+            return (copy, importData);
         }
 
         private void OnInstanceCopyResultHandler(ClientInitResult clientInitResult)

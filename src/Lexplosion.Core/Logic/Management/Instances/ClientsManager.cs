@@ -790,7 +790,7 @@ namespace Lexplosion.Logic.Management.Instances
 			return client;
 		}
 
-		private InstanceClient CopyClient(InstanceClient client, BaseInstanceData newClientData, ImportData importData)
+		private InstanceClient CopyClientCore(InstanceClient client, BaseInstanceData newClientData, ImportData importData)
 		{
 			string name = client.Name + " (Copy)";
 			string id = GenerateInstanceId(name);
@@ -835,6 +835,8 @@ namespace Lexplosion.Logic.Management.Instances
 				}
 				finally
 				{
+					// Исходная сборка больше не используется рабочим потоком.
+					client.EndOperation();
 					SaveInstalledInstancesList();
 					newClient.State = StateType.Default;
 					importData.ResultHandler(new ClientInitResult(result));
@@ -846,17 +848,44 @@ namespace Lexplosion.Logic.Management.Instances
 
 		public InstanceClient CopyClient(InstanceClient client, ImportData importData)
 		{
-			return CopyClient(client, null, importData);
+			if (!client.TryBeginOperation())
+				return null;
+
+			try
+			{
+				return CopyClientCore(client, null, importData);
+			}
+			catch
+			{
+				client.EndOperation();
+				throw;
+			}
 		}
 
 		public InstanceClient CopyClient(InstanceClient client, MinecraftVersion gameVersion, ClientType clientType, string modloaderVersion, Action<List<InstanceAddon>> getUncopiedAddons, ImportData importData)
+		{
+			if (!client.TryBeginOperation())
+				return null;
+
+			try
+			{
+				return CopyClientCore(client, gameVersion, clientType, modloaderVersion, getUncopiedAddons, importData);
+			}
+			catch
+			{
+				client.EndOperation();
+				throw;
+			}
+		}
+
+		private InstanceClient CopyClientCore(InstanceClient client, MinecraftVersion gameVersion, ClientType clientType, string modloaderVersion, Action<List<InstanceAddon>> getUncopiedAddons, ImportData importData)
 		{
 			BaseInstanceData baseData = client.GetBaseData;
 
 			if (baseData.Modloader == clientType && baseData.GameVersion == gameVersion)
 			{
 				baseData.ModloaderVersion = modloaderVersion;
-				return CopyClient(client, baseData, importData);
+				return CopyClientCore(client, baseData, importData);
 			}
 
 			string name = client.Name + " (Copy)";
@@ -949,6 +978,8 @@ namespace Lexplosion.Logic.Management.Instances
 				}
 				finally
 				{
+					// Исходная сборка больше не используется рабочим потоком.
+					client.EndOperation();
 					SaveInstalledInstancesList();
 					newClient.State = StateType.Default;
 					importData.ResultHandler(new ClientInitResult(initRes));

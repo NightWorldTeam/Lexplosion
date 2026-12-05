@@ -357,6 +357,30 @@ namespace Lexplosion.Tests
             Assert.That(File.ReadAllText(path), Is.EqualTo(recovered));
         }
 
+        [TestCase(false)]
+        [TestCase(true)]
+        public void CopyRejectsBusySourceBeforeCreatingDestination(bool changeVersion)
+        {
+            var client = new InstanceClient(new LocalSource(null), null, () => { }, null, "source");
+            client.CreatedLocally = true;
+            Assert.That(client.TryBeginOperation(), Is.True);
+
+            try
+            {
+                var import = new Lexplosion.Logic.Management.Import.ImportData(null, _ => { });
+                var copy = changeVersion
+                    ? _clients.CopyClient(client, null, ClientType.Vanilla, null, null, import)
+                    : _clients.CopyClient(client, import);
+
+                Assert.That(copy, Is.Null);
+                Assert.That(_clients.LibrarySize, Is.Zero);
+            }
+            finally
+            {
+                client.EndOperation();
+            }
+        }
+
         [Test]
         public void InstanceCopyReportsLockedSourceFile()
         {
