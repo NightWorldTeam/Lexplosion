@@ -3,6 +3,7 @@ using Lexplosion.UI.WPF.Core.Objects;
 using Lexplosion.UI.WPF.Core.Services;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.Collections.Specialized;
 using System.ComponentModel;
 using System.Windows;
 using System.Windows.Media;
@@ -54,6 +55,21 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.MainContent.Content.GeneralSettings
         public IEnumerable<Theme> Themes { get => _themeService.Themes; }
         public ICollectionView BuiltInThemes { get; }
         public ReadOnlyObservableCollection<Theme> FavoriteThemes => _themeService.FavoriteThemes;
+
+        public bool CanCollapseFavoriteThemes => FavoriteThemes.Count >= 9;
+
+        private bool _favoriteThemesExpanded = true;
+        public bool FavoriteThemesExpanded
+        {
+            get => !CanCollapseFavoriteThemes || _favoriteThemesExpanded; set
+            {
+                if (CanCollapseFavoriteThemes && _favoriteThemesExpanded != value)
+                {
+                    _favoriteThemesExpanded = value;
+                    OnPropertyChanged();
+                }
+            }
+        }
 
         private RelayCommand _openThemeManagerCommand;
         public ICommand OpenThemeManagerCommand => RelayCommand.GetCommand(ref _openThemeManagerCommand, OpenThemeManager, _ => !_themeService.IsPreviewActive);
@@ -268,10 +284,23 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.MainContent.Content.GeneralSettings
             _isCenterWindowAuto = _appCore.Settings.Core.IsCenterWindowAuto;
             _themeService = _appCore.Settings.ThemeService;
             BuiltInThemes = CreateBuiltInThemeView();
+            CollectionChangedEventManager.AddHandler(FavoriteThemes, OnFavoriteThemesChanged);
             PropertyChangedEventManager.AddHandler(_themeService, OnAccentColorChanged, nameof(AppColorThemeService.SelectedActivityColor));
             _isSidebarBannerEnabled = GlobalData.GeneralSettings.DisplayPremiumBanner;
         }
 
+
+        /// <summary>
+        /// Small favorite collections remain expanded even after dropping below the collapse threshold.
+        /// </summary>
+        private void OnFavoriteThemesChanged(object sender, NotifyCollectionChangedEventArgs e)
+        {
+            if (!CanCollapseFavoriteThemes)
+                _favoriteThemesExpanded = true;
+
+            OnPropertyChanged(nameof(CanCollapseFavoriteThemes));
+            OnPropertyChanged(nameof(FavoriteThemesExpanded));
+        }
 
         private void OnAccentColorChanged(object sender, PropertyChangedEventArgs e)
         {
