@@ -5,7 +5,7 @@ namespace Lexplosion.UI.WPF.TrayMenu
 {
     public abstract class TrayComponentBase : ObservableObject, IComparable
     {
-        public readonly int Id;
+        public int Id { get; }
 
         private bool _isEnabled;
         public bool IsEnabled

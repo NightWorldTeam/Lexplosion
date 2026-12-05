@@ -1199,4 +1199,12 @@
     <s:String x:Key="ThemeColorOffline">Offline</s:String>
     <s:String x:Key="ThemeColorDoNotDisturb">Do not disturb</s:String>
     <s:String x:Key="ThemeCopySuffix">copy</s:String>
+    <s:String x:Key="TrayOpenLauncherFolder">Open launcher folder</s:String>
+    <s:String x:Key="TrayOpenLauncherFolderFailed">Unable to open launcher folder</s:String>
+    <s:String x:Key="TrayOpenInstanceFolder">Open instance folder</s:String>
+    <s:String x:Key="TrayServerUnknown">NightWorld server status unknown</s:String>
+    <s:String x:Key="TrayServerOnline">NightWorld servers available</s:String>
+    <s:String x:Key="TrayServerOffline">NightWorld servers unavailable</s:String>
+    <s:String x:Key="TrayDownloadsTitle">Downloads</s:String>
+    <s:String x:Key="TrayDownloadsActive">Downloads in progress</s:String>
 </ResourceDictionary>

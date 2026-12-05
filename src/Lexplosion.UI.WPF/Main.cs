@@ -15,6 +15,7 @@ using Lexplosion.UI.WPF.Mvvm.ViewModels.Authorization;
 using Lexplosion.UI.WPF.Mvvm.Views.Windows;
 using Lexplosion.UI.WPF.Properties;
 using Lexplosion.UI.WPF.Core.Threading;
+using Lexplosion.UI.WPF.TrayMenu;
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -24,10 +25,14 @@ using System.IO;
 using System.IO.Compression;
 using System.Linq;
 using System.Reflection;
+using System.Runtime.InteropServices;
 using System.Threading;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Interop;
 using System.Windows.Input;
+using System.Windows.Media.Animation;
 
 #if DEBUG
 using Lexplosion.QA;
@@ -59,10 +64,12 @@ namespace Lexplosion.UI.WPF
         private static double _splashWindowLeft;
         private static double _splashWindowTop;
         private static TaskbarIcon _nofityIcon;
+        private static LaunchGame _activeGameManager;
 
         public static HeaderState HeaderState;
         public static event Action TrayMenuElementClicked;
         public static event Action TrayContextMenuOpened;
+        internal static bool IsTrayMenuOpen => _nofityIcon?.ContextMenu?.IsOpen == true;
 
 #if DEBUG
         private static UiStallMonitor _uiStallMonitor;
@@ -299,8 +306,6 @@ namespace Lexplosion.UI.WPF
 
             var discordClient = InitDiscordApp();
 
-            LaunchGame _activeGameManager = null;
-
             LaunchGame.OnGameProcessStarted += (LaunchGame gameManager) =>
             {
                 _activeGameManager = gameManager;
@@ -387,18 +392,63 @@ namespace Lexplosion.UI.WPF
                 });
 
                 _nofityIcon = (TaskbarIcon)App.Current.FindResource("NofityIcon");
-                _nofityIcon.TrayContextMenuOpen += _nofityIcon_TrayContextMenuOpen;
+                _nofityIcon.PreviewTrayContextMenuOpen += OnPreviewTrayContextMenuOpen;
 
                 SetMainWindow(true);
             });
         }
 
-        private static void _nofityIcon_TrayContextMenuOpen(object sender, RoutedEventArgs e)
+        /// <summary>
+        /// Opens the tray menu using WPF mouse placement instead of the absolute
+        /// coordinates supplied by the notification icon library.
+        /// </summary>
+        private static void OnPreviewTrayContextMenuOpen(object sender, RoutedEventArgs e)
         {
-            // Обновляем элементы меню, так как ContextMenu находится в другом визуальном дереве
-            // и через DynamicResource обновление просто не сделать
+            e.Handled = true;
+
+            var menu = _nofityIcon.ContextMenu;
+            if (menu == null)
+                return;
+
+            var anchor = TrayMenuPlacement.GetAnchor(_nofityIcon);
             TrayContextMenuOpened?.Invoke();
+
+            menu.UpdateDefaultStyle();
+            menu.PlacementTarget = null;
+            menu.Placement = PlacementMode.MousePoint;
+            menu.PlacementRectangle = Rect.Empty;
+            menu.HorizontalOffset = 0;
+            menu.VerticalOffset = 0;
+            TrayMenuPlacement.SetPointerGeometry(menu, null);
+            menu.BeginAnimation(UIElement.OpacityProperty, null);
+            menu.Opacity = SystemParameters.ClientAreaAnimation ? 0 : 1;
+            menu.IsOpen = true;
+            menu.UpdateLayout();
+            TrayMenuPlacement.TrackSize(menu, anchor);
+            TrayMenuPlacement.Position(menu, anchor);
+
+            if (SystemParameters.ClientAreaAnimation)
+            {
+                menu.Opacity = 1;
+                menu.BeginAnimation(UIElement.OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(150))
+                {
+                    EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseOut },
+                    FillBehavior = FillBehavior.Stop
+                });
+            }
+
+            // The popup must receive foreground activation for outside clicks and Escape.
+            if (PresentationSource.FromVisual(menu) is HwndSource source)
+            {
+                SetForegroundWindow(source.Handle);
+            }
+
+            menu.Focus();
         }
+
+        [DllImport("user32.dll")]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static extern bool SetForegroundWindow(IntPtr window);
 
         private static void InitializedAccountSystem()
         {
@@ -453,6 +503,18 @@ namespace Lexplosion.UI.WPF
 
                 _nofityIcon.Dispose();
             });
+        }
+
+        /// <summary>
+        /// Открывает консоль текущего игрового процесса из меню трея.
+        /// </summary>
+        internal static void ShowGameConsole()
+        {
+            var gameManager = _activeGameManager;
+            if (gameManager != null)
+            {
+                ConsoleWindow.SetWindow(_appCore, gameManager);
+            }
         }
 
         public static void ShowMainWindow()

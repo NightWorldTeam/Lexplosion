@@ -14,6 +14,8 @@ using Lexplosion.UI.WPF.Mvvm.ViewModels.Modal;
 using Lexplosion.UI.WPF.Mvvm.ViewModels.Modal.InstanceTransfer;
 using System;
 using System.Collections.Generic;
+using System.ComponentModel;
+using System.Linq;
 using static Lexplosion.Logic.Management.Import.ImportInterruption;
 
 namespace Lexplosion.UI.WPF.Mvvm.Models
@@ -36,6 +38,8 @@ namespace Lexplosion.UI.WPF.Mvvm.Models
 
         #region Properties
 
+
+        internal event Action TrayInstancesChanged;
 
         public InstanceModelBase RunningGame { get; private set; }
         private HashSet<object> ExportingInstances { get; } = new HashSet<object>();
@@ -154,6 +158,12 @@ namespace Lexplosion.UI.WPF.Mvvm.Models
         public void AddInstanceModelByInstanceClient(InstanceModelBase instanceModel)
         {
             _instanceModelByInstanceClient.Add(instanceModel.InstanceClient, instanceModel);
+            instanceModel.PropertyChanged += OnTrayInstancePropertyChanged;
+
+            if (instanceModel.State != StateType.Default || instanceModel.IsShareDownloading)
+            {
+                TrayInstancesChanged?.Invoke();
+            }
         }
 
         /// <summary>
@@ -208,6 +218,41 @@ namespace Lexplosion.UI.WPF.Mvvm.Models
             };
 
             _appCore.ModalNavigationStore.Open(leftmenu);
+        }
+
+        /// <summary>
+        /// Notifies tray consumers only about changes affecting active instance membership.
+        /// Progress values are already bound directly to the instance model.
+        /// </summary>
+        private void OnTrayInstancePropertyChanged(object sender, PropertyChangedEventArgs e)
+        {
+            if (e.PropertyName == nameof(InstanceModelBase.State) ||
+                e.PropertyName == nameof(InstanceModelBase.IsShareDownloading))
+            {
+                TrayInstancesChanged?.Invoke();
+            }
+        }
+
+        /// <summary>
+        /// Ищет запущенную сборку среди всех известных моделей, включая скрытые текущей группой библиотеки.
+        /// </summary>
+        internal InstanceModelBase FindRunningGame()
+        {
+            return _instanceModelByInstanceClient.Values.FirstOrDefault(instance => instance.InstanceClient.State == StateType.GameRunning);
+        }
+
+        /// <summary>
+        /// Returns active downloads regardless of the selected library group.
+        /// </summary>
+        internal InstanceModelBase[] FindDownloadingGames()
+        {
+            return _instanceModelByInstanceClient.Values.Where(instance =>
+                instance.State == StateType.DownloadPrepare ||
+                instance.State == StateType.DownloadClient ||
+                instance.State == StateType.DownloadJava ||
+                instance.State == StateType.DownloadInCancellation ||
+                instance.State == StateType.Launching ||
+                instance.IsShareDownloading).ToArray();
         }
 
         public void SetRunningGame(InstanceModelBase instanceModelBase)

@@ -903,4 +903,12 @@
     <s:String x:Key="ThemeColorOffline">Offline</s:String>
     <s:String x:Key="ThemeColorDoNotDisturb">Nicht stören</s:String>
     <s:String x:Key="ThemeCopySuffix">Kopie</s:String>
+    <s:String x:Key="TrayOpenLauncherFolder">Launcher-Ordner öffnen</s:String>
+    <s:String x:Key="TrayOpenLauncherFolderFailed">Launcher-Ordner konnte nicht geöffnet werden</s:String>
+    <s:String x:Key="TrayOpenInstanceFolder">Instanzordner öffnen</s:String>
+    <s:String x:Key="TrayServerUnknown">NightWorld-Serverstatus unbekannt</s:String>
+    <s:String x:Key="TrayServerOnline">NightWorld-Server verfügbar</s:String>
+    <s:String x:Key="TrayServerOffline">NightWorld-Server nicht verfügbar</s:String>
+    <s:String x:Key="TrayDownloadsTitle">Downloads</s:String>
+    <s:String x:Key="TrayDownloadsActive">Downloads laufen</s:String>
 </ResourceDictionary>

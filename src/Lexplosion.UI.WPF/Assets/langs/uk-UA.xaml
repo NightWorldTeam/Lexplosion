@@ -904,4 +904,12 @@
     <s:String x:Key="ThemeColorOffline">Поза мережею</s:String>
     <s:String x:Key="ThemeColorDoNotDisturb">Не турбувати</s:String>
     <s:String x:Key="ThemeCopySuffix">копія</s:String>
+    <s:String x:Key="TrayOpenLauncherFolder">Відкрити папку лаунчера</s:String>
+    <s:String x:Key="TrayOpenLauncherFolderFailed">Не вдалося відкрити папку лаунчера</s:String>
+    <s:String x:Key="TrayOpenInstanceFolder">Відкрити папку збірки</s:String>
+    <s:String x:Key="TrayServerUnknown">Стан серверів NightWorld невідомий</s:String>
+    <s:String x:Key="TrayServerOnline">Сервери NightWorld доступні</s:String>
+    <s:String x:Key="TrayServerOffline">Сервери NightWorld недоступні</s:String>
+    <s:String x:Key="TrayDownloadsTitle">Завантаження</s:String>
+    <s:String x:Key="TrayDownloadsActive">Триває завантаження</s:String>
 </ResourceDictionary>
