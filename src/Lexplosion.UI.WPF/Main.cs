@@ -15,6 +15,7 @@ using Lexplosion.UI.WPF.Mvvm.ViewModels.Authorization;
 using Lexplosion.UI.WPF.Mvvm.Views.Windows;
 using Lexplosion.UI.WPF.Properties;
 using Lexplosion.UI.WPF.Core.Threading;
+using Lexplosion.UI.WPF.TrayMenu;
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -24,9 +25,12 @@ using System.IO;
 using System.IO.Compression;
 using System.Linq;
 using System.Reflection;
+using System.Runtime.InteropServices;
 using System.Threading;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Interop;
 using System.Windows.Input;
 
 #if DEBUG
@@ -387,18 +391,50 @@ namespace Lexplosion.UI.WPF
                 });
 
                 _nofityIcon = (TaskbarIcon)App.Current.FindResource("NofityIcon");
-                _nofityIcon.TrayContextMenuOpen += _nofityIcon_TrayContextMenuOpen;
+                _nofityIcon.PreviewTrayContextMenuOpen += OnPreviewTrayContextMenuOpen;
 
                 SetMainWindow(true);
             });
         }
 
-        private static void _nofityIcon_TrayContextMenuOpen(object sender, RoutedEventArgs e)
+        /// <summary>
+        /// Opens the tray menu using WPF mouse placement instead of the absolute
+        /// coordinates supplied by the notification icon library.
+        /// </summary>
+        private static void OnPreviewTrayContextMenuOpen(object sender, RoutedEventArgs e)
         {
-            // Обновляем элементы меню, так как ContextMenu находится в другом визуальном дереве
-            // и через DynamicResource обновление просто не сделать
+            e.Handled = true;
+
+            var menu = _nofityIcon.ContextMenu;
+            if (menu == null)
+                return;
+
+            var anchor = TrayMenuPlacement.GetAnchor(_nofityIcon);
             TrayContextMenuOpened?.Invoke();
+
+            menu.UpdateDefaultStyle();
+            menu.PlacementTarget = null;
+            menu.Placement = PlacementMode.MousePoint;
+            menu.PlacementRectangle = Rect.Empty;
+            menu.HorizontalOffset = 0;
+            menu.VerticalOffset = 0;
+            TrayMenuPlacement.SetPointerGeometry(menu, null);
+            menu.IsOpen = true;
+            menu.UpdateLayout();
+            TrayMenuPlacement.Position(menu, anchor);
+
+            // The popup must receive foreground activation for outside clicks and Escape.
+            if (PresentationSource.FromVisual(menu) is HwndSource source)
+            {
+                SetForegroundWindow(source.Handle);
+            }
+
+            menu.Focus();
         }
+
+        [DllImport("user32.dll")]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static extern bool SetForegroundWindow(IntPtr window);
 
         private static void InitializedAccountSystem()
         {
