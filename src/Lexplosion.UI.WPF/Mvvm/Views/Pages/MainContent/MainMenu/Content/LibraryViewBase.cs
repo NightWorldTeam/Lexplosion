@@ -13,6 +13,7 @@ using System.Windows.Media;
 using System.Collections.Specialized;
 using System.ComponentModel;
 using Lexplosion.UI.WPF.Core;
+using Lexplosion.UI.WPF.Core.Animations;
 
 namespace Lexplosion.UI.WPF.Mvvm.Views.Pages.MainContent.MainMenu
 {
@@ -38,6 +39,7 @@ namespace Lexplosion.UI.WPF.Mvvm.Views.Pages.MainContent.MainMenu
         private LibraryDragPreview? _dragPreview;
         private RadioButton? _groupDropTarget;
         private bool _dragCancelledByEscape;
+        private DisintegrationEffect? _deletionEffect;
 
         /// <summary>
         /// Connects the named parts of either library presentation to the shared behavior.
@@ -81,9 +83,11 @@ namespace Lexplosion.UI.WPF.Mvvm.Views.Pages.MainContent.MainMenu
                 return;
 
             InvalidateDrag();
+            ClearDeletionEffect();
 
             if (_viewModel != null)
             {
+                InstanceModelBase.GlobalDeletedEvent -= OnInstanceDeleted;
                 _viewModel.InstanceProfileOpened -= OnInstanceProfileOpened;
                 _viewModel.Model.PropertyChanged -= OnModelPropertyChanged;
             }
@@ -96,6 +100,7 @@ namespace Lexplosion.UI.WPF.Mvvm.Views.Pages.MainContent.MainMenu
 
             if (_viewModel != null)
             {
+                InstanceModelBase.GlobalDeletedEvent += OnInstanceDeleted;
                 _viewModel.InstanceProfileOpened += OnInstanceProfileOpened;
                 _viewModel.Model.PropertyChanged += OnModelPropertyChanged;
             }
@@ -109,6 +114,7 @@ namespace Lexplosion.UI.WPF.Mvvm.Views.Pages.MainContent.MainMenu
             if (e.PropertyName == nameof(_viewModel.Model.SelectedGroup))
             {
                 InvalidateDrag();
+                ClearDeletionEffect();
                 posIndex = 0;
                 if (_observedInstances != null)
                     _observedInstances.CollectionChanged -= OnInstanceListChanged;
@@ -126,6 +132,7 @@ namespace Lexplosion.UI.WPF.Mvvm.Views.Pages.MainContent.MainMenu
             if (!IsVisible)
             {
                 InvalidateDrag();
+                ClearDeletionEffect();
             }
 
             if (!IsLoaded || !IsVisible || (_scrollRestored && _viewModel?.IsScrollToEnd != true))
@@ -136,6 +143,39 @@ namespace Lexplosion.UI.WPF.Mvvm.Views.Pages.MainContent.MainMenu
                 if (IsLoaded && IsVisible)
                     OnInstanceListLoaded(_instanceList, null);
             }), DispatcherPriority.Background);
+        }
+
+        private void OnInstanceDeleted(InstanceModelBase instance)
+        {
+            if (!Dispatcher.CheckAccess())
+            {
+                Dispatcher.Invoke(() => OnInstanceDeleted(instance));
+                return;
+            }
+
+            if (!IsLoaded || !IsVisible || !AnimationPreferences.Enabled || _isDragging)
+                return;
+
+            if (_instanceList.ItemContainerGenerator.ContainerFromItem(instance) is not ListBoxItem card)
+                return;
+
+            var viewport = _instanceList.FindVisualDescendant<ScrollViewer>();
+            if (viewport == null || !viewport.IsAncestorOf(card))
+                return;
+
+            var bounds = new Rect(card.TranslatePoint(new Point(), viewport), card.RenderSize);
+            if (!new Rect(viewport.RenderSize).IntersectsWith(bounds))
+                return;
+
+            ClearDeletionEffect();
+            _deletionEffect = DisintegrationEffect.TryStart(card, viewport, ClearDeletionEffect);
+        }
+
+        private void ClearDeletionEffect()
+        {
+            var effect = _deletionEffect;
+            _deletionEffect = null;
+            effect?.Dispose();
         }
 
         private void OnInstanceProfileOpened(InstanceModelBase model)
