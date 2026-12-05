@@ -87,7 +87,7 @@ namespace Lexplosion.UI.WPF.Mvvm.Views.Pages.MainContent.MainMenu
 
             if (_viewModel != null)
             {
-                InstanceModelBase.GlobalDeletedEvent -= OnInstanceDeleted;
+                InstanceModelBase.GlobalDeletingEvent -= OnInstanceDeleting;
                 _viewModel.InstanceProfileOpened -= OnInstanceProfileOpened;
                 _viewModel.Model.PropertyChanged -= OnModelPropertyChanged;
             }
@@ -100,7 +100,7 @@ namespace Lexplosion.UI.WPF.Mvvm.Views.Pages.MainContent.MainMenu
 
             if (_viewModel != null)
             {
-                InstanceModelBase.GlobalDeletedEvent += OnInstanceDeleted;
+                InstanceModelBase.GlobalDeletingEvent += OnInstanceDeleting;
                 _viewModel.InstanceProfileOpened += OnInstanceProfileOpened;
                 _viewModel.Model.PropertyChanged += OnModelPropertyChanged;
             }
@@ -148,11 +148,11 @@ namespace Lexplosion.UI.WPF.Mvvm.Views.Pages.MainContent.MainMenu
             }), DispatcherPriority.Background);
         }
 
-        private void OnInstanceDeleted(InstanceModelBase instance)
+        private void OnInstanceDeleting(InstanceModelBase instance)
         {
             if (!Dispatcher.CheckAccess())
             {
-                Dispatcher.Invoke(() => OnInstanceDeleted(instance));
+                Dispatcher.Invoke(() => OnInstanceDeleting(instance));
                 return;
             }
 
@@ -171,7 +171,17 @@ namespace Lexplosion.UI.WPF.Mvvm.Views.Pages.MainContent.MainMenu
                 return;
 
             ClearDeletionEffect();
-            _deletionEffect = DisintegrationEffect.TryStart(card, viewport, ClearDeletionEffect);
+            var effect = DisintegrationEffect.TryStart(card, viewport);
+            if (effect == null)
+                return;
+
+            _deletionEffect = effect;
+            instance.DeletionAnimation = effect.Completion;
+            instance.DeletionAnimationCleanup = () =>
+            {
+                if (ReferenceEquals(_deletionEffect, effect))
+                    ClearDeletionEffect();
+            };
         }
 
         private void ClearDeletionEffect()

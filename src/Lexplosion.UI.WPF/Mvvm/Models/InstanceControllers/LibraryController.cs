@@ -9,7 +9,7 @@ using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
 using System.Runtime.CompilerServices;
-using System.Threading;
+using System.Threading.Tasks;
 using System.Windows.Threading;
 
 namespace Lexplosion.UI.WPF.Mvvm.Models.InstanceControllers
@@ -185,20 +185,36 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.InstanceControllers
 
         public void Remove(InstanceModelBase instanceModelBase)
         {
-            var group = SelectedGroup;
-            Runtime.TaskRun(() =>
+            _ = RemoveAfterAnimationAsync(instanceModelBase, SelectedGroup);
+        }
+
+        /// <summary>
+        /// Keeps the card in the collection until its deletion effect has finished.
+        /// The existing minimum delay allows the core to update group membership.
+        /// </summary>
+        private async Task RemoveAfterAnimationAsync(InstanceModelBase instance, InstancesGroup group)
+        {
+            var cleanup = instance.DeletionAnimationCleanup;
+            await Task.WhenAll(Task.Delay(320), instance.DeletionAnimation).ConfigureAwait(false);
+
+            _appCore.UiDispatcher.Invoke(() =>
             {
-                // задержка, чтобы успела анимация проиграть, так или иначе сборка удалена, далее только "визуальная часть".
-                Thread.Sleep(320);
-                _appCore.UiDispatcher.Invoke(() =>
+                try
                 {
                     if (ReferenceEquals(SelectedGroup, group) &&
-                        (group == null || !group.Clients.Contains(instanceModelBase.InstanceClient)) &&
-                        _instances.Contains(instanceModelBase))
+                        (group == null || !group.Clients.Contains(instance.InstanceClient)) &&
+                        _instances.Contains(instance))
                     {
-                        _instances.Remove(instanceModelBase);
+                        _instances.Remove(instance);
                     }
-                });
+                }
+                finally
+                {
+                    if (ReferenceEquals(instance.DeletionAnimationCleanup, cleanup))
+                        instance.DeletionAnimationCleanup = null;
+
+                    cleanup?.Invoke();
+                }
             });
         }
 

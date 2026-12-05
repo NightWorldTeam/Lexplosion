@@ -1,11 +1,13 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Documents;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Media.Imaging;
+using System.Windows.Threading;
 
 namespace Lexplosion.UI.WPF.Core.Animations;
 
@@ -17,6 +19,7 @@ internal sealed class DisintegrationEffect : Adorner, IDisposable
 {
     private const double Duration = 1.45;
     private const double DissolveSweep = 0.65;
+    private const double CollapseDuration = 0.12;
     private const int MaximumParticles = 800;
     private readonly AdornerLayer _layer;
     private readonly FrameworkElement _source;
@@ -27,15 +30,27 @@ internal sealed class DisintegrationEffect : Adorner, IDisposable
     private double _lastParticleDelay;
     private TimeSpan? _lastRenderingTime;
     private readonly Stopwatch _clock = new();
-    private readonly Action _completed;
+    private readonly TaskCompletionSource<bool> _completion = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private readonly DispatcherTimer _completionFallback;
     private bool _sourceHidden;
+    private bool _collapsing;
     private bool _disposed;
 
-    private DisintegrationEffect(FrameworkElement source, FrameworkElement viewport, AdornerLayer layer, BitmapSource bitmap, Action completed) : base(viewport)
+    /// <summary>
+    /// Completes after the particles disappear and the invisible row collapses, or on cancellation.
+    /// The source remains hidden until its owner removes the row and disposes the effect.
+    /// </summary>
+    public Task Completion => _completion.Task;
+
+    private DisintegrationEffect(FrameworkElement source, FrameworkElement viewport, AdornerLayer layer, BitmapSource bitmap) : base(viewport)
     {
         _layer = layer;
         _source = source;
-        _completed = completed;
+        _completionFallback = new DispatcherTimer(DispatcherPriority.Background, Dispatcher)
+        {
+            Interval = TimeSpan.FromSeconds(Duration)
+        };
+        _completionFallback.Tick += OnCompletionFallback;
 
         IsHitTestVisible = false;
         ClipToBounds = true;
@@ -51,7 +66,7 @@ internal sealed class DisintegrationEffect : Adorner, IDisposable
     /// Captures only a realized card and uses a bounded bitmap resolution.
     /// If no adorner or usable image is available, normal deletion is unchanged.
     /// </summary>
-    public static DisintegrationEffect? TryStart(FrameworkElement source, FrameworkElement viewport, Action completed)
+    public static DisintegrationEffect? TryStart(FrameworkElement source, FrameworkElement viewport)
     {
         var layer = AdornerLayer.GetAdornerLayer(viewport);
         var size = source.RenderSize;
@@ -73,7 +88,7 @@ internal sealed class DisintegrationEffect : Adorner, IDisposable
         bitmap.Render(visual);
         bitmap.Freeze();
 
-        var effect = new DisintegrationEffect(source, viewport, layer, bitmap, completed);
+        var effect = new DisintegrationEffect(source, viewport, layer, bitmap);
         layer.Add(effect);
         using (var context = effect._drawing.RenderOpen())
         {
@@ -81,6 +96,7 @@ internal sealed class DisintegrationEffect : Adorner, IDisposable
         }
         effect.HideSource();
         effect._clock.Start();
+        effect._completionFallback.Start();
         CompositionTarget.Rendering += effect.OnRendering;
         return effect;
     }
@@ -134,12 +150,12 @@ internal sealed class DisintegrationEffect : Adorner, IDisposable
 
     private void OnSourceRecycled(object sender, DependencyPropertyChangedEventArgs e)
     {
-        RestoreSource();
+        Dispose();
     }
 
     private void OnSourceUnloaded(object sender, RoutedEventArgs e)
     {
-        RestoreSource();
+        Dispose();
     }
 
     private void RestoreSource()
@@ -150,12 +166,15 @@ internal sealed class DisintegrationEffect : Adorner, IDisposable
         _sourceHidden = false;
         _source.DataContextChanged -= OnSourceRecycled;
         _source.Unloaded -= OnSourceUnloaded;
+        if (_collapsing)
+            _source.BeginAnimation(HeightProperty, null);
+
         _source.BeginAnimation(OpacityProperty, null);
     }
 
     private void OnRendering(object? sender, EventArgs e)
     {
-        if (_disposed)
+        if (_disposed || _collapsing)
             return;
 
         // WPF can raise Rendering multiple times for the same frame.
@@ -170,12 +189,58 @@ internal sealed class DisintegrationEffect : Adorner, IDisposable
         double elapsed = _clock.Elapsed.TotalSeconds;
         if (elapsed >= Duration)
         {
-            Dispose();
-            _completed();
+            Finish();
             return;
         }
 
         Draw(elapsed);
+    }
+
+    private void OnCompletionFallback(object sender, EventArgs e)
+    {
+        if (_collapsing)
+            CompleteCollapse();
+        else
+            Finish();
+    }
+
+    /// <summary>
+    /// Ends particle rendering before changing the row's layout.
+    /// </summary>
+    private void Finish()
+    {
+        if (_disposed || _collapsing)
+            return;
+
+        _collapsing = true;
+        CompositionTarget.Rendering -= OnRendering;
+        _clock.Stop();
+        _completionFallback.Stop();
+        _layer.Remove(this);
+        using (_drawing.RenderOpen())
+        {
+        }
+
+        _particles.Clear();
+
+        var collapse = new DoubleAnimation(_source.ActualHeight, 0, TimeSpan.FromSeconds(CollapseDuration))
+        {
+            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
+        };
+        collapse.Completed += (sender, args) => CompleteCollapse();
+        _source.BeginAnimation(HeightProperty, collapse);
+
+        _completionFallback.Interval = TimeSpan.FromSeconds(CollapseDuration + 0.1);
+        _completionFallback.Start();
+    }
+
+    private void CompleteCollapse()
+    {
+        if (_disposed)
+            return;
+
+        _completionFallback.Stop();
+        _completion.TrySetResult(true);
     }
 
     private void Draw(double elapsed)
@@ -303,14 +368,18 @@ internal sealed class DisintegrationEffect : Adorner, IDisposable
 
         _disposed = true;
         CompositionTarget.Rendering -= OnRendering;
+        _completionFallback.Stop();
+        _completionFallback.Tick -= OnCompletionFallback;
         _clock.Stop();
         RestoreSource();
-        _layer.Remove(this);
+        if (!_collapsing)
+            _layer.Remove(this);
         using (_drawing.RenderOpen())
         {
         }
 
         _particles.Clear();
+        _completion.TrySetResult(true);
     }
 
     private sealed class Particle(Int32Rect pixels, Rect bounds, Vector velocity, double delay, double lifetime, double drift, double phase)

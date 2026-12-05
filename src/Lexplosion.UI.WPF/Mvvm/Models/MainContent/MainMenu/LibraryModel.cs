@@ -154,7 +154,10 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.MainContent
             InstancesCollectionViewSource.CollectionChanged += (sender, args) =>
             {
                 if (args.Action != NotifyCollectionChangedAction.Move)
+                {
+                    UpdateEmptyState();
                     RefreshFavorites();
+                }
             };
             if (_defaultGroup.Clients is INotifyCollectionChanged allClients)
             {
@@ -201,11 +204,6 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.MainContent
 
             InstancesCollectionViewSource.Filter = null;
 
-            if (SelectedGroup != null && SelectedGroup.Clients is INotifyCollectionChanged oldNotifyChangeCollection)
-            {
-                oldNotifyChangeCollection.CollectionChanged -= OnInstancesCollectionChanged;
-            }
-
             _instanceController.SelectGroup(instancesGroup);
 
             FilterPanel = new(_instanceController);
@@ -213,16 +211,10 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.MainContent
             OnPropertyChanged(nameof(FilterPanel));
 
 
-            if (instancesGroup.Clients is INotifyCollectionChanged notifyChangeCollection)
-            {
-                notifyChangeCollection.CollectionChanged += OnInstancesCollectionChanged;
-            }
-
             OnPropertyChanged(nameof(SelectedGroup));
 
             Groups.Source = _instanceController.InstancesGroups;
-            IsEmpty = _instanceController.Instances.Count == 0;
-            OnPropertyChanged(nameof(IsEmpty));
+            UpdateEmptyState();
             OnPropertyChanged(nameof(IsSelectedGroupDefault));
             InstancesCollectionViewSource.Source = _instanceController.Instances;
             OnFilterChanged();
@@ -372,10 +364,16 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.MainContent
 
         #region Private Methods
 
-        private void OnInstancesCollectionChanged(object sender, NotifyCollectionChangedEventArgs e)
+        /// <summary>
+        /// Keeps the last realized row visible until its visual removal completes.
+        /// </summary>
+        private void UpdateEmptyState()
         {
-            IsEmpty = SelectedGroup.Clients.Count == 0;
+            bool isEmpty = _instanceController.Instances.Count == 0;
+            if (IsEmpty == isEmpty)
+                return;
 
+            IsEmpty = isEmpty;
             OnPropertyChanged(nameof(IsEmpty));
         }
 

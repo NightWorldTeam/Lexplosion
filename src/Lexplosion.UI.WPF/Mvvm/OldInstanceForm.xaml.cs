@@ -316,7 +316,10 @@ public partial class OldInstanceForm : UserControl
 
 	private void OnInstanceDeleted(object obj)
 	{
-		PlayDeleteAnimation();
+		// The library effect owns the row's collapse when it is active.
+		if (_model?.DeletionAnimation.IsCompleted != false)
+			PlayDeleteAnimation();
+
 		DetachModelEvent();
 	}
 

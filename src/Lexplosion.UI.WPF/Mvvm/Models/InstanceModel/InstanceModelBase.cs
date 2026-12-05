@@ -44,6 +44,21 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.Mvvm.InstanceModel
         /// Эвент для контроллеров для удаление из библиотеки.
         /// </summary>
         public static event Action<InstanceModelBase> GlobalDeletedEvent;
+
+        /// <summary>
+        /// Allows the visible library to prepare its deletion animation before removal is requested.
+        /// </summary>
+        internal static event Action<InstanceModelBase> GlobalDeletingEvent;
+
+        /// <summary>
+        /// Tracks the visual deletion only; core deletion does not wait for it.
+        /// </summary>
+        internal Task DeletionAnimation { get; set; } = Task.CompletedTask;
+
+        /// <summary>
+        /// Releases the hidden card after its collection entry has been removed.
+        /// </summary>
+        internal Action? DeletionAnimationCleanup { get; set; }
         /// <summary>
         /// Эвент для контроллеров для удаление из группы.
         /// </summary>
@@ -833,6 +848,12 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.Mvvm.InstanceModel
                     _appCore.Resources["YesIWantDeleteInstance"] as string,
                     (obj) =>
                     {
+                        if (!DeletionAnimation.IsCompleted)
+                            return;
+
+                        DeletionAnimation = Task.CompletedTask;
+                        DeletionAnimationCleanup = null;
+                        GlobalDeletingEvent?.Invoke(this);
                         GlobalDeletedEvent?.Invoke(this);
                         Runtime.TaskRun(() => 
                         {
