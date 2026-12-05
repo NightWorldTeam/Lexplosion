@@ -144,7 +144,6 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.Mvvm.InstanceModel
                 return;
 
             _instanceClient.MakeFavorite(!IsFavorite);
-            OnPropertyChanged(nameof(IsFavorite));
         }
         public string WebsiteUrl { get => _instanceClient.WebsiteUrl; }
 
@@ -351,6 +350,7 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.Mvvm.InstanceModel
                 IsShareDownloading = true;
             }
 
+            System.ComponentModel.PropertyChangedEventManager.AddHandler(_instanceClient, OnInstanceFavoriteChanged, nameof(InstanceClient.IsFavorite));
             _instanceClient.NameChanged += OnNameChanged;
             _instanceClient.LogoChanged += OnLogoChanged;
             _instanceClient.DownloadHandler += OnDownloadProgressChanged;
@@ -366,6 +366,17 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.Mvvm.InstanceModel
             var tags = _instanceClient.Categories.ToList() ?? new List<CategoryBase>();
             tags.Insert(0, versionTag);
             Tags = tags;
+        }
+
+        /// <summary>
+        /// Forwards favorite changes from the core to the UI model.
+        /// </summary>
+        private void OnInstanceFavoriteChanged(object sender, System.ComponentModel.PropertyChangedEventArgs e)
+        {
+            if (e.PropertyName == nameof(InstanceClient.IsFavorite))
+            {
+                _appCore.UiDispatcher.Invoke(() => OnPropertyChanged(nameof(IsFavorite)));
+            }
         }
 
         private void OnStateChanged(StateType stageType)
@@ -441,6 +452,7 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.Mvvm.InstanceModel
             DownloadingData = null;
             OnPropertyChanged(nameof(DownloadingData));
             OnPropertyChanged(nameof(IsDownloading));
+            OnPropertyChanged(nameof(IsInstalled));
             DownloadComplited?.Invoke(init, errors, isRun);
             DataChanged?.Invoke();
 

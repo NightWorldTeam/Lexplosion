@@ -231,16 +231,12 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.MainContent
         /// </summary>
         internal void RefreshFavorites()
         {
-            var available = new HashSet<InstanceClient>(_defaultGroup.Clients);
-            var known = FavoriteInstances.Concat(_instanceController.Instances)
-                .Where(instance => available.Contains(instance.InstanceClient))
-                .GroupBy(instance => instance.InstanceClient)
-                .Select(group => group.Last())
+            var clients = _defaultGroup.Clients.ToArray();
+            MigrateLegacyFavorites(clients);
+
+            var favorites = clients.Where(client => client.IsFavorite)
+                .Select(_instanceController.GetOrCreate)
                 .ToArray();
-
-            MigrateLegacyFavorites(known);
-
-            var favorites = known.Where(instance => instance.IsFavorite).ToArray();
 
             if (FavoriteInstances.SequenceEqual(favorites))
                 return;
@@ -253,7 +249,7 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.MainContent
         /// Transfers legacy favorites to instance assets once, retaining IDs
         /// for clients that have not been loaded yet.
         /// </summary>
-        private void MigrateLegacyFavorites(IEnumerable<InstanceModelBase> instances)
+        private void MigrateLegacyFavorites(IEnumerable<InstanceClient> instances)
         {
             var settings = _appCore.Settings;
             var ids = settings?.Core.FavoriteInstanceIds;
@@ -268,7 +264,7 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.MainContent
                     continue;
 
                 if (!instance.IsFavorite)
-                    instance.ToggleFavorite();
+                    instance.MakeFavorite();
 
                 if (instance.IsFavorite)
                     changed |= settings.Core.SetFavoriteInstance(instance.LocalId, false);

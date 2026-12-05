@@ -48,6 +48,11 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.InstanceControllers
         /// <param name="instanceClient">Instance Client</param>
         /// <returns>InstanceModelBase или null</returns>
         public InstanceModelBase? Get(InstanceClient instanceClient);
+
+        /// <summary>
+        /// Resolves a shared model without changing the selected group or its collection.
+        /// </summary>
+        public InstanceModelBase GetOrCreate(InstanceClient instanceClient);
     }
 
     public interface IInstanceController

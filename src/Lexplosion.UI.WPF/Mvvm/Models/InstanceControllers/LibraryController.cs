@@ -241,6 +241,20 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.InstanceControllers
             return _instances.FirstOrDefault(i => i.Equals(instanceClient));
         }
 
+        public InstanceModelBase GetOrCreate(InstanceClient instanceClient)
+        {
+            var instance = _getInstanceModelByInstanceClient(instanceClient);
+            if (instance != null)
+                return instance;
+
+            var group = _groups.FirstOrDefault(item => item.IsDefaultGroup);
+            var args = new InstanceModelArgs(_appCore, instanceClient, _exportFunc, _setRunningGame, group: group, addToLibrary: (ic, data) => Add(ic, data));
+            instance = new InstanceModelBase(args);
+            _addInstanceModel(instance);
+
+            return instance;
+        }
+
         public void GroupItemsChanged(InstanceClient client)
         {
             _appCore.UiDispatcher.Post(() =>
