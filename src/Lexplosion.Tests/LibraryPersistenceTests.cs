@@ -106,6 +106,21 @@ namespace Lexplosion.Tests
         }
 
         [Test]
+        public void ParallelImportsReserveDifferentDirectories()
+        {
+            var generate = typeof(ClientsManager).GetMethod("GenerateInstanceId", BindingFlags.Instance | BindingFlags.NonPublic);
+            var ids = new string[8];
+
+            Parallel.For(0, ids.Length, i =>
+            {
+                ids[i] = (string)generate.Invoke(_clients, new object[] { " Modpack " });
+            });
+
+            Assert.That(ids.Distinct(StringComparer.OrdinalIgnoreCase).Count(), Is.EqualTo(ids.Length));
+            Assert.That(ids.All(id => Directory.Exists(Path.Combine(_root, "instances", id))), Is.True);
+        }
+
+        [Test]
         public void NewLibraryCanSaveRegistry()
         {
             _clients.DefineInstalledInstances();

@@ -502,47 +502,33 @@ namespace Lexplosion.Logic.Management.Instances
 
 			if (ForbiddenIsCharsExists(instanceId))
 			{
-				int j = 0;
-				while (j < instanceId.Length)
+				foreach (char ch in instanceId)
 				{
-					if (ForbiddenIsCharsExists(instanceId[j].ToString()))
-					{
-						instanceId = instanceId.Replace(instanceId[j], '_');
-					}
-					j++;
-				}
-
-				if (_installedInstances.ContainsKey(instanceId) || DirectoryIsExists(_services.DirectoryService.GetInstancePath(instanceId)))
-				{
-					string instanceId_ = instanceId;
-					int i = 0;
-					do
-					{
-						if (i > 0)
-						{
-							instanceId_ = instanceId + " (" + i + ")";
-						}
-						i++;
-					}
-					while (_installedInstances.ContainsKey(instanceId_) || DirectoryIsExists(_services.DirectoryService.GetInstancePath(instanceId_)));
-					instanceId = instanceId_;
+					if (ForbiddenIsCharsExists(ch.ToString()))
+						instanceId = instanceId.Replace(ch, '_');
 				}
 			}
-			else if (_installedInstances.ContainsKey(instanceId) || DirectoryIsExists(_services.DirectoryService.GetInstancePath(instanceId)))
+
+			instanceId = instanceId.Trim().TrimEnd('.', ' ');
+			if (string.IsNullOrWhiteSpace(instanceId))
+				instanceId = "instance";
+
+			lock (_libraryLock)
 			{
-				string instanceId_ = instanceId;
-				int i = 0;
-				do
+				string name = instanceId;
+				int index = 1;
+				while (_installedInstances.Keys.Contains(instanceId, StringComparer.OrdinalIgnoreCase) ||
+					_unloadedInstances.Keys.Contains(instanceId, StringComparer.OrdinalIgnoreCase) ||
+					Directory.Exists(_services.DirectoryService.GetInstancePath(instanceId)) ||
+					Directory.Exists(_services.DirectoryService.DirectoryPath + "/instances-assets/" + instanceId))
 				{
-					instanceId_ = instanceId + " (" + i + ")";
-					i++;
+					instanceId = name + " (" + index++ + ")";
 				}
-				while (_installedInstances.ContainsKey(instanceId_) || DirectoryIsExists(_services.DirectoryService.GetInstancePath(instanceId_)));
 
-				instanceId = instanceId_;
+				// Резервируем папку до выхода из блокировки: параллельный импорт получит другой идентификатор.
+				Directory.CreateDirectory(_services.DirectoryService.GetInstancePath(instanceId));
+				return instanceId;
 			}
-
-			return instanceId.Trim();
 		}
 
 		private void Import(in InstanceClient client, string fileAddr, bool fileAddrIsLocal, ImportData importData)
