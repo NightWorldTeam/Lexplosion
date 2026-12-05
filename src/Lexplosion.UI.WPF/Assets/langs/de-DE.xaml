@@ -860,4 +860,6 @@
     <s:String x:Key="TrayServerUnknown">NightWorld-Serverstatus unbekannt</s:String>
     <s:String x:Key="TrayServerOnline">NightWorld-Server verfügbar</s:String>
     <s:String x:Key="TrayServerOffline">NightWorld-Server nicht verfügbar</s:String>
+    <s:String x:Key="TrayDownloadsTitle">Downloads</s:String>
+    <s:String x:Key="TrayDownloadsActive">Downloads laufen</s:String>
 </ResourceDictionary>

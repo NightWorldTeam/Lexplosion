@@ -6,6 +6,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Interop;
 using System.Windows.Media;
+using System.Windows.Threading;
 using Forms = System.Windows.Forms;
 using NotifyIconData = Hardcodet.Wpf.TaskbarNotification.Interop.NotifyIconData;
 
@@ -67,6 +68,41 @@ public static class TrayMenuPlacement
         }
 
         return new Rect(point, new Size(0, 0));
+    }
+
+    /// <summary>
+    /// Keeps the popup attached to its original icon when its content changes size.
+    /// Subscriptions are scoped to a single opening.
+    /// </summary>
+    internal static void TrackSize(ContextMenu menu, Rect anchor)
+    {
+        DispatcherOperation pending = null;
+
+        SizeChangedEventHandler sizeChanged = (sender, args) =>
+        {
+            if (pending?.Status == DispatcherOperationStatus.Pending)
+                return;
+
+            pending = menu.Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(() =>
+            {
+                pending = null;
+                if (menu.IsOpen)
+                {
+                    Position(menu, anchor);
+                }
+            }));
+        };
+
+        RoutedEventHandler closed = null;
+        closed = (sender, args) =>
+        {
+            menu.SizeChanged -= sizeChanged;
+            menu.Closed -= closed;
+            pending?.Abort();
+        };
+
+        menu.SizeChanged += sizeChanged;
+        menu.Closed += closed;
     }
 
     /// <summary>

@@ -32,6 +32,7 @@ using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Interop;
 using System.Windows.Input;
+using System.Windows.Media.Animation;
 
 #if DEBUG
 using Lexplosion.QA;
@@ -68,6 +69,7 @@ namespace Lexplosion.UI.WPF
         public static HeaderState HeaderState;
         public static event Action TrayMenuElementClicked;
         public static event Action TrayContextMenuOpened;
+        internal static bool IsTrayMenuOpen => _nofityIcon?.ContextMenu?.IsOpen == true;
 
 #if DEBUG
         private static UiStallMonitor _uiStallMonitor;
@@ -418,9 +420,22 @@ namespace Lexplosion.UI.WPF
             menu.HorizontalOffset = 0;
             menu.VerticalOffset = 0;
             TrayMenuPlacement.SetPointerGeometry(menu, null);
+            menu.BeginAnimation(UIElement.OpacityProperty, null);
+            menu.Opacity = SystemParameters.ClientAreaAnimation ? 0 : 1;
             menu.IsOpen = true;
             menu.UpdateLayout();
+            TrayMenuPlacement.TrackSize(menu, anchor);
             TrayMenuPlacement.Position(menu, anchor);
+
+            if (SystemParameters.ClientAreaAnimation)
+            {
+                menu.Opacity = 1;
+                menu.BeginAnimation(UIElement.OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(150))
+                {
+                    EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseOut },
+                    FillBehavior = FillBehavior.Stop
+                });
+            }
 
             // The popup must receive foreground activation for outside clicks and Escape.
             if (PresentationSource.FromVisual(menu) is HwndSource source)

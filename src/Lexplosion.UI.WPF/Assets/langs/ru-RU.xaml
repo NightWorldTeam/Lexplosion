@@ -1156,4 +1156,6 @@
     <s:String x:Key="TrayServerUnknown">Статус серверов NightWorld неизвестен</s:String>
     <s:String x:Key="TrayServerOnline">Серверы NightWorld доступны</s:String>
     <s:String x:Key="TrayServerOffline">Серверы NightWorld недоступны</s:String>
+    <s:String x:Key="TrayDownloadsTitle">Загрузки</s:String>
+    <s:String x:Key="TrayDownloadsActive">В процессе скачивания</s:String>
 </ResourceDictionary>

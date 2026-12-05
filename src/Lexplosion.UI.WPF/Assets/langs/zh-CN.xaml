@@ -534,4 +534,6 @@
     <s:String x:Key="TrayServerUnknown">NightWorld 服务器状态未知</s:String>
     <s:String x:Key="TrayServerOnline">NightWorld 服务器可用</s:String>
     <s:String x:Key="TrayServerOffline">NightWorld 服务器不可用</s:String>
+    <s:String x:Key="TrayDownloadsTitle">下载</s:String>
+    <s:String x:Key="TrayDownloadsActive">正在下载</s:String>
 </ResourceDictionary>

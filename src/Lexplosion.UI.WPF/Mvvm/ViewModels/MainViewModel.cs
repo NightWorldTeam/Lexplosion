@@ -24,6 +24,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Windows.Input;
+using System.Windows.Threading;
 using System.Threading.Tasks;
 
 namespace Lexplosion.UI.WPF.Mvvm.ViewModels
@@ -167,6 +168,7 @@ namespace Lexplosion.UI.WPF.Mvvm.ViewModels
             // и через DynamicResource обновление просто не сделать
             RuntimeApp.TrayContextMenuOpened += InitTrayComponents;
             RuntimeApp.TrayContextMenuOpened += RefreshTrayServerStatus;
+            Model.TrayInstancesChanged += OnTrayInstancesChanged;
 
             //ModalNavigationStore.Open(new ErrorViewerViewModel(["test/test.org not found", "test-pc/test-pc.org not found"]));
         }
@@ -258,11 +260,74 @@ namespace Lexplosion.UI.WPF.Mvvm.ViewModels
         {
             App.Current.Dispatcher.Invoke(() =>
             {
+                var downloads = Model.FindDownloadingGames();
+                if (!TrayDownloads.SequenceEqual(downloads))
+                {
+                    TrayDownloads = downloads;
+                    OnPropertyChanged(nameof(TrayDownloads));
+                    OnPropertyChanged(nameof(TrayHasMultipleDownloads));
+                }
                 InitTrayComponentsInternal(Model.FindRunningGame());
             });
         }
 
+        private int _trayRefreshPending;
+
+        /// <summary>
+        /// Coalesces instance state changes on the UI dispatcher without rebuilding
+        /// the menu for progress updates or while the popup is closed.
+        /// </summary>
+        private void OnTrayInstancesChanged()
+        {
+            if (System.Threading.Interlocked.Exchange(ref _trayRefreshPending, 1) != 0)
+                return;
+
+            App.Current.Dispatcher.BeginInvoke(DispatcherPriority.Background, new Action(() =>
+            {
+                System.Threading.Interlocked.Exchange(ref _trayRefreshPending, 0);
+                if (!RuntimeApp.IsTrayMenuOpen)
+                    return;
+
+                var downloads = Model.FindDownloadingGames();
+                if (!TrayDownloads.SequenceEqual(downloads))
+                {
+                    TrayDownloads = downloads;
+                    OnPropertyChanged(nameof(TrayDownloads));
+                    OnPropertyChanged(nameof(TrayHasMultipleDownloads));
+                }
+
+                var running = Model.FindRunningGame();
+                if (!ReferenceEquals(TrayRunningGame, running))
+                {
+                    InitTrayComponentsInternal(running);
+                }
+            }));
+        }
+
         public ObservableCollection<TrayComponentBase> TrayComponents { get; } = new();
+
+        public InstanceModelBase[] TrayDownloads { get; private set; } = Array.Empty<InstanceModelBase>();
+
+        public bool TrayHasMultipleDownloads => TrayDownloads.Length > 1;
+
+        private RelayCommand _cancelTrayDownloadCommand;
+        public ICommand CancelTrayDownloadCommand
+        {
+            get => RelayCommand.GetCommand<InstanceModelBase>(ref _cancelTrayDownloadCommand, CancelTrayDownload);
+        }
+
+        private static void CancelTrayDownload(InstanceModelBase instance)
+        {
+            if (instance == null || instance.DownloadCancelling || instance.State == StateType.DownloadInCancellation)
+                return;
+
+            if (instance.ImportData.HasValue || instance.IsShareDownloading)
+            {
+                instance.CancelByImportData();
+            }
+
+            instance.CancelDownload();
+        }
 
         public InstanceModelBase TrayRunningGame { get; private set; }
 
@@ -324,15 +389,15 @@ namespace Lexplosion.UI.WPF.Mvvm.ViewModels
 
                 if (instanceModel != null)
                 {
-                    TrayComponents.Add(new TrayButton(8, (string)resources["Console"], RuntimeApp.ShowGameConsole)
+                    TrayComponents.Add(new TrayButton(8, (string)resources["Console"], RuntimeApp.ShowGameConsole, "Console")
                     {
                         IsEnabled = true
                     });
-                    TrayComponents.Add(new TrayButton(9, (string)resources["TrayOpenInstanceFolder"], instanceModel.OpenFolder)
+                    TrayComponents.Add(new TrayButton(9, (string)resources["TrayOpenInstanceFolder"], instanceModel.OpenFolder, "Folder")
                     {
                         IsEnabled = true
                     });
-                    TrayComponents.Add(new TrayButton(0, (string)resources["CloseInstance"], instanceModel.Close)
+                    TrayComponents.Add(new TrayButton(0, (string)resources["CloseInstance"], instanceModel.Close, "Close")
                     {
                         IsEnabled = true
                     });
