@@ -722,18 +722,22 @@
                                     <Setter Property="ContentTemplate">
                                         <Setter.Value>
                                             <DataTemplate>
-                                                <Button Command="{Binding LogoButtonCommand, RelativeSource={RelativeSource AncestorType={x:Type local:OldInstanceForm}}}"
-                                                        CommandParameter="{Binding}" IsEnabled="{Binding IsInstanceCompleted}"
-                                                        ToolTip="{Binding Name}" Cursor="Hand"
-                                                        HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"
-                                                        AutomationProperties.AutomationId="nav.open.instance">
+                                                <Grid Background="Transparent" Margin="12">
+                                                    <Grid.RowDefinitions>
+                                                        <RowDefinition Height="48" />
+                                                        <RowDefinition Height="Auto" />
+                                                        <RowDefinition Height="Auto" />
+                                                    </Grid.RowDefinitions>
+                                                    <Button Width="48" Height="48" HorizontalAlignment="Left"
+                                                            Command="{Binding LogoButtonCommand, RelativeSource={RelativeSource AncestorType={x:Type local:OldInstanceForm}}}"
+                                                            CommandParameter="{Binding}" IsEnabled="{Binding IsInstanceCompleted}"
+                                                            ToolTip="{Binding Name}" Cursor="Hand"
+                                                            AutomationProperties.AutomationId="nav.open.instance">
                                                     <Button.Template>
                                                         <ControlTemplate TargetType="Button">
                                                             <Border x:Name="Surface" Background="Transparent" CornerRadius="5,0,0,5"
                                                                     BorderThickness="1" BorderBrush="Transparent">
-                                                                <ContentPresenter Margin="12"
-                                                                                  HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
-                                                                                  VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
+                                                                <ContentPresenter HorizontalAlignment="Stretch" VerticalAlignment="Stretch" />
                                                             </Border>
                                                             <ControlTemplate.Triggers>
                                                                 <Trigger Property="IsMouseOver" Value="True">
@@ -746,15 +750,13 @@
                                                         </ControlTemplate>
                                                     </Button.Template>
 
-                                                    <StackPanel VerticalAlignment="Center">
-                                                        <Border Width="48" Height="48" HorizontalAlignment="Left" CornerRadius="5"
-                                                                Background="{Binding Logo, Converter={converters:ImageSourceNullValidateConverter}}" />
-                                                        <TextBlock Margin="0,7,0,0" Text="{Binding Name}" FontSize="13" FontWeight="Medium"
-                                                                   TextTrimming="CharacterEllipsis" Foreground="{DynamicResource PrimaryForegroundSolidColorBrush}" />
-                                                        <TextBlock Margin="0,2,0,0" Text="{Binding GameVersion.Id}" FontSize="11"
-                                                                   Foreground="{DynamicResource SecondaryForegroundSolidColorBrush}" />
-                                                    </StackPanel>
-                                                </Button>
+                                                        <Border CornerRadius="5" Background="{Binding Logo, Converter={converters:ImageSourceNullValidateConverter}}" />
+                                                    </Button>
+                                                    <TextBlock Grid.Row="1" Margin="0,7,0,0" Text="{Binding Name}" FontSize="13" FontWeight="Medium"
+                                                               TextTrimming="CharacterEllipsis" Foreground="{DynamicResource PrimaryForegroundSolidColorBrush}" />
+                                                    <TextBlock Grid.Row="2" Margin="0,2,0,0" Text="{Binding GameVersion.Id}" FontSize="11"
+                                                               Foreground="{DynamicResource SecondaryForegroundSolidColorBrush}" />
+                                                </Grid>
                                             </DataTemplate>
                                         </Setter.Value>
                                     </Setter>

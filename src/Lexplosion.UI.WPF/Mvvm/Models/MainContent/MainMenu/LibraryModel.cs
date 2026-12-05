@@ -5,8 +5,10 @@ using Lexplosion.UI.WPF.Mvvm.Models.MainContent.MainMenu;
 using Lexplosion.UI.WPF.Mvvm.Models.Mvvm.InstanceModel;
 using System;
 using System.Collections.Generic;
+using System.Collections.ObjectModel;
 using System.Collections.Specialized;
 using System.Linq;
+using System.Windows.Threading;
 
 namespace Lexplosion.UI.WPF.Mvvm.Models.MainContent
 {
@@ -15,6 +17,7 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.MainContent
         private readonly ILibraryInstanceController _instanceController;
         private readonly AppCore _appCore;
         private readonly InstancesGroup _defaultGroup;
+        private DispatcherTimer? _favoriteOrderSaveTimer;
 
 
         #region Properties
@@ -29,7 +32,7 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.MainContent
         /// <summary>
         /// Favorites from the entire library, independent of its selected group and filters.
         /// </summary>
-        public InstanceModelBase[] FavoriteInstances { get; private set; } = Array.Empty<InstanceModelBase>();
+        public ObservableCollection<InstanceModelBase> FavoriteInstances { get; } = new();
         /// <summary>
         /// Группы сборок.
         /// </summary>
@@ -234,15 +237,81 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.MainContent
             var clients = _defaultGroup.Clients.ToArray();
             MigrateLegacyFavorites(clients);
 
+            var order = _appCore.Settings.Core.FavoriteInstanceOrder ?? Array.Empty<string>();
+            var positions = new Dictionary<string, int>(StringComparer.Ordinal);
+            for (int i = 0; i < order.Length; i++)
+            {
+                if (!string.IsNullOrEmpty(order[i]) && !positions.ContainsKey(order[i]))
+                    positions.Add(order[i], i);
+            }
+
             var favorites = clients.Where(client => client.IsFavorite)
                 .Select(_instanceController.GetOrCreate)
+                .OrderBy(instance => positions.TryGetValue(instance.LocalId ?? string.Empty, out int index) ? index : int.MaxValue)
                 .ToArray();
 
             if (FavoriteInstances.SequenceEqual(favorites))
                 return;
 
-            FavoriteInstances = favorites;
+            for (int i = FavoriteInstances.Count - 1; i >= 0; i--)
+            {
+                if (!favorites.Contains(FavoriteInstances[i]))
+                    FavoriteInstances.RemoveAt(i);
+            }
+
+            for (int i = 0; i < favorites.Length; i++)
+            {
+                int index = FavoriteInstances.IndexOf(favorites[i]);
+                if (index < 0)
+                    FavoriteInstances.Insert(i, favorites[i]);
+                else if (index != i)
+                    FavoriteInstances.Move(index, i);
+            }
+
             OnPropertyChanged(nameof(FavoriteInstances));
+        }
+
+        /// <summary>
+        /// Changes only the shortcut order, leaving the library group order intact.
+        /// </summary>
+        internal bool MoveFavorite(InstanceModelBase source, InstanceModelBase target)
+        {
+            int oldIndex = FavoriteInstances.IndexOf(source);
+            int newIndex = FavoriteInstances.IndexOf(target);
+            if (oldIndex < 0 || newIndex < 0 || oldIndex == newIndex)
+                return false;
+
+            FavoriteInstances.Move(oldIndex, newIndex);
+            var settings = _appCore.Settings;
+            var ids = FavoriteInstances.Select(instance => instance.LocalId)
+                .Where(id => !string.IsNullOrEmpty(id)).ToArray();
+            // Retain order entries for favorites not loaded in the current view.
+            settings.Core.FavoriteInstanceOrder = ids.Concat(settings.Core.FavoriteInstanceOrder ?? Array.Empty<string>())
+                .Distinct(StringComparer.Ordinal).ToArray();
+            ScheduleFavoriteOrderSave();
+            return true;
+        }
+
+        /// <summary>
+        /// Coalesces settings writes and keeps them out of the landing animation.
+        /// </summary>
+        private void ScheduleFavoriteOrderSave()
+        {
+            if (_favoriteOrderSaveTimer == null)
+            {
+                _favoriteOrderSaveTimer = new DispatcherTimer(DispatcherPriority.Background)
+                {
+                    Interval = TimeSpan.FromMilliseconds(250)
+                };
+                _favoriteOrderSaveTimer.Tick += (sender, args) =>
+                {
+                    _favoriteOrderSaveTimer.Stop();
+                    _appCore.Settings.SaveCore();
+                };
+            }
+
+            _favoriteOrderSaveTimer.Stop();
+            _favoriteOrderSaveTimer.Start();
         }
 
         /// <summary>

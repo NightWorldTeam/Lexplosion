@@ -346,6 +346,11 @@ namespace Lexplosion.UI.WPF.Mvvm.Views.Pages.MainContent.MainMenu
             if (_viewModel?.Model.CanReorderInstances != true)
                 return;
 
+            if (e.OriginalSource is DependencyObject origin &&
+                ItemsControl.ContainerFromElement(_instanceList, origin) is ListBoxItem container &&
+                container.Content is FavoriteInstancesView)
+                return;
+
             _draggedInstance = GetInstanceAt(e.OriginalSource);
             _dragStart = e.GetPosition(_instanceList);
             _dragGroup = _viewModel?.Model.SelectedGroup;

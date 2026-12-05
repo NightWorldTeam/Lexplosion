@@ -8,7 +8,7 @@
         <Style TargetType="UserControl">
             <Setter Property="Margin" Value="0,0,0,16" />
             <Style.Triggers>
-                <DataTrigger Binding="{Binding Model.FavoriteInstances.Length}" Value="0">
+                <DataTrigger Binding="{Binding Model.FavoriteInstances.Count}" Value="0">
                     <Setter Property="Visibility" Value="Collapsed" />
                 </DataTrigger>
                 <DataTrigger Binding="{Binding Model.FavoriteInstances}" Value="{x:Null}">
@@ -24,7 +24,7 @@
     <StackPanel>
         <TextBlock Margin="0,0,0,8" FontSize="15" FontWeight="Medium"
                    Foreground="{DynamicResource PrimaryForegroundSolidColorBrush}" Text="{DynamicResource FavoriteInstances}" />
-        <ListBox ItemsSource="{Binding Model.FavoriteInstances}"
+        <ListBox x:Name="FavoriteList" ItemsSource="{Binding Model.FavoriteInstances}"
                  Background="Transparent" BorderThickness="0"
                  ScrollViewer.CanContentScroll="True"
                  ScrollViewer.HorizontalScrollBarVisibility="Auto"

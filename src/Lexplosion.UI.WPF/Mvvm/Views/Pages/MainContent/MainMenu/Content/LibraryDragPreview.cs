@@ -26,10 +26,13 @@ internal sealed class LibraryDragPreview : Adorner, IDisposable
     private readonly InstanceModelBase _instance;
     private readonly ContentPresenter _preview;
     private readonly DrawingVisual _decoration = new();
+    private readonly DrawingVisual _horizontalShadow = new();
     private readonly TranslateTransform _previewPosition = new();
     private readonly Vector _pointerOffset;
+    private readonly double _sourceTop;
     private readonly Size _cardSize;
-    private readonly double _slotHeight;
+    private readonly double _slotLength;
+    private readonly bool _horizontal;
     private readonly Dictionary<ListBoxItem, CardMotion> _motions = new();
     private readonly Brush _accent;
     private readonly Brush _shadowBrush = CreateShadowBrush();
@@ -49,8 +52,12 @@ internal sealed class LibraryDragPreview : Adorner, IDisposable
         _panel = panel;
         _instance = instance;
         _cardSize = source.RenderSize;
-        _slotHeight = LayoutInformation.GetLayoutSlot(source).Height;
-        _pointerOffset = start - source.TranslatePoint(new Point(), list);
+        _horizontal = panel is VirtualizingStackPanel stack && stack.Orientation == Orientation.Horizontal;
+        var slot = LayoutInformation.GetLayoutSlot(source);
+        _slotLength = _horizontal ? slot.Width : slot.Height;
+        var sourceOrigin = source.TranslatePoint(new Point(), list);
+        _pointerOffset = start - sourceOrigin;
+        _sourceTop = sourceOrigin.Y;
         _accent = list.TryFindResource("ActivitySolidColorBrush") as Brush ?? SystemColors.HighlightBrush;
 
         // A separate presenter owns its visual tree for the whole drag.
@@ -64,6 +71,17 @@ internal sealed class LibraryDragPreview : Adorner, IDisposable
         };
 
         AddVisualChild(_decoration);
+        if (_horizontal)
+        {
+            using (var context = _horizontalShadow.RenderOpen())
+            {
+                DrawShadow(context, new Rect(_cardSize));
+            }
+
+            _horizontalShadow.Transform = _previewPosition;
+            AddVisualChild(_horizontalShadow);
+        }
+
         AddVisualChild(_preview);
         AddLogicalChild(_preview);
 
@@ -79,7 +97,7 @@ internal sealed class LibraryDragPreview : Adorner, IDisposable
             VisualTreeHelper.GetParent(source) is not Panel panel)
             return null;
 
-        var template = source.ContentTemplate ?? list.TryFindResource(new DataTemplateKey(typeof(InstanceModelBase))) as DataTemplate;
+        var template = source.ContentTemplate ?? list.ItemTemplate ?? list.TryFindResource(new DataTemplateKey(typeof(InstanceModelBase))) as DataTemplate;
         if (template == null)
             return null;
 
@@ -127,8 +145,10 @@ internal sealed class LibraryDragPreview : Adorner, IDisposable
                 target = card.Card.DataContext as InstanceModelBase;
                 if (targetIndex != sourceIndex)
                 {
-                    double y = targetIndex > sourceIndex ? card.Slot.Bottom - _slotHeight : card.Slot.Top;
-                    _destination = new Rect(card.Slot.X, y, card.Slot.Width, _slotHeight);
+                    var slot = card.Slot;
+                    _destination = _horizontal
+                        ? new Rect(targetIndex > sourceIndex ? slot.Right - _slotLength : slot.Left, slot.Y, _slotLength, slot.Height)
+                        : new Rect(slot.X, targetIndex > sourceIndex ? slot.Bottom - _slotLength : slot.Top, slot.Width, _slotLength);
                 }
 
                 break;
@@ -147,9 +167,9 @@ internal sealed class LibraryDragPreview : Adorner, IDisposable
             double offset = 0;
 
             if (targetIndex > sourceIndex && card.Index > sourceIndex && card.Index <= targetIndex)
-                offset = -_slotHeight;
+                offset = -_slotLength;
             else if (targetIndex < sourceIndex && card.Index >= targetIndex && card.Index < sourceIndex)
-                offset = _slotHeight;
+                offset = _slotLength;
 
             if (!isSource && offset == 0 && !_motions.ContainsKey(card.Card))
                 continue;
@@ -157,7 +177,7 @@ internal sealed class LibraryDragPreview : Adorner, IDisposable
             GetMotion(card.Card).Update(card.Card, offset, isSource);
         }
 
-        if (changedMode || oldBounds != _previewBounds || oldDestination != _destination)
+        if (changedMode || (!_horizontal && oldBounds != _previewBounds) || oldDestination != _destination)
             RedrawDecoration();
 
         return target;
@@ -200,8 +220,9 @@ internal sealed class LibraryDragPreview : Adorner, IDisposable
             {
                 int sourceIndex = _list.Items.IndexOf(_instance);
                 int targetIndex = _list.ItemContainerGenerator.IndexFromContainer(item);
-                double y = targetIndex > sourceIndex ? slot.Bottom : slot.Top;
-                _destination = new Rect(slot.X, y, slot.Width, 0);
+                _destination = _horizontal
+                    ? new Rect(targetIndex > sourceIndex ? slot.Right : slot.Left, slot.Y, 0, slot.Height)
+                    : new Rect(slot.X, targetIndex > sourceIndex ? slot.Bottom : slot.Top, slot.Width, 0);
             }
 
             break;
@@ -227,11 +248,14 @@ internal sealed class LibraryDragPreview : Adorner, IDisposable
     {
         using var drawingContext = _decoration.RenderOpen();
         if (_settling)
-            return;
-
-        if (!_destination.IsEmpty && _destination.Width > 4)
         {
-            if (_showInsertionGap && _destination.Height > 4)
+            _horizontalShadow.Opacity = 0;
+            return;
+        }
+
+        if (!_destination.IsEmpty && (_horizontal ? _destination.Height : _destination.Width) > 4)
+        {
+            if (_showInsertionGap && (_horizontal ? _destination.Width : _destination.Height) > 4)
             {
                 var rect = _destination;
                 rect.Inflate(-3, -3);
@@ -241,18 +265,25 @@ internal sealed class LibraryDragPreview : Adorner, IDisposable
             }
             else if (!_showInsertionGap)
             {
-                drawingContext.DrawLine(new Pen(_accent, 2), new Point(_destination.Left + 3, _destination.Top), new Point(_destination.Right - 3, _destination.Top));
+                var start = _horizontal ? new Point(_destination.Left, _destination.Top + 3) : new Point(_destination.Left + 3, _destination.Top);
+                var end = _horizontal ? new Point(_destination.Left, _destination.Bottom - 3) : new Point(_destination.Right - 3, _destination.Top);
+                drawingContext.DrawLine(new Pen(_accent, 2), start, end);
             }
         }
 
+        if (!_horizontal)
+            DrawShadow(drawingContext, _previewBounds);
+    }
+
+    private void DrawShadow(DrawingContext context, Rect bounds)
+    {
         for (int spread = 8; spread >= 2; spread -= 2)
         {
-            var shadow = _previewBounds;
+            var shadow = bounds;
             shadow.Inflate(spread, spread);
             shadow.Offset(0, 3);
-            drawingContext.DrawRoundedRectangle(_shadowBrush, null, shadow, 8, 8);
+            context.DrawRoundedRectangle(_shadowBrush, null, shadow, 8, 8);
         }
-
     }
 
     private static Brush CreateShadowBrush()
@@ -262,7 +293,7 @@ internal sealed class LibraryDragPreview : Adorner, IDisposable
         return brush;
     }
 
-    protected override int VisualChildrenCount => 2;
+    protected override int VisualChildrenCount => _horizontal ? 3 : 2;
 
     protected override Visual GetVisualChild(int index)
     {
@@ -271,6 +302,8 @@ internal sealed class LibraryDragPreview : Adorner, IDisposable
             case 0:
                 return _decoration;
             case 1:
+                return _horizontal ? (Visual)_horizontalShadow : _preview;
+            case 2 when _horizontal:
                 return _preview;
             default:
                 throw new ArgumentOutOfRangeException(nameof(index));
@@ -296,7 +329,7 @@ internal sealed class LibraryDragPreview : Adorner, IDisposable
     {
         var origin = position - _pointerOffset;
         origin.X = Math.Max(0, Math.Min(origin.X, _list.ActualWidth - _cardSize.Width));
-        origin.Y = Math.Max(0, Math.Min(origin.Y, _list.ActualHeight - _cardSize.Height));
+        origin.Y = _horizontal ? _sourceTop : Math.Max(0, Math.Min(origin.Y, _list.ActualHeight - _cardSize.Height));
 
         var bounds = new Rect(origin, _cardSize);
         if (_previewBounds == bounds)
@@ -455,7 +488,7 @@ internal sealed class LibraryDragPreview : Adorner, IDisposable
     {
         if (!_motions.TryGetValue(card, out var motion))
         {
-            motion = new CardMotion(card);
+            motion = new CardMotion(card, _horizontal);
             _motions.Add(card, motion);
             card.DataContextChanged += OnCardRecycled;
             card.Unloaded += OnCardUnloaded;
@@ -534,9 +567,11 @@ internal sealed class LibraryDragPreview : Adorner, IDisposable
         private readonly TranslateTransform _translation = new();
         private bool _hidden;
         private double _offset;
+        private readonly DependencyProperty _axis;
 
-        public CardMotion(ListBoxItem card)
+        public CardMotion(ListBoxItem card, bool horizontal)
         {
+            _axis = horizontal ? TranslateTransform.XProperty : TranslateTransform.YProperty;
             _item = card.DataContext;
             _originalTransform = card.RenderTransform;
 
@@ -564,9 +599,9 @@ internal sealed class LibraryDragPreview : Adorner, IDisposable
                 return;
 
             _offset = offset;
-            var from = _translation.Y;
-            _translation.BeginAnimation(TranslateTransform.YProperty, null);
-            _translation.Y = offset;
+            var from = (double)_translation.GetValue(_axis);
+            _translation.BeginAnimation(_axis, null);
+            _translation.SetValue(_axis, offset);
 
             if (AnimationPreferences.Enabled)
             {
@@ -575,13 +610,13 @@ internal sealed class LibraryDragPreview : Adorner, IDisposable
                     EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut },
                     FillBehavior = FillBehavior.Stop
                 };
-                _translation.BeginAnimation(TranslateTransform.YProperty, animation);
+                _translation.BeginAnimation(_axis, animation);
             }
         }
 
         public void Restore(ListBoxItem card)
         {
-            _translation.BeginAnimation(TranslateTransform.YProperty, null);
+            _translation.BeginAnimation(_axis, null);
             card.SetCurrentValue(RenderTransformProperty, _originalTransform);
             if (_hidden)
                 card.BeginAnimation(OpacityProperty, null);

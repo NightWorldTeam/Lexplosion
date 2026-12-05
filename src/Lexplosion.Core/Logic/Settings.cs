@@ -68,6 +68,8 @@ namespace Lexplosion.Logic
         public string[] AuthoredThemeFileNames;
         [OptionalField]
         public string[] FavoriteInstanceIds;
+        [OptionalField]
+        public string[] FavoriteInstanceOrder;
         public string ThemeName = string.Empty;
         public string AppHeaderTemplateName = string.Empty;
 		public bool DisplayPremiumBanner = true;
@@ -182,6 +184,7 @@ namespace Lexplosion.Logic
                 if (settings.FavoriteThemeNames != null) FavoriteThemeNames = settings.FavoriteThemeNames;
                 if (settings.AuthoredThemeFileNames != null) AuthoredThemeFileNames = settings.AuthoredThemeFileNames;
                 if (settings.FavoriteInstanceIds != null) FavoriteInstanceIds = settings.FavoriteInstanceIds;
+                if (settings.FavoriteInstanceOrder != null) FavoriteInstanceOrder = settings.FavoriteInstanceOrder;
                 if (!string.IsNullOrWhiteSpace(settings.AppHeaderTemplateName)) AppHeaderTemplateName = settings.AppHeaderTemplateName;
                 if (settings.ZoomLevel > 0) ZoomLevel = settings.ZoomLevel;
                 AutoLoginServer = settings.AutoLoginServer;
