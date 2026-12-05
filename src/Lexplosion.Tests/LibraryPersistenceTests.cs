@@ -367,7 +367,7 @@ namespace Lexplosion.Tests
 
             try
             {
-                var import = new Lexplosion.Logic.Management.Import.ImportData(null, _ => { });
+                var import = new Lexplosion.Logic.Management.Import.ImportData(default, _ => { });
                 var copy = changeVersion
                     ? _clients.CopyClient(client, null, ClientType.Vanilla, null, null, import)
                     : _clients.CopyClient(client, import);
