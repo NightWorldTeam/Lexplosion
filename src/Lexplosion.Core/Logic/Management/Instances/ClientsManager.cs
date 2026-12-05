@@ -345,7 +345,7 @@ namespace Lexplosion.Logic.Management.Instances
 			var catalog = new List<(InstanceInfo info, IInstanceSource source)>(curseforge.Select(x => (x, curseforgeSource)));
 			catalog.AddRange(modrinth.Select(x => (x, modrinthSource)));
 			catalog.Sort((a, b) => b.info.DownloadCounts.CompareTo(a.info.DownloadCounts));
-			catalog.RemoveRange(10, catalog.Count - 10);
+			catalog.RemoveRange(12, catalog.Count - 12);
 
 			return await Task.Run(delegate
 			{
