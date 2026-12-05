@@ -94,6 +94,9 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.InstanceControllers
         {
             _appCore.UiDispatcher.Invoke(() =>
             {
+                if (_instances.Any(instance => instance.CheckInstanceClient(instanceModelBase.InstanceClient)))
+                    return;
+
                 Runtime.DebugWrite(instanceModelBase.Id, color: ConsoleColor.Red);
                 _instances.Add(instanceModelBase);
                 InstanceAdded?.Invoke(instanceModelBase);
@@ -155,8 +158,14 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.InstanceControllers
             InstanceModelBase? instanceModelBase = null;
             _appCore.UiDispatcher.Invoke(() =>
             {
-                var args = new InstanceModelArgs(_appCore, instanceClient, _exportFunc, _setRunningGame, addToLibrary: (ic, id) => Add(ic, id), importData: importData, group: SelectedGroup);
-                instanceModelBase = new InstanceModelBase(args);
+                instanceModelBase = _getInstanceModelByInstanceClient(instanceClient);
+                if (instanceModelBase == null)
+                {
+                    var args = new InstanceModelArgs(_appCore, instanceClient, _exportFunc, _setRunningGame, addToLibrary: (ic, id) => Add(ic, id), importData: importData, group: SelectedGroup);
+                    instanceModelBase = new InstanceModelBase(args);
+                    _addInstanceModel(instanceModelBase);
+                }
+
                 Add(instanceModelBase);
             });
 
@@ -165,19 +174,26 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.InstanceControllers
 
         public void Remove(InstanceClient instanceClient)
         {
-            var i = Instances.Where(i => i.CheckInstanceClient(instanceClient)).ToArray()[0];
-            Remove(i);
+            _appCore.UiDispatcher.Invoke(() =>
+            {
+                var instance = _instances.FirstOrDefault(item => item.CheckInstanceClient(instanceClient));
+                if (instance != null)
+                    Remove(instance);
+            });
         }
 
         public void Remove(InstanceModelBase instanceModelBase)
         {
+            var group = SelectedGroup;
             Runtime.TaskRun(() =>
             {
                 // задержка, чтобы успела анимация проиграть, так или иначе сборка удалена, далее только "визуальная часть".
                 Thread.Sleep(320);
                 _appCore.UiDispatcher.Invoke(() =>
                 {
-                    if (_instances.Contains(instanceModelBase))
+                    if (ReferenceEquals(SelectedGroup, group) &&
+                        (group == null || !group.Clients.Contains(instanceModelBase.InstanceClient)) &&
+                        _instances.Contains(instanceModelBase))
                     {
                         _instances.Remove(instanceModelBase);
                     }
@@ -201,7 +217,11 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.InstanceControllers
 
         public void GroupItemsChanged(InstanceClient client)
         {
-            Add(client);
+            _appCore.UiDispatcher.Post(() =>
+            {
+                if (SelectedGroup != null && SelectedGroup.Clients.Contains(client))
+                    Add(client);
+            });
         }
 
         public void SelectGroup(InstancesGroup instancesGroup)

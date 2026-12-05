@@ -28,6 +28,7 @@ namespace Lexplosion.Logic.FileSystem
         public const string INSTANCES_GROUPS_FILE = "instancesGroups.json";
 
         private readonly WithDirectory _withDirectory;
+        private readonly object _libraryFileLock = new object();
 
         public DataFilesManager(WithDirectory withDirectory)
         {
@@ -186,6 +187,136 @@ namespace Lexplosion.Logic.FileSystem
 
         }
 
+        internal bool SaveFileWithBackup(string file, string content)
+        {
+            lock (_libraryFileLock)
+            {
+                if (!SaveLibraryFile(file, content))
+                    return false;
+
+                // Основной файл уже сохранён. Ошибка обновления копии не отменяет запись.
+                SaveLibraryFile(file + ".bak", content);
+                return true;
+            }
+        }
+
+        /// <summary>
+        /// Восстанавливает данные из резервной копии при отсутствии или повреждении основного файла.
+        /// Ошибки доступа не считаются повреждением: при них сохранение должно быть отменено.
+        /// </summary>
+        internal T ReadJsonWithBackup<T>(string file) where T : class
+        {
+            lock (_libraryFileLock)
+            {
+                string backupFile = file + ".bak";
+                Exception readError = null;
+
+                try
+                {
+                    string content = ReadFile(file);
+                    if (content != null)
+                    {
+                        var data = JsonConvert.DeserializeObject<T>(content);
+                        if (data == null)
+                            throw new InvalidDataException("Пустой файл: " + file);
+
+                        // Создаём копию и для файлов, сохранённых предыдущими версиями лаунчера.
+                        if (!File.Exists(backupFile))
+                            SaveLibraryFile(backupFile, content);
+
+                        return data;
+                    }
+                }
+                catch (Exception ex) when (ex is JsonException || ex is InvalidDataException)
+                {
+                    readError = ex;
+                    Runtime.DebugWrite("Повреждён файл " + file + ": " + ex);
+                }
+
+                string backupContent = ReadFile(backupFile);
+                if (backupContent == null)
+                {
+                    if (readError != null)
+                        throw new InvalidDataException("Нет резервной копии файла " + file, readError);
+
+                    return null;
+                }
+
+                var backup = JsonConvert.DeserializeObject<T>(backupContent);
+                if (backup == null)
+                    throw new InvalidDataException("Пустая резервная копия: " + backupFile);
+
+                Runtime.DebugWrite("Данные прочитаны из резервной копии " + backupFile);
+                return backup;
+            }
+        }
+
+        private bool SaveLibraryFile(string name, string content)
+        {
+            lock (_libraryFileLock)
+            {
+                string tempFile = name + "." + Guid.NewGuid().ToString("N") + ".tmp";
+                try
+                {
+                    string dirName = Path.GetDirectoryName(name);
+                    if (!Directory.Exists(dirName))
+                    {
+                        Directory.CreateDirectory(dirName);
+                    }
+
+                    // Записываем рядом с оригиналом, чтобы при сбое не потерять предыдущую версию.
+                    using (var stream = new FileStream(tempFile, FileMode.CreateNew, FileAccess.Write))
+                    {
+                        byte[] bytes = Encoding.UTF8.GetBytes(content);
+                        stream.Write(bytes, 0, bytes.Length);
+                        stream.Flush(true);
+                    }
+
+                    if (File.Exists(name))
+                        File.Replace(tempFile, name, null);
+                    else
+                        File.Move(tempFile, name);
+
+                    return true;
+                }
+                catch (Exception ex)
+                {
+                    Runtime.DebugWrite("Не удалось сохранить файл " + name + ": " + ex);
+                    return false;
+                }
+                finally
+                {
+                    try
+                    {
+                        File.Delete(tempFile);
+                    }
+                    catch (Exception ex)
+                    {
+                        Runtime.DebugWrite("Не удалось удалить временный файл " + tempFile + ": " + ex);
+                    }
+                }
+            }
+        }
+
+        internal string ReadFile(string file)
+        {
+            lock (_libraryFileLock)
+            {
+                try
+                {
+                    return File.ReadAllText(file, Encoding.UTF8);
+                }
+                catch (FileNotFoundException)
+                {
+                    return null;
+                }
+                catch (DirectoryNotFoundException)
+                {
+                    return null;
+                }
+            }
+        }
+
         public bool SaveFile(string name, string content)
         {
             try
@@ -303,6 +434,27 @@ namespace Lexplosion.Logic.FileSystem
                 {
                     SaveFile(_withDirectory.DirectoryPath + "/versions/libraries/" + data.version.GetLibName + ".json", JsonConvert.SerializeObject(data.libraries));
                 }
+            }
+        }
+
+        /// <summary>
+        /// Читает манифест для библиотеки, не удаляя файлы при ошибке доступа.
+        /// </summary>
+        internal VersionManifest ReadLibraryManifest(string instanceId)
+        {
+            string path = _withDirectory.GetInstancePath(instanceId);
+            try
+            {
+                string content = ReadFile(path + MANIFEST_FILE);
+                if (content == null)
+                    content = ReadFile(path + MANIFEST_FILE_OLD);
+
+                return content == null ? null : JsonConvert.DeserializeObject<VersionManifest>(content);
+            }
+            catch (Exception ex)
+            {
+                Runtime.DebugWrite("Не удалось прочитать манифест сборки " + instanceId + ": " + ex);
+                return null;
             }
         }
 
@@ -464,23 +616,62 @@ namespace Lexplosion.Logic.FileSystem
             }
         }
 
+        internal HashSet<InstalledInstancesGroup> ReadGroups()
+        {
+            string file = $"{_withDirectory.DirectoryPath}/{INSTANCES_GROUPS_FILE}";
+            return ReadJsonWithBackup<HashSet<InstalledInstancesGroup>>(file) ?? new();
+        }
+
         public HashSet<InstalledInstancesGroup> GetGroups()
         {
-            return GetFile<HashSet<InstalledInstancesGroup>>($"{_withDirectory.DirectoryPath}/{INSTANCES_GROUPS_FILE}") ?? new();
+            try
+            {
+                return ReadGroups();
+            }
+            catch (Exception ex)
+            {
+                Runtime.DebugWrite("Не удалось прочитать группы сборок: " + ex);
+                return new();
+            }
         }
 
         public void SaveGroupInfo(InstalledInstancesGroup instanceGroup)
         {
-            var allGroups = GetGroups();
-            allGroups.Remove(instanceGroup);
-            allGroups.Add(instanceGroup);
+            string file = $"{_withDirectory.DirectoryPath}/{INSTANCES_GROUPS_FILE}";
+            lock (_libraryFileLock)
+            {
+                try
+                {
+                    var allGroups = ReadJsonWithBackup<HashSet<InstalledInstancesGroup>>(file) ?? new();
+                    allGroups.Remove(instanceGroup);
+                    allGroups.Add(instanceGroup);
 
-            SaveFile($"{_withDirectory.DirectoryPath}/{INSTANCES_GROUPS_FILE}", JsonConvert.SerializeObject(allGroups));
+                    SaveFileWithBackup(file, JsonConvert.SerializeObject(allGroups));
+                }
+                catch (Exception ex)
+                {
+                    Runtime.DebugWrite("Не удалось сохранить группу сборок: " + ex);
+                }
+            }
         }
 
         public void RewriteGroupsInfo(IEnumerable<InstalledInstancesGroup> clients)
         {
-            SaveFile($"{_withDirectory.DirectoryPath}/{INSTANCES_GROUPS_FILE}", JsonConvert.SerializeObject(clients));
+            string file = $"{_withDirectory.DirectoryPath}/{INSTANCES_GROUPS_FILE}";
+            try
+            {
+                string content = JsonConvert.SerializeObject(clients);
+                lock (_libraryFileLock)
+                {
+                    // Не заменяем повреждённый список групп данными, загруженными по умолчанию.
+                    ReadJsonWithBackup<HashSet<InstalledInstancesGroup>>(file);
+                    SaveFileWithBackup(file, content);
+                }
+            }
+            catch (Exception ex)
+            {
+                Runtime.DebugWrite("Не удалось сохранить группы сборок: " + ex);
+            }
         }
 
         public long GetLastViewedNewsId()
