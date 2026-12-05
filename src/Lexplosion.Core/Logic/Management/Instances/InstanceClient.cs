@@ -284,6 +284,30 @@ namespace Lexplosion.Logic.Management.Instances
 			}
 		}
 
+		private DateTime? _lastLaunchDate;
+		public DateTime? LastLaunchDate
+		{
+			get => _lastLaunchDate;
+			private set
+			{
+				_lastLaunchDate = value;
+				OnPropertyChanged();
+				DataChanged?.Invoke();
+			}
+		}
+
+		private bool _isFavorite;
+		public bool IsFavorite
+		{
+			get => _isFavorite;
+			private set
+			{
+				_isFavorite = value;
+				OnPropertyChanged();
+				DataChanged?.Invoke();
+			}
+		}
+
 		public bool IsSharing { get; private set; } = false;
 
 		public bool IsInstalled { get; internal set; } = false;
@@ -345,7 +369,8 @@ namespace Lexplosion.Logic.Management.Instances
 			GameVersion = gameVersion;
 		}
 
-		internal void DeployLocally(ClientType modloader, bool isNwClient, string logoPath = null, string modloaderVersion = null, string optifineVersion = null, bool sodium = false, string profileVersion = null)
+		internal void DeployLocally(ClientType modloader, bool isNwClient, string? logoPath = null, string? modloaderVersion = null, 
+			string? optifineVersion = null, bool sodium = false, string? profileVersion = null)
 		{
 			CreatedLocally = true;
 			Author = Account.AnyFuckingLogin;
@@ -449,11 +474,11 @@ namespace Lexplosion.Logic.Management.Instances
 		internal void UpdateInfo(string name, MinecraftVersion gameVersion, byte[] logo, string instanceVersion, bool isInstalled)
 		{
 			//получаем асетсы модпака
-			var assetsData = _services.DataFilesService.GetFile<InstanceAssetsFileDecodeFormat>(_services.DirectoryService.DirectoryPath + "/instances-assets/" + _localId + "/assets.json");
+			var assetsData = _services.DataFilesService.GetFile<InstanceAssetsFileDecodeFormat>(GetAssetsFilePath());
 
 			if (assetsData != null)
 			{
-				string file = _services.DirectoryService.DirectoryPath + "/instances-assets/" + _localId + "/" + LogoFileName;
+				string file = GetAssetsDirectoryPath() + "/" + LogoFileName;
 
 				try
 				{
@@ -474,6 +499,8 @@ namespace Lexplosion.Logic.Management.Instances
 				Author = assetsData.Author ?? localizationService.GetUnknownAuthor();
 				Description = NormalizePlaceholderText(assetsData.Description, LocalizationKeys.NoDescription);
 				Categories = assetsData.Categories;
+				IsFavorite = assetsData.IsFavorite;
+				LastLaunchDate = assetsData.LastLaunchDate;
 				GameVersion = gameVersion;
 				Logo = logo;
 				_profileVersion = instanceVersion;
@@ -498,7 +525,8 @@ namespace Lexplosion.Logic.Management.Instances
 			});
 		}
 
-		internal void UpdateInfo(string name, MinecraftVersion gameVersion, IEnumerable<CategoryBase> categories, string summary, string description, string author, string websiteUrl)
+		internal void UpdateInfo(string name, MinecraftVersion gameVersion, IEnumerable<CategoryBase> categories,
+			string summary, string description, string author, string websiteUrl)
 		{
 			var localizationService = _services.LocalizationService;
 
@@ -768,6 +796,7 @@ namespace Lexplosion.Logic.Management.Instances
 				_internalDataChanged?.Invoke(); // чтобы если сборка установилась то флаг IsInstalled сохранился
 				State = StateType.Launching;
 
+				SaveLastLaunchDate(DateTime.Now);
 				runResult = _gameManager.Run(data, () => { _gameManager = null; State = StateType.Default; }, Name);
 				_services.DataFilesService.SaveSettings(GlobalData.GeneralSettings);
 				// TODO: тут надо как-то определять что сборка обновилась и UpdateAvailable = false делать, если было обновление
@@ -807,8 +836,7 @@ namespace Lexplosion.Logic.Management.Instances
 			});
 		}
 
-        internal async Task DownloadLogoAsync(string url, Action callback,
-            CancellationToken cancellationToken = default(CancellationToken))
+        internal async Task DownloadLogoAsync(string url, Action callback, CancellationToken cancellationToken = default)
         {
             if (string.IsNullOrWhiteSpace(url))
                 return;
@@ -825,8 +853,7 @@ namespace Lexplosion.Logic.Management.Instances
                 {
                     response.EnsureSuccessStatusCode();
                     var mediaType = response.Content.Headers.ContentType?.MediaType;
-                    if (!string.IsNullOrWhiteSpace(mediaType) &&
-                        !mediaType.StartsWith("image/", StringComparison.OrdinalIgnoreCase) &&
+                    if (!string.IsNullOrWhiteSpace(mediaType) && !mediaType.StartsWith("image/", StringComparison.OrdinalIgnoreCase) &&
                         !string.Equals(mediaType, "application/octet-stream", StringComparison.OrdinalIgnoreCase))
                     {
                         Runtime.DebugWrite("Logo endpoint returned non-image content: " + mediaType);
@@ -877,19 +904,20 @@ namespace Lexplosion.Logic.Management.Instances
 		{
 			try
 			{
-				if (!Directory.Exists(_services.DirectoryService.DirectoryPath + "/instances-assets/" + _localId))
+				var dir = GetAssetsDirectoryPath();
+				if (!Directory.Exists(dir))
 				{
-					Directory.CreateDirectory(_services.DirectoryService.DirectoryPath + "/instances-assets/" + _localId);
+					Directory.CreateDirectory(dir);
 				}
 
 				if (Logo != null)
 				{
-					File.WriteAllBytes(_services.DirectoryService.DirectoryPath + "/instances-assets/" + _localId + "/" + LogoFileName, Logo);
+					File.WriteAllBytes(dir + "/" + LogoFileName, Logo);
 				}
 			}
 			catch { }
 
-			string file = _services.DirectoryService.DirectoryPath + "/instances-assets/" + _localId + "/assets.json";
+			string file = GetAssetsFilePath();
 			InstanceAssetsFileDecodeFormat assetsData_ = _services.DataFilesService.GetFile<InstanceAssetsFileDecodeFormat>(file);
 
 			var categories_ = new List<SimpleCategory>();
@@ -907,7 +935,9 @@ namespace Lexplosion.Logic.Management.Instances
 				Categories = categories_,
 				Description = NormalizePlaceholderText(_description, LocalizationKeys.NoDescription),
 				Images = (assetsData_ != null) ? assetsData_.Images : null,
-				Summary = NormalizePlaceholderText(_summary, LocalizationKeys.NoDescription)
+				Summary = NormalizePlaceholderText(_summary, LocalizationKeys.NoDescription),
+				IsFavorite = IsFavorite,
+				LastLaunchDate = LastLaunchDate
 			};
 
 			_services.DataFilesService.SaveFile(file, JsonConvert.SerializeObject(assetsData));
@@ -918,7 +948,7 @@ namespace Lexplosion.Logic.Management.Instances
 		/// Чтобы при отсутствии описания или при его плейсхолдере в файле ассетов сохранялось null, а не плейсхолдер или пустая строка. 
 		/// И при получении данных из файла ассетов не нужно было проверять на плейсхолдер и пустую строку, а просто проверять на null.
         /// </summary>
-        private string NormalizePlaceholderText(string value, string placeholderKey)
+        private string? NormalizePlaceholderText(string value, string placeholderKey)
 		{
 			if (string.IsNullOrWhiteSpace(value)) return null;
 
@@ -1159,7 +1189,7 @@ namespace Lexplosion.Logic.Management.Instances
 
 			VersionManifest instanceManifest = _services.DataFilesService.GetManifest(_localId, false);
 
-			string logoPath = (Logo != null ? _services.DirectoryService.DirectoryPath + "/instances-assets/" + _localId + "/" + LogoFileName : null);
+			string? logoPath = (Logo != null ? GetAssetsDirectoryPath() + "/" + LogoFileName : null);
 			var parameters = new ArchivedClientData
 			{
 				Author = Author,
@@ -1198,6 +1228,90 @@ namespace Lexplosion.Logic.Management.Instances
 			settings.AutoLoginServer = autoLogin ? server.Address : null;
 
 			SaveSettings(settings);
+		}
+
+		private string GetAssetsFilePath()
+		{
+			return GetAssetsDirectoryPath() + "/assets.json";
+		}
+
+		private string GetAssetsDirectoryPath()
+		{
+			return _services.DirectoryService.DirectoryPath + "/instances-assets/" + _localId;
+		}
+
+		/// <summary>
+		/// Устанавливает флаг избранного и сохраняет его в assets.json.
+		/// </summary>
+		public void MakeFavorite(bool isFavorite = true)
+		{
+			if (string.IsNullOrEmpty(_localId))
+				return;
+
+			IsFavorite = isFavorite;
+
+			string file = GetAssetsFilePath();
+			var assetsData = _services.DataFilesService.GetFile<InstanceAssetsFileDecodeFormat>(file) ?? new InstanceAssetsFileDecodeFormat();
+
+			assetsData.IsFavorite = IsFavorite;
+			assetsData.LastLaunchDate = LastLaunchDate;
+
+			SaveAssetsDataToFile(file, assetsData);
+		}
+
+		/// <summary>
+		/// Сохраняет дату запуска в assets.json.
+		/// </summary>
+		private void SaveLastLaunchDate(DateTime launchDate)
+		{
+			if (string.IsNullOrEmpty(_localId))
+				return;
+
+			LastLaunchDate = launchDate;
+
+			string file = GetAssetsFilePath();
+			var assetsData = _services.DataFilesService.GetFile<InstanceAssetsFileDecodeFormat>(file)
+				?? new InstanceAssetsFileDecodeFormat();
+
+			assetsData.LastLaunchDate = LastLaunchDate;
+			assetsData.IsFavorite = IsFavorite;
+
+			SaveAssetsDataToFile(file, assetsData);
+		}
+
+		private void SaveAssetsDataToFile(string file, InstanceAssetsFileDecodeFormat currentData)
+		{
+			try
+			{
+				string dir = GetAssetsDirectoryPath();
+				if (!Directory.Exists(dir))
+				{
+					Directory.CreateDirectory(dir);
+				}
+			}
+			catch { }
+
+			var categories_ = new List<SimpleCategory>();
+			if (Categories != null)
+			{
+				foreach (var category in Categories)
+				{
+					categories_.Add(new SimpleCategory(category));
+				}
+			}
+
+			var assetsData = new InstanceAssets
+			{
+				Author = currentData?.Author ?? Author,
+				Categories = currentData?.Categories ?? categories_,
+				Description = currentData?.Description ?? NormalizePlaceholderText(_description, LocalizationKeys.NoDescription),
+				Images = currentData?.Images,
+				Summary = currentData?.Summary ?? NormalizePlaceholderText(_summary, LocalizationKeys.NoDescription),
+				IsFavorite = IsFavorite,
+				LastLaunchDate = LastLaunchDate
+			};
+
+			_services.DataFilesService.SaveFile(file, JsonConvert.SerializeObject(assetsData));
 		}
 
 	}

@@ -43,12 +43,14 @@ namespace Lexplosion.Logic.Objects
 
 	public abstract class InstanceAssetsBase
 	{
-		public string Description { get; set; }
+		public string? Description { get; set; }
 		public string Author { get; set; }
-		public List<string> Images { get; set; }
+		public List<string>? Images { get; set; }
 		public string Xmx { get; set; }
 		public string Xms { get; set; }
-		public string Summary { get; set; }
+		public string? Summary { get; set; }
+		public DateTime? LastLaunchDate { get; set; }
+		public bool IsFavorite { get; set;  }
 	}
 
 	/// <summary>
