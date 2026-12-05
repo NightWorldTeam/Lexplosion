@@ -255,40 +255,6 @@
                     </Border>
 
                     <Border
-                        Margin="0,16,0,0"
-                        Padding="0,0,0,16"
-                        BorderBrush="{DynamicResource PageItemSeparatorSolidColorBrush}"
-                        BorderThickness="0,0,0,0">
-                        <Grid>
-
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="*" />
-                            </Grid.ColumnDefinitions>
-
-                            <StackPanel Orientation="Vertical">
-
-                                <TextBlock
-                                    FontSize="16"
-                                    FontWeight="Medium"
-                                    Foreground="{DynamicResource PrimaryForegroundSolidColorBrush}"
-                                    Text="{DynamicResource EnableHeaderBanner}" />
-                                <TextBlock
-                                    FontSize="14"
-                                    FontWeight="Medium"
-                                    Foreground="{DynamicResource SecondaryForegroundSolidColorBrush}"
-                                    Text="{DynamicResource EnableHeaderBannerDescription}" />
-                            </StackPanel>
-
-                            <ToggleButton
-                                Grid.Column="1"
-                                HorizontalAlignment="Right"
-                                IsChecked="{Binding Model.IsSidebarBannerEnabled}"
-                                Style="{StaticResource SwitchButton}" />
-                        </Grid>
-                    </Border>
-
-                    <Border
                         x:Name="ThemeSection"
                         Margin="0,16,0,0"
                         Padding="0,0,0,16"
@@ -412,6 +378,72 @@
                                 </Expander>
                             </Grid>
                         </StackPanel>
+                    </Border>
+
+                    <Border
+                        Margin="0,16,0,0"
+                        Padding="0,0,0,16"
+                        BorderBrush="{DynamicResource PageItemSeparatorSolidColorBrush}"
+                        BorderThickness="0,0,0,0">
+                        <Grid>
+
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+
+                            <StackPanel Orientation="Vertical">
+
+                                <TextBlock
+                                    FontSize="16"
+                                    FontWeight="Medium"
+                                    Foreground="{DynamicResource PrimaryForegroundSolidColorBrush}"
+                                    Text="{DynamicResource EnableHeaderBanner}" />
+                                <TextBlock
+                                    FontSize="14"
+                                    FontWeight="Medium"
+                                    Foreground="{DynamicResource SecondaryForegroundSolidColorBrush}"
+                                    Text="{DynamicResource EnableHeaderBannerDescription}" />
+                            </StackPanel>
+
+                            <ToggleButton
+                                Grid.Column="1"
+                                HorizontalAlignment="Right"
+                                IsChecked="{Binding Model.IsSidebarBannerEnabled}"
+                                Style="{StaticResource SwitchButton}" />
+                        </Grid>
+                    </Border>
+
+                    <Border
+                        Margin="0,16,0,0"
+                        Padding="0,0,0,16">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+
+                            <StackPanel Margin="0,0,12,0">
+                                <TextBlock
+                                    extensions:TextBlockExtensions.TextByKey="InterfaceAnimations"
+                                    FontSize="16"
+                                    FontWeight="Medium"
+                                    Foreground="{DynamicResource PrimaryForegroundSolidColorBrush}" />
+                                <TextBlock
+                                    extensions:TextBlockExtensions.TextByKey="InterfaceAnimationsDescription"
+                                    FontSize="14"
+                                    FontWeight="Medium"
+                                    Foreground="{DynamicResource SecondaryForegroundSolidColorBrush}"
+                                    TextWrapping="Wrap" />
+                            </StackPanel>
+
+                            <ToggleButton
+                                Grid.Column="1"
+                                HorizontalAlignment="Right"
+                                VerticalAlignment="Center"
+                                IsChecked="{Binding Model.EnableAnimations}"
+                                Style="{StaticResource SwitchButton}" />
+                        </Grid>
                     </Border>
 
                     <StackPanel>
