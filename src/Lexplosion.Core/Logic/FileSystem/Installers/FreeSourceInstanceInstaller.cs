@@ -171,24 +171,19 @@ namespace Lexplosion.Logic.FileSystem.Installers
 		{
 			try
 			{
-				//удаляем старые файлы
-				if (localFiles.Files != null)
-				{
-					foreach (string file in localFiles.Files)
-					{
-						withDirectory.DelFile(withDirectory.InstancesPath + instanceId + file);
-						if (cancelToken.IsCancellationRequested) return false;
-					}
-				}
-
-				localFiles.Files = new List<string>();
+				cancelToken.ThrowIfCancellationRequested();
+				var files = new List<string>();
 
 				string unzipFolder = _extractedFilesDir + "dataDownload/";
 				string sourcePath = unzipFolder + "files/";
 				string destinationPath = withDirectory.GetInstancePath(instanceId);
+				var existingWorlds = GetExistingWorlds(destinationPath);
 
 				foreach (string dirPath in Directory.GetDirectories(sourcePath, "*", SearchOption.AllDirectories))
 				{
+					if (IsExistingWorldPath(dirPath.Substring(sourcePath.Length), existingWorlds))
+						continue;
+
 					string dir = dirPath.Replace(sourcePath, destinationPath);
 					if (!Directory.Exists(dir))
 					{
@@ -198,12 +193,19 @@ namespace Lexplosion.Logic.FileSystem.Installers
 
 				foreach (string path in Directory.GetFiles(sourcePath, "*.*", SearchOption.AllDirectories))
 				{
+					if (IsExistingWorldPath(path.Substring(sourcePath.Length), existingWorlds))
+						continue;
+
 					if (Path.GetFileName(path) != "manifest.jaon")
 					{
-						File.Copy(path, path.Replace(sourcePath, destinationPath), true);
-						localFiles.Files.Add(path.Replace(sourcePath, "/").Replace("\\", "/"));
+						cancelToken.ThrowIfCancellationRequested();
+						WithDirectory.ReplaceDownloadedFile(path, path.Replace(sourcePath, destinationPath));
+						files.Add(path.Replace(sourcePath, "/").Replace("\\", "/"));
 					}
 				}
+
+				RemoveObsoleteInstanceFiles(destinationPath, localFiles.Files, files, cancelToken);
+				localFiles.Files = files;
 
 				try
 				{
@@ -242,6 +244,11 @@ namespace Lexplosion.Logic.FileSystem.Installers
 
 			if (installedAddons != null)
 			{
+				foreach (var entry in installedAddons)
+				{
+					compliteDownload.InstalledAddons[entry.Key] = entry.Value;
+				}
+
 				foreach (InstalledAddonInfo addon in data.Addons.Values)
 				{
 					if (installedAddons.ContainsKey(addon.ProjectID))
@@ -262,12 +269,10 @@ namespace Lexplosion.Logic.FileSystem.Installers
 						{
 							if (addon.Source == ProjectSource.Curseforge)
 							{
-								localAddon.RemoveFromDir(instanceFolder); // TODO: если скачивания будет уотменено, а мод уже удален, то сборка будет сломана, и такой косяк не только здесь
 								cursefrogeAddons.Add(addon);
 							}
 							else if (addon.Source == ProjectSource.Modrinth)
 							{
-								localAddon.RemoveFromDir(instanceFolder);
 								modrinthAddons.Add(addon);
 							}
 						}
@@ -330,6 +335,9 @@ namespace Lexplosion.Logic.FileSystem.Installers
 				{
 					AddonsDownload?.Invoke(totalDataCount, nowDataCount);
 
+					if (installedAddons != null && installedAddons.TryGetValue(addon.ProjectID, out var previousAddon))
+						previousAddon?.RemoveReplacedFile(instanceFolder, result.Value1);
+
 					compliteDownload.InstalledAddons[addon.ProjectID] = result.Value1;
 					SaveInstanceContent(compliteDownload);
 				}
@@ -362,6 +370,9 @@ namespace Lexplosion.Logic.FileSystem.Installers
 				{
 					AddonsDownload?.Invoke(totalDataCount, nowDataCount);
 
+					if (installedAddons != null && installedAddons.TryGetValue(addon.ProjectID, out var previousAddon))
+						previousAddon?.RemoveReplacedFile(instanceFolder, result.Value1);
+
 					compliteDownload.InstalledAddons[addon.ProjectID] = result.Value1;
 					SaveInstanceContent(compliteDownload);
 				}
@@ -378,6 +389,15 @@ namespace Lexplosion.Logic.FileSystem.Installers
 
 			if (errors.Count == 0 && !cancelToken.IsCancellationRequested)
 			{
+				if (installedAddons != null)
+				{
+					foreach (string addonId in installedAddons.Keys)
+					{
+						if (!data.Addons.ContainsKey(addonId))
+							compliteDownload.InstalledAddons.Remove(addonId);
+					}
+				}
+
 				compliteDownload.FullClient = true;
 			}
 

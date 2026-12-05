@@ -9,7 +9,6 @@ using Lexplosion.Logic.Objects.CommonClientData;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using System;
-using System.Collections;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.IO;
@@ -27,12 +26,19 @@ namespace Lexplosion.Logic.Management.Instances
 		public event Action<InstancesGroup> GroupDeleted;
 
 		private ConcurrentDictionary<string, InstanceClient> _installedInstances = new();
+		private readonly object _libraryLock = new object();
+
+		// Записи, которые не удалось загрузить, должны остаться в реестре.
+		private readonly InstalledInstancesFormat _unloadedInstances = new();
+		internal const string InstanceRegistrationFile = "instance-registration.json";
+		private bool _libraryReadFailed;
+		private bool _groupsReadFailed;
 		private List<InstancesGroup> _existsGroups = new(); //первая группа всегда all
 
 		/// <summary>
 		/// Содержит пары состоящие из внешнего и внутреннего id.
 		/// </summary>
-		private Dictionary<string, string> _idsPairs = new();
+		private readonly ConcurrentDictionary<string, string> _idsPairs = new();
 		private readonly AppServiceContainer _services;
 
 		public int LibrarySize { get => _installedInstances.Count; }
@@ -121,20 +127,56 @@ namespace Lexplosion.Logic.Management.Instances
 		/// </summary>
 		public void SaveInstalledInstancesList()
 		{
-			// деаем список всех установленных сборок
-			var list = new InstalledInstancesFormat();
-			foreach (var inst in _installedInstances.Keys)
+			lock (_libraryLock)
 			{
-				list[inst] = new InstalledInstance
+				if (_libraryReadFailed)
 				{
-					Name = _installedInstances[inst].Name,
-					Type = _installedInstances[inst].Type,
-					IsInstalled = _installedInstances[inst].IsInstalled,
-				};
-			}
+					Runtime.DebugWrite("Сохранение библиотеки пропущено: не удалось прочитать исходный реестр сборок.");
+					return;
+				}
 
-			// сохраняем этот список
-			_services.DataFilesService.SaveFile(_services.DirectoryService.DirectoryPath + "/instanesList.json", JsonConvert.SerializeObject(list));
+				var list = new InstalledInstancesFormat();
+				foreach (var entry in _unloadedInstances)
+				{
+					list[entry.Key] = entry.Value;
+				}
+
+				foreach (var entry in _installedInstances)
+				{
+					list[entry.Key] = new InstalledInstance
+					{
+						Name = entry.Value.Name,
+						Type = entry.Value.Type,
+						IsInstalled = entry.Value.IsInstalled
+					};
+				}
+
+				if (!_services.DataFilesService.SaveFileWithBackup(_services.DirectoryService.DirectoryPath + "/instanesList.json", JsonConvert.SerializeObject(list)))
+					return;
+
+				// Дублируем запись рядом с игровыми файлами для восстановления при потере реестра.
+				foreach (var entry in _installedInstances)
+				{
+					string directory = _services.DirectoryService.GetInstancePath(entry.Key);
+					if (Directory.Exists(directory) && list.TryGetValue(entry.Key, out var registration))
+					{
+						string path = Path.Combine(directory, InstanceRegistrationFile);
+						string content = JsonConvert.SerializeObject(registration);
+						try
+						{
+							if (_services.DataFilesService.ReadFile(path) == content)
+								continue;
+						}
+						catch (Exception ex)
+						{
+							Runtime.DebugWrite("Не удалось прочитать запись сборки " + entry.Key + ": " + ex);
+							continue;
+						}
+
+						_services.DataFilesService.SaveFile(path, content);
+					}
+				}
+			}
 		}
 
 		/// <summary>
@@ -142,18 +184,43 @@ namespace Lexplosion.Logic.Management.Instances
 		/// </summary>
 		internal void DefineInstalledInstances()
 		{
-			var list = _services.DataFilesService.GetFile<InstalledInstancesFormat>(_services.DirectoryService.DirectoryPath + "/instanesList.json");
+			InstalledInstancesFormat list;
+			try
+			{
+				list = _services.DataFilesService.ReadJsonWithBackup<InstalledInstancesFormat>(_services.DirectoryService.DirectoryPath + "/instanesList.json");
+			}
+			catch (Exception ex)
+			{
+				_libraryReadFailed = true;
+				Runtime.DebugWrite("Не удалось загрузить реестр сборок: " + ex);
+				if (!(ex is JsonException || ex is InvalidDataException))
+					return;
+
+				// Повреждённый реестр оставляем на диске, доступные записи восстанавливаем в памяти.
+				list = RecoverInstanceRegistrations();
+			}
+
+			if (list == null)
+				list = RecoverInstanceRegistrations();
+
+			LogUnregisteredInstances(list);
 
 			if (list != null)
 			{
 				foreach (string localId in list.Keys)
 				{
+					_unloadedInstances[localId] = list[localId];
+					if (list[localId] == null || !WithDirectory.IsValidInstanceId(localId) || ForbiddenIsCharsExists(localId))
+					{
+						Runtime.DebugWrite("Некорректная запись реестра сборок: " + localId);
+						continue;
+					}
+
 					VersionManifest instanceManifest = _services.DataFilesService.GetManifest(localId, false);
 					bool manifestIsCorrect =
 						(instanceManifest != null && instanceManifest.version != null && instanceManifest.version.GameVersion != null);
 
-					//проверяем имеется ли манифест, не содержит ли его id запрещенных символов
-					if (manifestIsCorrect && !ForbiddenIsCharsExists(localId))
+					if (manifestIsCorrect)
 					{
 						IInstanceSource sourceFactory = CreateSourceFactory(list[localId].Type);
 						if (sourceFactory == null)
@@ -181,14 +248,107 @@ namespace Lexplosion.Logic.Management.Instances
 						instance.UpdateInfo(list[localId].Name, instanceManifest.version?.GameVersionInfo, logo, instanceVersion, list[localId].IsInstalled);
 
 						_installedInstances[localId] = instance;
+						_unloadedInstances.Remove(localId);
+					}
+					else
+					{
+						Runtime.DebugWrite("Не удалось загрузить манифест сборки: " + localId);
 					}
 				}
 			}
 		}
 
+		/// <summary>
+		/// Восстанавливает только явно сохранённые записи, не определяя платформу по имени папки.
+		/// </summary>
+		private InstalledInstancesFormat RecoverInstanceRegistrations()
+		{
+			var result = new InstalledInstancesFormat();
+			try
+			{
+				string root = _services.DirectoryService.InstancesPath;
+				if (!Directory.Exists(root))
+					return result;
+
+				foreach (string directory in Directory.EnumerateDirectories(root))
+				{
+					string id = Path.GetFileName(directory);
+					if (!WithDirectory.IsValidInstanceId(id) || ForbiddenIsCharsExists(id))
+						continue;
+
+					var data = _services.DataFilesService.GetFile<JObject>(Path.Combine(directory, InstanceRegistrationFile));
+					if (data == null || data["Name"]?.Type != JTokenType.String ||
+						data["Type"]?.Type != JTokenType.Integer || data["IsInstalled"]?.Type != JTokenType.Boolean)
+						continue;
+
+					try
+					{
+						var registration = data.ToObject<InstalledInstance>();
+						if (registration.Type == InstanceSource.None || !Enum.IsDefined(typeof(InstanceSource), registration.Type))
+							continue;
+
+						result[id] = registration;
+					}
+					catch (JsonException ex)
+					{
+						Runtime.DebugWrite("Некорректная резервная запись сборки " + id + ": " + ex);
+					}
+				}
+			}
+			catch (Exception ex)
+			{
+				Runtime.DebugWrite("Не удалось восстановить записи сборок: " + ex);
+				_libraryReadFailed = true;
+			}
+
+			return result;
+		}
+
+		/// <summary>
+		/// Находит папки, для которых нет записи в реестре. Тип и имя сборки без реестра неизвестны.
+		/// </summary>
+		private void LogUnregisteredInstances(InstalledInstancesFormat list)
+		{
+			try
+			{
+				string path = _services.DirectoryService.InstancesPath;
+				if (!Directory.Exists(path))
+					return;
+
+				var knownIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+				if (list != null)
+					knownIds.UnionWith(list.Keys);
+
+				foreach (string directory in Directory.EnumerateDirectories(path))
+				{
+					string localId = Path.GetFileName(directory);
+					if (!knownIds.Contains(localId))
+						Runtime.DebugWrite("Папка сборки отсутствует в реестре: " + directory);
+				}
+			}
+			catch (Exception ex)
+			{
+				Runtime.DebugWrite("Не удалось проверить папки сборок: " + ex);
+			}
+		}
+
 		internal void DefineExistsGroups()
 		{
-			var groups = _services.DataFilesService.GetGroups();
+			HashSet<InstalledInstancesGroup> groups;
+			try
+			{
+				groups = _services.DataFilesService.ReadGroups();
+			}
+			catch (Exception ex)
+			{
+				_groupsReadFailed = true;
+				Runtime.DebugWrite("Не удалось загрузить группы сборок: " + ex);
+				groups = new();
+			}
+
+			// Если реестр не прочитан, нельзя отличить недоступную сборку от удалённой.
+			bool PreserveUnloaded(string id) => _libraryReadFailed || _unloadedInstances.ContainsKey(id) ||
+				(WithDirectory.IsValidInstanceId(id) && Directory.Exists(_services.DirectoryService.GetInstancePath(id)));
 
 			using (var enumerator = groups.GetEnumerator())
 			{
@@ -204,12 +364,12 @@ namespace Lexplosion.Logic.Management.Instances
 				{
 					// если первая группа не all, то сначала добавляем группу all, а потом текущую группу
 					_existsGroups.Add(new InstancesGroup(_installedInstances.Values, _services));
-					_existsGroups.Add(new InstancesGroup(groupInfo, _installedInstances, _services));
+					_existsGroups.Add(new InstancesGroup(groupInfo, _installedInstances, _services, PreserveUnloaded));
 				}
 				else
 				{
 					//если первая группа all, то добавляем в нее сборки, которых не хватает, и закидываем группу в список
-					var group = new InstancesGroup(groupInfo, _installedInstances, _services);
+					var group = new InstancesGroup(groupInfo, _installedInstances, _services, PreserveUnloaded);
 					group.AddIfNotExists(_installedInstances.Values);
 					_existsGroups.Add(group);
 				}
@@ -219,7 +379,7 @@ namespace Lexplosion.Logic.Management.Instances
 				{
 					groupInfo = enumerator.Current;
 					if (groupInfo.Id == InstancesGroup.AllInctancesGroupId) continue; // группу all мы уже добавили в начале
-					_existsGroups.Add(new InstancesGroup(groupInfo, _installedInstances, _services));
+					_existsGroups.Add(new InstancesGroup(groupInfo, _installedInstances, _services, PreserveUnloaded));
 				}
 			}
 		}
@@ -257,9 +417,9 @@ namespace Lexplosion.Logic.Management.Instances
 				if (string.IsNullOrWhiteSpace(instance.ExternalId)) continue;
 
 				InstanceClient instanceClient;
-				if (_idsPairs.ContainsKey(instance.ExternalId))
+				if (instance.ExternalId != null && _idsPairs.TryGetValue(instance.ExternalId, out string localId) &&
+					_installedInstances.TryGetValue(localId, out instanceClient) && instanceClient.CreatedLocally)
 				{
-					instanceClient = _installedInstances[_idsPairs[instance.ExternalId]];
 					instanceClient.CheckUpdates();
 					instanceClient.UpdateInfo(instance.Name, null, instance.Categories, instance.Summary, instance.Description, instance.Author, instance.WebsiteUrl);
 					instanceClient.DownloadLogo(instance.LogoUrl, instanceClient.SaveAssets);
@@ -346,9 +506,9 @@ namespace Lexplosion.Logic.Management.Instances
 				return null;
 
 			InstanceClient instanceClient;
-			if (_idsPairs.ContainsKey(instance.ExternalId))
+			if (_idsPairs.TryGetValue(instance.ExternalId, out string localId) &&
+				_installedInstances.TryGetValue(localId, out instanceClient) && instanceClient.CreatedLocally)
 			{
-				instanceClient = _installedInstances[_idsPairs[instance.ExternalId]];
 				instanceClient.CheckUpdates();
 				instanceClient.UpdateInfo(instance.Name, null, instance.Categories, instance.Summary, instance.Description, instance.Author, instance.WebsiteUrl);
 				_ = instanceClient.DownloadLogoAsync(instance.LogoUrl, instanceClient.SaveAssets, cancellationToken);
@@ -379,9 +539,9 @@ namespace Lexplosion.Logic.Management.Instances
 			if (instance != null)
 			{
 				// TODO: тут пока нет необходимости получать лого, но потом она может появиться
-				if (_idsPairs.ContainsKey(instance.ExternalId))
+				if (instance.ExternalId != null && _idsPairs.TryGetValue(instance.ExternalId, out string localId) &&
+					_installedInstances.TryGetValue(localId, out instanceClient) && instanceClient.CreatedLocally)
 				{
-					instanceClient = _installedInstances[_idsPairs[instance.ExternalId]];
 					instanceClient.CheckUpdates();
 				}
 				else
@@ -405,6 +565,12 @@ namespace Lexplosion.Logic.Management.Instances
 
 		public void SaveAllGroups()
 		{
+			if (_groupsReadFailed)
+			{
+				Runtime.DebugWrite("Сохранение списка групп пропущено: исходный список не загружен.");
+				return;
+			}
+
 			_services.DataFilesService.RewriteGroupsInfo(_existsGroups.Select(x => x.BuildInstalledInstanceGroup()));
 		}
 
@@ -419,7 +585,8 @@ namespace Lexplosion.Logic.Management.Instances
 				client.CreateLocalStruct(localId);
 
 				_installedInstances[localId] = client;
-				_idsPairs[client.ExternalId] = localId;
+				if (client.ExternalId != null)
+					_idsPairs[client.ExternalId] = localId;
 
 				AddToDefaultGroup(client);
 				SaveInstalledInstancesList();
@@ -431,12 +598,41 @@ namespace Lexplosion.Logic.Management.Instances
 		/// </summary>
 		public void DeleteFromLibrary(InstanceClient client)
 		{
-			if (client.LocalId == null) return;
+			TryDeleteFromLibrary(client);
+		}
 
-			_installedInstances.TryRemove(client.LocalId, out _);
+		public bool TryDeleteFromLibrary(InstanceClient client)
+		{
+			if (!client.TryBeginOperation())
+				return false;
+
+			try
+			{
+				return DeleteFromLibraryCore(client);
+			}
+			finally
+			{
+				client.EndOperation();
+			}
+		}
+
+		// Вызывается также рабочим потоком копирования после отмены его собственной операции.
+		private bool DeleteFromLibraryCore(InstanceClient client)
+		{
+			// Устаревший экземпляр клиента не должен удалять другую сборку с тем же идентификатором.
+			if (client.LocalId == null || !_installedInstances.TryGetValue(client.LocalId, out var registered) || !ReferenceEquals(client, registered))
+				return false;
+
+			// Запись остаётся в реестре, пока игровые файлы не удалены.
+			if (!client.DeleteLocalStruct())
+				return false;
+
+			if (!((ICollection<KeyValuePair<string, InstanceClient>>)_installedInstances).Remove(new KeyValuePair<string, InstanceClient>(client.LocalId, client)))
+				return false;
 			if (client.ExternalId != null)
 			{
-				_idsPairs.Remove(client.ExternalId);
+				// Копия сборки может иметь тот же внешний ID, но другой локальный ID.
+				((ICollection<KeyValuePair<string, string>>)_idsPairs).Remove(new KeyValuePair<string, string>(client.ExternalId, client.LocalId));
 			}
 
 			foreach (var group in _existsGroups)
@@ -444,9 +640,9 @@ namespace Lexplosion.Logic.Management.Instances
 				group.RemoveInstance(client);
 			}
 
-			client.DeleteLocalStruct();
 			SaveAllGroups();
 			SaveInstalledInstancesList();
+			return true;
 		}
 
 		private string GenerateInstanceId(string clientName)
@@ -466,47 +662,33 @@ namespace Lexplosion.Logic.Management.Instances
 
 			if (ForbiddenIsCharsExists(instanceId))
 			{
-				int j = 0;
-				while (j < instanceId.Length)
+				foreach (char ch in instanceId)
 				{
-					if (ForbiddenIsCharsExists(instanceId[j].ToString()))
-					{
-						instanceId = instanceId.Replace(instanceId[j], '_');
-					}
-					j++;
-				}
-
-				if (_installedInstances.ContainsKey(instanceId) || DirectoryIsExists(_services.DirectoryService.GetInstancePath(instanceId)))
-				{
-					string instanceId_ = instanceId;
-					int i = 0;
-					do
-					{
-						if (i > 0)
-						{
-							instanceId_ = instanceId + " (" + i + ")";
-						}
-						i++;
-					}
-					while (_installedInstances.ContainsKey(instanceId_) || DirectoryIsExists(_services.DirectoryService.GetInstancePath(instanceId_)));
-					instanceId = instanceId_;
+					if (ForbiddenIsCharsExists(ch.ToString()))
+						instanceId = instanceId.Replace(ch, '_');
 				}
 			}
-			else if (_installedInstances.ContainsKey(instanceId) || DirectoryIsExists(_services.DirectoryService.GetInstancePath(instanceId)))
+
+			instanceId = instanceId.Trim().TrimEnd('.', ' ');
+			if (string.IsNullOrWhiteSpace(instanceId))
+				instanceId = "instance";
+
+			lock (_libraryLock)
 			{
-				string instanceId_ = instanceId;
-				int i = 0;
-				do
+				string name = instanceId;
+				int index = 1;
+				while (_installedInstances.Keys.Contains(instanceId, StringComparer.OrdinalIgnoreCase) ||
+					_unloadedInstances.Keys.Contains(instanceId, StringComparer.OrdinalIgnoreCase) ||
+					Directory.Exists(_services.DirectoryService.GetInstancePath(instanceId)) ||
+					Directory.Exists(_services.DirectoryService.DirectoryPath + "/instances-assets/" + instanceId))
 				{
-					instanceId_ = instanceId + " (" + i + ")";
-					i++;
+					instanceId = name + " (" + index++ + ")";
 				}
-				while (_installedInstances.ContainsKey(instanceId_) || DirectoryIsExists(_services.DirectoryService.GetInstancePath(instanceId_)));
 
-				instanceId = instanceId_;
+				// Резервируем папку до выхода из блокировки: параллельный импорт получит другой идентификатор.
+				Directory.CreateDirectory(_services.DirectoryService.GetInstancePath(instanceId));
+				return instanceId;
 			}
-
-			return instanceId.Trim();
 		}
 
 		private void Import(in InstanceClient client, string fileAddr, bool fileAddrIsLocal, ImportData importData)
@@ -537,13 +719,14 @@ namespace Lexplosion.Logic.Management.Instances
 				client.CompleteInitialization(importRes);
 				client.DeleteLocalStruct();
 
-				importData.ResultHandler(new ClientInitResult(res, errors));
+				importData.ResultHandler(new ClientInitResult(importRes, errors));
 				client.State = StateType.Default;
 
 				return;
 			}
 
 			_installedInstances[localId] = client;
+			AddToDefaultGroup(client);
 			SaveInstalledInstancesList();
 
 			client.CompleteInitialization(InstanceInit.Successful);
@@ -716,7 +899,7 @@ namespace Lexplosion.Logic.Management.Instances
 			return client;
 		}
 
-		private InstanceClient CopyClient(InstanceClient client, BaseInstanceData newClientData, ImportData importData)
+		private InstanceClient CopyClientCore(InstanceClient client, BaseInstanceData newClientData, ImportData importData)
 		{
 			string name = client.Name + " (Copy)";
 			string id = GenerateInstanceId(name);
@@ -727,10 +910,12 @@ namespace Lexplosion.Logic.Management.Instances
 			BaseInstanceData baseData = newClientData ?? client.GetBaseData;
 			newClient.UpdateInfo(null, null, client.Categories, client.Summary, client.Description, client.Author, client.WebsiteUrl);
 			newClient.SetLogo(client.Logo);
-			newClient.IsInstalled = client.IsInstalled;
 			newClient.DeployLocally(baseData.Modloader, baseData.IsNwClient, null, baseData.ModloaderVersion, baseData.OptifineVersion, false);
 
+			// Копия ещё создаётся: её нельзя запустить или удалить как готовую сборку.
+			newClient.State = StateType.DownloadPrepare;
 			_installedInstances[id] = newClient;
+			AddToDefaultGroup(newClient);
 			SaveInstalledInstancesList();
 
 			new Thread(() =>
@@ -738,61 +923,30 @@ namespace Lexplosion.Logic.Management.Instances
 				var result = InstanceInit.Successful;
 				try
 				{
-					newClient.State = StateType.DownloadPrepare;
-
 					WithDirectory directoryService = _services.DirectoryService;
 					string from = directoryService.GetInstancePath(client.LocalId);
 					string to = directoryService.GetInstancePath(newClient.LocalId);
 
-					foreach (string dirPath in Directory.GetDirectories(from, "*", SearchOption.AllDirectories))
-					{
-						if (importData.CancelToken.IsCancellationRequested)
-						{
-							result = InstanceInit.IsCancelled;
-							newClient.State = StateType.DownloadInCancellation;
-							DeleteFromLibrary(newClient);
-							return;
-						}
-
-						try
-						{
-							Directory.CreateDirectory(dirPath.Replace(from, to));
-						}
-						catch (Exception ex)
-						{
-							Runtime.DebugWrite("Exception " + ex);
-						}
-					}
-
-					foreach (string sourcePath in Directory.GetFiles(from, "*.*", SearchOption.AllDirectories))
-					{
-						if (importData.CancelToken.IsCancellationRequested)
-						{
-							result = InstanceInit.IsCancelled;
-							newClient.State = StateType.DownloadInCancellation;
-							DeleteFromLibrary(newClient);
-							return;
-						}
-
-						string fileName = Path.GetFileName(sourcePath);
-						if (fileName == DataFilesManager.MANIFEST_FILE || fileName == DataFilesManager.MANIFEST_FILE_OLD) continue;
-
-						try
-						{
-							File.Copy(sourcePath, sourcePath.Replace(from, to), true);
-						}
-						catch (Exception ex)
-						{
-							Runtime.DebugWrite("Exception " + ex);
-						}
-					}
+					CopyInstanceFiles(from, to, false, importData.CancelToken);
+					newClient.IsInstalled = client.IsInstalled;
+				}
+				catch (OperationCanceledException) when (importData.CancelToken.IsCancellationRequested)
+				{
+					result = InstanceInit.IsCancelled;
+					newClient.State = StateType.DownloadInCancellation;
+					DeleteFromLibraryCore(newClient);
 				}
 				catch (Exception ex)
 				{
-					Runtime.DebugWrite("Exception " + ex);
+					// Частичная копия остаётся на диске, но не считается установленной.
+					result = InstanceInit.MoveFilesError;
+					Runtime.DebugWrite("Не удалось скопировать сборку " + client.LocalId + ": " + ex);
 				}
 				finally
 				{
+					// Исходная сборка больше не используется рабочим потоком.
+					client.EndOperation();
+					SaveInstalledInstancesList();
 					newClient.State = StateType.Default;
 					importData.ResultHandler(new ClientInitResult(result));
 				}
@@ -803,17 +957,44 @@ namespace Lexplosion.Logic.Management.Instances
 
 		public InstanceClient CopyClient(InstanceClient client, ImportData importData)
 		{
-			return CopyClient(client, null, importData);
+			if (!client.TryBeginOperation())
+				return null;
+
+			try
+			{
+				return CopyClientCore(client, null, importData);
+			}
+			catch
+			{
+				client.EndOperation();
+				throw;
+			}
 		}
 
 		public InstanceClient CopyClient(InstanceClient client, MinecraftVersion gameVersion, ClientType clientType, string modloaderVersion, Action<List<InstanceAddon>> getUncopiedAddons, ImportData importData)
+		{
+			if (!client.TryBeginOperation())
+				return null;
+
+			try
+			{
+				return CopyClientCore(client, gameVersion, clientType, modloaderVersion, getUncopiedAddons, importData);
+			}
+			catch
+			{
+				client.EndOperation();
+				throw;
+			}
+		}
+
+		private InstanceClient CopyClientCore(InstanceClient client, MinecraftVersion gameVersion, ClientType clientType, string modloaderVersion, Action<List<InstanceAddon>> getUncopiedAddons, ImportData importData)
 		{
 			BaseInstanceData baseData = client.GetBaseData;
 
 			if (baseData.Modloader == clientType && baseData.GameVersion == gameVersion)
 			{
 				baseData.ModloaderVersion = modloaderVersion;
-				return CopyClient(client, baseData, importData);
+				return CopyClientCore(client, baseData, importData);
 			}
 
 			string name = client.Name + " (Copy)";
@@ -824,10 +1005,12 @@ namespace Lexplosion.Logic.Management.Instances
 
 			newClient.UpdateInfo(null, null, client.Categories, client.Summary, client.Description, client.Author, client.WebsiteUrl);
 			newClient.SetLogo(client.Logo);
-			newClient.IsInstalled = client.IsInstalled;
 			newClient.DeployLocally(clientType, baseData.IsNwClient, null, modloaderVersion, baseData.OptifineVersion, false);
 
+			// Копия ещё создаётся: её нельзя запустить или удалить как готовую сборку.
+			newClient.State = StateType.DownloadPrepare;
 			_installedInstances[id] = newClient;
+			AddToDefaultGroup(newClient);
 			SaveInstalledInstancesList();
 
 			new Thread(() =>
@@ -835,72 +1018,12 @@ namespace Lexplosion.Logic.Management.Instances
 				var initRes = InstanceInit.Successful;
 				try
 				{
-					newClient.State = StateType.DownloadPrepare;
-
 					WithDirectory directoryService = _services.DirectoryService;
 
 					string from = directoryService.GetInstancePath(client.LocalId);
 					string to = directoryService.GetInstancePath(newClient.LocalId);
 
-					var directoriesBlackList = new string[]
-					{
-						$"{from}{AddonsUtils.GetFolderName(AddonType.Mods)}",
-						$"{from}{AddonsUtils.GetFolderName(AddonType.Resourcepacks)}",
-						$"{from}{AddonsUtils.GetFolderName(AddonType.Shaders)}"
-					};
-
-					foreach (string dirPath in Directory.GetDirectories(from, "*", SearchOption.AllDirectories))
-					{
-						if (importData.CancelToken.IsCancellationRequested)
-						{
-							initRes = InstanceInit.IsCancelled;
-							newClient.State = StateType.DownloadInCancellation;
-							DeleteFromLibrary(newClient);
-							return;
-						}
-
-						try
-						{
-							Directory.CreateDirectory(dirPath.Replace(from, to));
-						}
-						catch (Exception ex)
-						{
-							Runtime.DebugWrite("Exception " + ex);
-						}
-					}
-
-					foreach (string sourcePath in Directory.GetFiles(from, "*.*", SearchOption.AllDirectories))
-					{
-						if (importData.CancelToken.IsCancellationRequested)
-						{
-							initRes = InstanceInit.IsCancelled;
-							newClient.State = StateType.DownloadInCancellation;
-							DeleteFromLibrary(newClient);
-							return;
-						}
-
-						string _sourcePath = sourcePath.Replace("\\", "/");
-						foreach (string dir in directoriesBlackList)
-						{
-							if (_sourcePath.StartsWith(dir)) goto ToNextIteration;
-						}
-
-						string fileName = Path.GetFileName(sourcePath);
-						if (fileName == DataFilesManager.MANIFEST_FILE || fileName == DataFilesManager.MANIFEST_FILE_OLD
-						|| fileName == DataFilesManager.INSTANCE_PLATFORM_DATA_FILE || fileName == DataFilesManager.INSTANCE_PLATFORM_DATA_FILE_OLD)
-							continue;
-
-						try
-						{
-							File.Copy(sourcePath, sourcePath.Replace(from, to), true);
-						}
-						catch (Exception ex)
-						{
-							Runtime.DebugWrite("Exception " + ex);
-						}
-
-					ToNextIteration:;
-					}
+					CopyInstanceFiles(from, to, true, importData.CancelToken);
 
 					var addonsManager = AddonsManager.GetManager(baseData, _services);
 
@@ -927,7 +1050,7 @@ namespace Lexplosion.Logic.Management.Instances
 						{
 							initRes = InstanceInit.IsCancelled;
 							newClient.State = StateType.DownloadInCancellation;
-							DeleteFromLibrary(newClient);
+							DeleteFromLibraryCore(newClient);
 							return;
 						}
 
@@ -946,15 +1069,27 @@ namespace Lexplosion.Logic.Management.Instances
 						});
 					}
 
+					importData.CancelToken.ThrowIfCancellationRequested();
 					if (errors.Count > 0) getUncopiedAddons(errors);
 
 				}
+				catch (OperationCanceledException) when (importData.CancelToken.IsCancellationRequested)
+				{
+					initRes = InstanceInit.IsCancelled;
+					newClient.State = StateType.DownloadInCancellation;
+					DeleteFromLibraryCore(newClient);
+				}
 				catch (Exception ex)
 				{
-					Runtime.DebugWrite("Exception " + ex);
+					// Частичная копия остаётся на диске, но не считается установленной.
+					initRes = InstanceInit.MoveFilesError;
+					Runtime.DebugWrite("Не удалось скопировать сборку " + client.LocalId + ": " + ex);
 				}
 				finally
 				{
+					// Исходная сборка больше не используется рабочим потоком.
+					client.EndOperation();
+					SaveInstalledInstancesList();
 					newClient.State = StateType.Default;
 					importData.ResultHandler(new ClientInitResult(initRes));
 				}
@@ -962,6 +1097,46 @@ namespace Lexplosion.Logic.Management.Instances
 			}).Start();
 
 			return newClient;
+		}
+
+		/// <summary>
+		/// Копирует файлы сборки, не подменяя манифест новой сборки.
+		/// Ошибки файловой системы и отмена передаются вызывающему коду.
+		/// </summary>
+		internal static void CopyInstanceFiles(string from, string to, bool changeVersion, CancellationToken cancelToken)
+		{
+			from = Path.GetFullPath(from).TrimEnd('\\', '/') + Path.DirectorySeparatorChar;
+
+			foreach (string directory in Directory.GetDirectories(from, "*", SearchOption.AllDirectories))
+			{
+				cancelToken.ThrowIfCancellationRequested();
+				Directory.CreateDirectory(Path.Combine(to, directory.Substring(from.Length)));
+			}
+
+			foreach (string source in Directory.GetFiles(from, "*.*", SearchOption.AllDirectories))
+			{
+				cancelToken.ThrowIfCancellationRequested();
+				string fileName = Path.GetFileName(source);
+				if (fileName == DataFilesManager.MANIFEST_FILE || fileName == DataFilesManager.MANIFEST_FILE_OLD ||
+					fileName == InstanceRegistrationFile)
+					continue;
+
+				string relativePath = source.Substring(from.Length);
+				if (changeVersion)
+				{
+					string firstSegment = relativePath.Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)[0];
+					if (string.Equals(firstSegment, AddonsUtils.GetFolderName(AddonType.Mods), StringComparison.OrdinalIgnoreCase) ||
+						string.Equals(firstSegment, AddonsUtils.GetFolderName(AddonType.Resourcepacks), StringComparison.OrdinalIgnoreCase) ||
+						string.Equals(firstSegment, AddonsUtils.GetFolderName(AddonType.Shaders), StringComparison.OrdinalIgnoreCase) ||
+						fileName == DataFilesManager.INSTANCE_PLATFORM_DATA_FILE ||
+						fileName == DataFilesManager.INSTANCE_PLATFORM_DATA_FILE_OLD)
+						continue;
+				}
+
+				File.Copy(source, Path.Combine(to, relativePath), true);
+			}
+
+			cancelToken.ThrowIfCancellationRequested();
 		}
 
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -994,17 +1169,6 @@ namespace Lexplosion.Logic.Management.Instances
 			}
 		}
 
-		private bool DirectoryIsExists(string path)
-		{
-			try
-			{
-				return Directory.Exists(path);
-			}
-			catch
-			{
-				return false;
-			}
-		}
 
 	}
 }

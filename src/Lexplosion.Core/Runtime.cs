@@ -67,6 +67,18 @@ namespace Lexplosion
 
 		public static void InitializedSystem(int updaterOffsetLeft, int updaterOffsetRight)
 		{
+			CurrentProcess = Process.GetCurrentProcess();
+
+			// Проверяем второй экземпляр до инициализации файлов и очистки временной папки.
+			if (!InstanceCheck())
+			{
+				WebSocketClient ws = new WebSocketClient(new IPEndPoint(IPAddress.Parse("127.0.0.1"), 54352));
+				//отправляем уже запущеному лаунчеру запрос о том, что надо бы блять что-то сделать, а то юзер новый запустить пытается
+				ws.SendData("$lexplosionOpened:" + CurrentProcess.Id);
+				CurrentProcess.Kill(); //стопаем этот процесс
+				return;
+			}
+
 			//подписываемся на эвент вылета, чтобы логировать все необработанные исключения
 			AppDomain.CurrentDomain.UnhandledException += delegate (object sender, UnhandledExceptionEventArgs args)
 			{
@@ -97,17 +109,6 @@ namespace Lexplosion
 
 			LaunchGame.OnlineGameSystemStarted += AddImportantTask;
 			LaunchGame.OnlineGameSystemStoped += RemoveImportantTask;
-
-			CurrentProcess = Process.GetCurrentProcess();
-
-			// Проверяем запущен ли лаунчер.
-			if (!InstanceCheck())
-			{
-				WebSocketClient ws = new WebSocketClient(new IPEndPoint(IPAddress.Parse("127.0.0.1"), 54352));
-				//отправляем уже запущеному лаунчеру запрос о том, что надо бы блять что-то сделать, а то юзер новый запустить пытается
-				ws.SendData("$lexplosionOpened:" + CurrentProcess.Id);
-				CurrentProcess.Kill(); //стопаем этот процесс
-			}
 
 			var initInfo = nightWorldApi.LoadLauncherInitInfo();
 			Runtime.DebugWrite($"Init info (launcher version: {initInfo?.LauncherVersion}, latest news id: {initInfo?.LatestNewsId})");

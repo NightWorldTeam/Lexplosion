@@ -362,8 +362,7 @@ namespace Lexplosion.Logic.FileSystem.Installers
                             updates[dir + "/" + file] = filesList.data[dir].objects[file].lastUpdate; //добавляем файл в список последних обновлений
                             if (actualPath != basePath) //перименовываем файл, если его actualPath отличается от basePath
                             {
-                                withDirectory.DelFile(instancePath + actualPath);
-                                File.Move(instancePath + basePath, instancePath + actualPath);
+                                WithDirectory.ReplaceDownloadedFile(instancePath + basePath, instancePath + actualPath);
                             }
                         }
 
@@ -375,9 +374,12 @@ namespace Lexplosion.Logic.FileSystem.Installers
                     }
                 }
 
-                //удаляем старые файлы
+                // Не удаляем устаревшие файлы, если обновление было отменено или не завершилось.
                 foreach (string file in oldFiles)
                 {
+                    if (cancelToken.IsCancellationRequested || errors.Count > 0)
+                        break;
+
                     if (content.ContainsKey(file))
                     {
                         InstalledAddonInfo addon = installedAddons[content[file]];
@@ -517,8 +519,6 @@ namespace Lexplosion.Logic.FileSystem.Installers
 
                 if (!res.IsSucces) return false;
 
-                withDirectory.DelFile(to + file);
-
                 ZipFile.ExtractToDirectory(temp + zipFile, temp);
                 File.Delete(temp + zipFile);
 
@@ -532,8 +532,10 @@ namespace Lexplosion.Logic.FileSystem.Installers
                     {
                         if (Convert.ToBase64String(sha.ComputeHash(fileBytes)) == sha1 && fileBytes.Length == size)
                         {
-                            withDirectory.DelFile(to + file);
-                            File.Move(temp + file, to + file);
+                            // Закрываем файл перед заменой и не трогаем старую версию до проверки хеша.
+                            fstream.Close();
+                            taskArgs.CancelToken.ThrowIfCancellationRequested();
+                            WithDirectory.ReplaceDownloadedFile(temp + file, to + file);
 
                             return true;
                         }

@@ -29,7 +29,6 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.MainContent.Content.GeneralSettings
 		private readonly ComputerInfo ci = new ComputerInfo();
 		private readonly ClientsManager _clientsManager = Runtime.ClientsManager;
 		private readonly DataFilesManager _dataFilesManager = Runtime.ServicesContainer.DataFilesService;
-		private readonly WithDirectory _withDirectory = Runtime.ServicesContainer.DirectoryService;
 
 		public IEnumerable<string> Resolutions { get; }
 
@@ -80,48 +79,37 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.MainContent.Content.GeneralSettings
 		{
 			get => GlobalData.GeneralSettings.GamePath.Replace('\\', '/'); set
 			{
-				var isCorrectPath = DirectoryHelper.DirectoryNameIsValid(value);
+				if (!DirectoryHelper.DirectoryNameIsValid(value))
+					return;
 
-				if (isCorrectPath)
+				string path = _dataFilesManager.CreateAcceptableGamePath(value, out bool newDirIsEmpty);
+				if (string.Equals(path, SystemPath, StringComparison.OrdinalIgnoreCase))
+					return;
+
+				if (_clientsManager.LibrarySize > 0 && newDirIsEmpty)
 				{
-					GlobalData.GeneralSettings.GamePath = _dataFilesManager.CreateAcceptableGamePath(value, out bool newDirIsEmpty);
-					OnPropertyChanged();
-					_dataFilesManager.SaveSettings(GlobalData.GeneralSettings);
-
 					bool copyEntireOldDirectory = false;
-
-					if (_clientsManager.LibrarySize > 0 && newDirIsEmpty)
-					{
-						var entireDirectoryCopyModal = new ConfirmActionViewModel(
-							_appCore.Resources["DirectoryTransfer"] as string,
-							string.Format(_appCore.Resources["DirectoryTransferDescription"] as string),
-							_appCore.Resources["DirectoryTransferAgreeButtonText"] as string,
-							(obj) =>
-							{
-								copyEntireOldDirectory = true;
-								DirectoryTransfer();
-							});
-
-						entireDirectoryCopyModal.Closed += () =>
+					var entireDirectoryCopyModal = new ConfirmActionViewModel(
+						_appCore.Resources["DirectoryTransfer"] as string,
+						_appCore.Resources["DirectoryTransferDescription"] as string,
+						_appCore.Resources["DirectoryTransferAgreeButtonText"] as string,
+						(obj) =>
 						{
-							if (!copyEntireOldDirectory)
-							{
-								_appCore.NotificationService.Notify(new SimpleNotification(
-									_appCore.Resources["RestartLauncher"] as string,
-									_appCore.Resources["RestartLauncherDescription"] as string)
-									);
-							}
-						};
+							copyEntireOldDirectory = true;
+							DirectoryTransfer(path);
+						});
 
-						_appCore.ModalNavigationStore.Open(entireDirectoryCopyModal);
-					}
-					else
+					entireDirectoryCopyModal.Closed += () =>
 					{
-						_appCore.NotificationService.Notify(new SimpleNotification(
-									_appCore.Resources["RestartLauncher"] as string,
-									_appCore.Resources["RestartLauncherDescription"] as string)
-									);
-					}
+						if (!copyEntireOldDirectory)
+							ChangeGamePath(path, false);
+					};
+
+					_appCore.ModalNavigationStore.Open(entireDirectoryCopyModal);
+				}
+				else
+				{
+					ChangeGamePath(path, false);
 				}
 			}
 		}
@@ -414,20 +402,38 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.MainContent.Content.GeneralSettings
 		#region Private Methods
 
 
-		private void DirectoryTransfer()
+		private void DirectoryTransfer(string path)
 		{
 			_appCore.SetGlobalLoadingStatus(true, "DirectoryTransferLoading", true);
 
 			Runtime.TaskRun(() =>
 			{
-				_withDirectory.SetNewDirectory(SystemPath);
-				_appCore.MessageService.Success("SuccessDirectoryTransfer", true);
-				_appCore.SetGlobalLoadingStatus(false);
-				_appCore.NotificationService.Notify(new SimpleNotification(
-					_appCore.Resources["RestartLauncher"] as string,
-					_appCore.Resources["RestartLauncherDescription"] as string)
-					);
+				try
+				{
+					ChangeGamePath(path, true);
+				}
+				finally
+				{
+					_appCore.SetGlobalLoadingStatus(false);
+				}
 			});
+		}
+
+		private void ChangeGamePath(string path, bool copyDirectory)
+		{
+			if (!_dataFilesManager.TryChangeGamePath(GlobalData.GeneralSettings, path, copyDirectory))
+			{
+				_appCore.MessageService.Error("DirectoryTransferFailed", true);
+				return;
+			}
+
+			OnPropertyChanged(nameof(SystemPath));
+			if (copyDirectory)
+				_appCore.MessageService.Success("SuccessDirectoryTransfer", true);
+
+			_appCore.NotificationService.Notify(new SimpleNotification(
+				_appCore.Resources["RestartLauncher"] as string,
+				_appCore.Resources["RestartLauncherDescription"] as string));
 		}
 
 		#endregion Private Methods

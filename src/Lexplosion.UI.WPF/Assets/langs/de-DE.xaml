@@ -694,6 +694,8 @@
     <!--  endregion Accounts  -->
 
     <!--  region Library  -->
+    <s:String x:Key="InstanceCopyFailed">Die Instanz konnte nicht vollständig kopiert werden. Die unvollständige Kopie bleibt erhalten.</s:String>
+    <s:String x:Key="InstanceOperationUnavailable">Die Aktion ist nicht verfügbar. Warten Sie, bis der aktuelle Vorgang abgeschlossen ist, und versuchen Sie es erneut.</s:String>
     <s:String x:Key="DeletingInstance">Modpack löschen</s:String>
     <s:String x:Key="DeletingInstanceDescription">
         Bist du sicher, dass du das Modpack löschen möchtest: {0}?
@@ -794,6 +796,7 @@
     <s:String x:Key="SuccessDirectoryTransfer">
         Daten des alten Verzeichnisses erfolgreich in das neue Verzeichnis kopiert.
     </s:String>
+    <s:String x:Key="DirectoryTransferFailed">Das Spielverzeichnis konnte nicht geändert werden. Der bisherige Pfad bleibt erhalten.</s:String>
     <s:String x:Key="DirectoryTransfer">
         Vollständiges Kopieren des alten Verzeichnisses
     </s:String>

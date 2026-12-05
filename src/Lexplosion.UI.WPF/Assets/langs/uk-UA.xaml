@@ -695,6 +695,8 @@
     <!--  endregion Accounts  -->
 
     <!--  region Library  -->
+    <s:String x:Key="InstanceCopyFailed">Не вдалося повністю скопіювати збірку. Неповну копію збережено.</s:String>
+    <s:String x:Key="InstanceOperationUnavailable">Операція зі збіркою недоступна. Дочекайтеся завершення поточної операції та повторіть спробу.</s:String>
     <s:String x:Key="DeletingInstance">Видалення збірки</s:String>
     <s:String x:Key="DeletingInstanceDescription">
         Ви дійсно хочете видалити збірку: {0}?
@@ -795,6 +797,7 @@
     <s:String x:Key="SuccessDirectoryTransfer">
         Копіювання даних старої директорії до нової успішно завершено.
     </s:String>
+    <s:String x:Key="DirectoryTransferFailed">Не вдалося змінити ігровий каталог. Попередній шлях збережено.</s:String>
     <s:String x:Key="DirectoryTransfer">
         Повне копіювання старої директорії
     </s:String>

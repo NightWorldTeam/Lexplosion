@@ -129,25 +129,56 @@ namespace Lexplosion.Logic.Objects
 			return false;
 		}
 
+		/// <summary>
+		/// Удаляет предыдущий файл только после успешной установки другого файла.
+		/// Карты при обновлении сохраняются, поскольку могут содержать прогресс игрока.
+		/// </summary>
+		internal void RemoveReplacedFile(string instancePath, InstalledAddonInfo replacement)
+		{
+			if (replacement == null || Type == AddonType.Maps || !replacement.IsExists(instancePath))
+				return;
+
+			string oldPath = ActualPath?.Replace('\\', '/').TrimStart('/');
+			string newPath = replacement.ActualPath?.Replace('\\', '/').TrimStart('/');
+			if (!string.Equals(oldPath, newPath, StringComparison.OrdinalIgnoreCase))
+				RemoveFromDir(instancePath);
+		}
+
 		public void RemoveFromDir(string instancePath)
 		{
-			if (Type == AddonType.Mods || Type == AddonType.Resourcepacks || Type == AddonType.Shaders)
+			try
 			{
-				try
+				if (string.IsNullOrWhiteSpace(ActualPath))
+					return;
+
+				string root = System.IO.Path.GetFullPath(instancePath).TrimEnd('\\', '/') + System.IO.Path.DirectorySeparatorChar;
+				string path = System.IO.Path.GetFullPath(System.IO.Path.Combine(root, ActualPath.TrimStart('\\', '/')));
+				if (!path.StartsWith(root, StringComparison.OrdinalIgnoreCase))
+					return;
+
+				if (Type == AddonType.Mods || Type == AddonType.Resourcepacks || Type == AddonType.Shaders)
 				{
-					File.Delete(instancePath + ActualPath);
+					File.Delete(path);
 				}
-				catch { }
+				else if (Type == AddonType.Maps)
+				{
+					string saves = System.IO.Path.Combine(root, "saves") + System.IO.Path.DirectorySeparatorChar;
+					// Старые записи карт могут содержать путь ко всей папке saves, а не к отдельному миру.
+					if (!path.TrimEnd('\\', '/').StartsWith(saves, StringComparison.OrdinalIgnoreCase))
+					{
+						Runtime.DebugWrite("Удаление карты отменено: неизвестен каталог отдельного мира " + ActualPath);
+						return;
+					}
+
+					Directory.Delete(path, true);
+				}
 			}
-			else if (Type == AddonType.Maps)
+			catch (Exception ex)
 			{
-				try
-				{
-					Directory.Delete(instancePath + ActualPath, true);
-				}
-				catch { }
+				Runtime.DebugWrite("Не удалось удалить аддон " + ActualPath + ": " + ex);
 			}
 		}
+
 	}
 
 	/// <summary>

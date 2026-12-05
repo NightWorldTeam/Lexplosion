@@ -32,6 +32,7 @@ namespace Lexplosion.Logic.Management.Instances
 		private readonly IInstanceSource _instanceSource;
 		private readonly AppServiceContainer _services;
 		private CancellationTokenSource _cancelTokenSource = null;
+		private int _operationActive;
 		private LaunchGame _gameManager = null;
 
 		private const string LogoFileName = "logo.png";
@@ -89,7 +90,7 @@ namespace Lexplosion.Logic.Management.Instances
 		#region info
 
 
-		private StateType _state = StateType.Default;
+		private volatile StateType _state = StateType.Default;
 		public StateType State
 		{
 			get => _state; internal set
@@ -409,12 +410,15 @@ namespace Lexplosion.Logic.Management.Instances
 			CreatedLocally = true;
 		}
 
-		internal void DeleteLocalStruct()
+		internal bool DeleteLocalStruct()
 		{
-			_services.DirectoryService.DeleteInstance(_localId);
+			if (!_services.DirectoryService.TryDeleteInstance(_localId))
+				return false;
+
 			UpdateAvailable = false;
 			CreatedLocally = false;
 			IsInstalled = false;
+			return true;
 		}
 
 		internal void UpdateInfo(MinecraftServerInstance server, bool autoLogin)
@@ -681,8 +685,33 @@ namespace Lexplosion.Logic.Management.Instances
 		/// </summary>
 		public void CancelDownload()
 		{
+			var cancellation = _cancelTokenSource;
+			if (cancellation == null)
+				return;
+
 			State = StateType.DownloadInCancellation;
-			_cancelTokenSource?.Cancel();
+			cancellation.Cancel();
+		}
+
+		/// <summary>
+		/// Не позволяет одновременно запускать, обновлять и удалять одну локальную сборку.
+		/// Не ожидает завершения чужой операции и не удерживает блокировку во время событий.
+		/// </summary>
+		internal bool TryBeginOperation()
+		{
+			if (Interlocked.CompareExchange(ref _operationActive, 1, 0) != 0)
+				return false;
+
+			if (CreatedLocally && IsComplete && State == StateType.Default)
+				return true;
+
+			EndOperation();
+			return false;
+		}
+
+		internal void EndOperation()
+		{
+			Interlocked.Exchange(ref _operationActive, 0);
 		}
 
 		internal void DownloadStateHandler(StateType stageType, ProgressHandlerArguments data)
@@ -696,46 +725,64 @@ namespace Lexplosion.Logic.Management.Instances
 		/// </summary>
 		public ClientInitResult Update(string instanceVersion = null)
 		{
-			_cancelTokenSource = new CancellationTokenSource();
-			State = StateType.DownloadPrepare;
-
-			Settings instanceSettings = GetSettings();
-			instanceSettings.Merge(GlobalData.GeneralSettings, true);
-
-			instanceVersion ??= _instanceVersionToDownload;
-
-			var generalSettings = GlobalData.GeneralSettings;
-			var activeAccount = Account.ActiveAccount?.IsAuthed == true ? Account.ActiveAccount : null;
-			var launchAccount = Account.LaunchAccount;
-
-			LaunchGame launchGame = new LaunchGame(_localId, generalSettings, instanceSettings, activeAccount, launchAccount, _instanceSource, _services, _cancelTokenSource.Token);
-			InitData data = launchGame.Update(DownloadStateHandler, FileDownloadEvent, instanceVersion);
-
-			UpdateAvailable = data.UpdatesAvailable;
-			if (data.InitResult == InstanceInit.IsCancelled)
+			if (!TryBeginOperation())
 			{
-				ProfileVersion = string.IsNullOrWhiteSpace(data.ClientVersion) ? ProfileVersion : data.ClientVersion;
-			}
-			else
-			{
-				ProfileVersion = data.ClientVersion;
+				Runtime.DebugWrite("Операция со сборкой недоступна: " + _localId);
+				return new ClientInitResult(InstanceInit.UnknownError);
 			}
 
-			if (data.InitResult == InstanceInit.Successful)
+			try
 			{
-				IsInstalled = (data.InitResult == InstanceInit.Successful);
-				_instanceVersionToDownload = null;
+				_cancelTokenSource = new CancellationTokenSource();
+				State = StateType.DownloadPrepare;
 
-				_internalDataChanged?.Invoke(); // чтобы если сборка установилась то флаг IsInstalled сохранился
+				Settings instanceSettings = GetSettings();
+				instanceSettings.Merge(GlobalData.GeneralSettings, true);
+
+				instanceVersion ??= _instanceVersionToDownload;
+
+				var generalSettings = GlobalData.GeneralSettings;
+				var activeAccount = Account.ActiveAccount?.IsAuthed == true ? Account.ActiveAccount : null;
+				var launchAccount = Account.LaunchAccount;
+
+				LaunchGame launchGame = new LaunchGame(_localId, generalSettings, instanceSettings, activeAccount, launchAccount, _instanceSource, _services, _cancelTokenSource.Token);
+				InitData data = launchGame.Update(DownloadStateHandler, FileDownloadEvent, instanceVersion);
+
+				UpdateAvailable = data.UpdatesAvailable;
+				if (data.InitResult == InstanceInit.IsCancelled)
+				{
+					ProfileVersion = string.IsNullOrWhiteSpace(data.ClientVersion) ? ProfileVersion : data.ClientVersion;
+				}
+				else
+				{
+					ProfileVersion = data.ClientVersion;
+				}
+
+				if (data.InitResult == InstanceInit.Successful)
+				{
+					IsInstalled = (data.InitResult == InstanceInit.Successful);
+					_instanceVersionToDownload = null;
+
+					_internalDataChanged?.Invoke(); // чтобы если сборка установилась то флаг IsInstalled сохранился
+				}
+
+				Runtime.DebugWrite("UpdateInstance-end " + data.InitResult);
+
+				return new ClientInitResult(data.InitResult, data.DownloadErrors);
 			}
-
-			Runtime.DebugWrite("UpdateInstance-end " + data.InitResult);
-
-			_cancelTokenSource = null;
-			_gameManager?.DeleteCancellationToken();
-			State = StateType.Default;
-
-			return new ClientInitResult(data.InitResult, data.DownloadErrors);
+			finally
+			{
+				try
+				{
+					_cancelTokenSource = null;
+					_gameManager?.DeleteCancellationToken();
+					State = StateType.Default;
+				}
+				finally
+				{
+					EndOperation();
+				}
+			}
 		}
 
 		/// <summary>
@@ -743,43 +790,64 @@ namespace Lexplosion.Logic.Management.Instances
 		/// </summary>
 		public ClientRunResult Run()
 		{
-			_cancelTokenSource = new CancellationTokenSource();
-
-			State = StateType.DownloadPrepare;
-
-			Settings instanceSettings = GetSettings();
-			instanceSettings.Merge(GlobalData.GeneralSettings, true);
-
-			var generalSettings = GlobalData.GeneralSettings;
-			var activeAccount = Account.ActiveAccount?.IsAuthed == true ? Account.ActiveAccount : null;
-			var launchAccount = Account.LaunchAccount;
-
-			_gameManager = new LaunchGame(_localId, generalSettings, instanceSettings, activeAccount, launchAccount, _instanceSource, _services, _cancelTokenSource.Token);
-			InitData data = _gameManager.Initialization(DownloadStateHandler, FileDownloadEvent);
-
-			UpdateAvailable = data.UpdatesAvailable;
-			ProfileVersion = data.ClientVersion;
-
-			bool runResult = false;
-
-			if (data.InitResult == InstanceInit.Successful)
+			if (!TryBeginOperation())
 			{
-				IsInstalled = true;
-				_internalDataChanged?.Invoke(); // чтобы если сборка установилась то флаг IsInstalled сохранился
-				State = StateType.Launching;
-
-				runResult = _gameManager.Run(data, () => { _gameManager = null; State = StateType.Default; }, Name);
-				_services.DataFilesService.SaveSettings(GlobalData.GeneralSettings);
-				// TODO: тут надо как-то определять что сборка обновилась и UpdateAvailable = false делать, если было обновление
+				Runtime.DebugWrite("Операция со сборкой недоступна: " + _localId);
+				return new ClientRunResult(InstanceInit.UnknownError, new List<string>(), false);
 			}
 
-			Runtime.DebugWrite("Run-end " + data.InitResult);
+			try
+			{
+				_cancelTokenSource = new CancellationTokenSource();
 
-			_cancelTokenSource = null;
-			_gameManager?.DeleteCancellationToken();
-			State = runResult ? StateType.GameRunning : StateType.Default;
+				State = StateType.DownloadPrepare;
 
-			return new ClientRunResult(data.InitResult, data.DownloadErrors, runResult);
+				Settings instanceSettings = GetSettings();
+				instanceSettings.Merge(GlobalData.GeneralSettings, true);
+
+				var generalSettings = GlobalData.GeneralSettings;
+				var activeAccount = Account.ActiveAccount?.IsAuthed == true ? Account.ActiveAccount : null;
+				var launchAccount = Account.LaunchAccount;
+
+				_gameManager = new LaunchGame(_localId, generalSettings, instanceSettings, activeAccount, launchAccount, _instanceSource, _services, _cancelTokenSource.Token);
+				InitData data = _gameManager.Initialization(DownloadStateHandler, FileDownloadEvent);
+
+				UpdateAvailable = data.UpdatesAvailable;
+				ProfileVersion = data.ClientVersion;
+
+				bool runResult = false;
+
+				if (data.InitResult == InstanceInit.Successful)
+				{
+					IsInstalled = true;
+					_internalDataChanged?.Invoke(); // чтобы если сборка установилась то флаг IsInstalled сохранился
+					State = StateType.Launching;
+
+					runResult = _gameManager.Run(data, () => { _gameManager = null; State = StateType.Default; }, Name);
+					_services.DataFilesService.SaveSettings(GlobalData.GeneralSettings);
+					// TODO: тут надо как-то определять что сборка обновилась и UpdateAvailable = false делать, если было обновление
+				}
+
+				Runtime.DebugWrite("Run-end " + data.InitResult);
+
+				State = runResult ? StateType.GameRunning : StateType.Default;
+
+				return new ClientRunResult(data.InitResult, data.DownloadErrors, runResult);
+			}
+			finally
+			{
+				try
+				{
+					_cancelTokenSource = null;
+					_gameManager?.DeleteCancellationToken();
+					if (State != StateType.GameRunning)
+						State = StateType.Default;
+				}
+				finally
+				{
+					EndOperation();
+				}
+			}
 		}
 
 		internal void CheckUpdates()

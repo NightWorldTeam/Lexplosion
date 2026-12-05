@@ -368,6 +368,8 @@
     <!--  endregion Accounts  -->
 
     <!--  region Library  -->
+    <s:String x:Key="InstanceCopyFailed">无法完整复制整合包。不完整的副本已保留。</s:String>
+    <s:String x:Key="InstanceOperationUnavailable">当前无法操作整合包。请等待当前操作完成后重试。</s:String>
     <s:String x:Key="DeletingInstance">删除整合包</s:String>
     <s:String x:Key="DeletingInstanceDescription">
         你确定要删除整合包：{0}？
@@ -468,6 +470,7 @@
     <s:String x:Key="SuccessDirectoryTransfer">
         旧目录数据成功复制到新目录。
     </s:String>
+    <s:String x:Key="DirectoryTransferFailed">无法更改游戏目录。已保留原路径。</s:String>
     <s:String x:Key="DirectoryTransfer">
         完整复制旧目录
     </s:String>

@@ -49,6 +49,74 @@ namespace Lexplosion.Logic.FileSystem.Installers
             webService = services.WebService;
         }
 
+        /// <summary>
+        /// Удаляет только файлы предыдущей версии, которых больше нет в архиве.
+        /// Сохранения миров и пути за пределами сборки не затрагиваются.
+        /// </summary>
+        internal static void RemoveObsoleteInstanceFiles(string instancePath, IEnumerable<string> oldFiles, IEnumerable<string> newFiles, CancellationToken cancelToken)
+        {
+            if (oldFiles == null)
+                return;
+
+            string root = Path.GetFullPath(instancePath).TrimEnd('\\', '/') + Path.DirectorySeparatorChar;
+            var currentFiles = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (string file in newFiles)
+            {
+                currentFiles.Add(file.Replace('\\', '/').TrimStart('/'));
+            }
+
+            foreach (string file in oldFiles)
+            {
+                cancelToken.ThrowIfCancellationRequested();
+                if (string.IsNullOrWhiteSpace(file))
+                    continue;
+
+                string relative = file.Replace('\\', '/').TrimStart('/');
+                string fullPath = Path.GetFullPath(Path.Combine(root, relative));
+                if (!fullPath.StartsWith(root, StringComparison.OrdinalIgnoreCase))
+                {
+                    Runtime.DebugWrite("Пропущен файл за пределами сборки: " + file);
+                    continue;
+                }
+
+                string normalized = fullPath.Substring(root.Length).Replace('\\', '/');
+                if (normalized.StartsWith("saves/", StringComparison.OrdinalIgnoreCase) ||
+                    currentFiles.Contains(normalized))
+                    continue;
+
+                File.Delete(fullPath);
+            }
+        }
+
+        /// <summary>
+        /// Запоминает существующие миры до переноса архива, чтобы не смешивать их с новой версией.
+        /// </summary>
+        internal static HashSet<string> GetExistingWorlds(string instancePath)
+        {
+            string saves = Path.Combine(instancePath, "saves");
+            var worlds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            if (Directory.Exists(saves))
+            {
+                foreach (string world in Directory.EnumerateDirectories(saves))
+                {
+                    worlds.Add(Path.GetFileName(world));
+                }
+            }
+
+            return worlds;
+        }
+
+        /// <summary>
+        /// Проверяет принадлежность относительного пути к существующему миру.
+        /// </summary>
+        internal static bool IsExistingWorldPath(string relativePath, HashSet<string> worlds)
+        {
+            string[] segments = relativePath.Replace('\\', '/').TrimStart('/').Split('/');
+            return segments.Length >= 2 &&
+                string.Equals(segments[0], "saves", StringComparison.OrdinalIgnoreCase) &&
+                worlds.Contains(segments[1]);
+        }
+
         public struct Assets
         {
             public struct AssetFile
@@ -419,8 +487,8 @@ namespace Lexplosion.Logic.FileSystem.Installers
                 ZipFile.ExtractToDirectory(temp + zipFile, temp);
                 File.Delete(temp + zipFile);
 
-                withDirectory.DelFile(to + file);
-                File.Move(temp + file, to + file);
+                taskArgs.CancelToken.ThrowIfCancellationRequested();
+                WithDirectory.ReplaceDownloadedFile(temp + file, to + file);
 
                 return true;
             }
@@ -454,8 +522,8 @@ namespace Lexplosion.Logic.FileSystem.Installers
 
                 if (!TryMultipleDownload(url, file, temp, taskArgs)) return false;
 
-                withDirectory.DelFile(to + file);
-                File.Move(temp + file, to + file);
+                taskArgs.CancelToken.ThrowIfCancellationRequested();
+                WithDirectory.ReplaceDownloadedFile(temp + file, to + file);
 
                 return true;
             }
@@ -584,12 +652,12 @@ namespace Lexplosion.Logic.FileSystem.Installers
 
                 TasksPerfomer tasksPerfomer = null;
                 if (libsToDownload.Count > 0)
-                    tasksPerfomer = new TasksPerfomer(7, libsToDownload.Count);
+                    tasksPerfomer = new TasksPerfomer(7);
 
                 long librariesVersion = updates["libraries"];
                 foreach (string lib in libsToDownload)
                 {
-                    if (cancelToken.IsCancellationRequested) return errors;
+                    if (cancelToken.IsCancellationRequested) break;
 
                     tasksPerfomer.ExecuteTask(() =>
                     {
@@ -631,175 +699,194 @@ namespace Lexplosion.Logic.FileSystem.Installers
 
             //скачиваем assets
             _assetsBlock.WaitOne(gameVersionName);
-
-            // скачиваем файлы objects
-            if (_assets.objects != null)
+            try
             {
-                int assetsCount = _assets.objects.Count;
-
-                TasksPerfomer perfomer = null;
-                if (assetsCount > 0)
-                    perfomer = new TasksPerfomer(7, assetsCount);
-
-                var taskArgs = new TaskArgs
+                // скачиваем файлы objects
+                if (_assets.objects != null)
                 {
-                    PercentHandler = delegate (int pr) { },
-                    CancelToken = cancelToken
-                };
+                    int assetsCount = _assets.objects.Count;
 
-                string assetsTemp = withDirectory.CreateTempDir();
-
-                int i = 0;
-                foreach (string asset in _assets.objects.Keys)
-                {
-                    if (cancelToken.IsCancellationRequested)
-                    {
-                        withDirectory.DelDirectory(assetsTemp);
-                        return errors;
-                    }
-
-                    perfomer.ExecuteTask(delegate ()
-                    {
-                        string assetHash = _assets.objects[asset].hash;
-                        if (assetHash != null && Regex.IsMatch(assetHash, @"\A[0-9a-fA-F]{40}\z"))
-                        {
-                            string assetPath = assetHash.Substring(0, 2);
-                            string filePath = $"{withDirectory.DirectoryPath}/assets/objects/{assetPath}/";
-                            if (!File.Exists($"{filePath}/{assetHash}"))
-                            {
-                                string url = "https://resources.download.minecraft.net/" + assetPath + "/" + assetHash;
-
-                                if (cancelToken.IsCancellationRequested) return;
-
-                                if (!UnsafeDownloadFile(url, filePath, assetHash, assetsTemp, taskArgs))
-                                {
-                                    CallFileDownloadEvent("asstes: " + asset, 100, DownloadFileProgress.Error);
-                                    errors.Add("asstes: " + asset);
-                                    Runtime.DebugWrite("Downloading error " + asset);
-                                }
-
-                                updated++;
-                                CallBaseDownloadEvent(_updatesCount, updated);
-                            }
-                        }
-                        else
-                        {
-                            CallFileDownloadEvent("asstes: " + asset, 100, DownloadFileProgress.Error);
-                            errors.Add("asstes: " + asset);
-                        }
-
-                        i++;
-                        CallFileDownloadEvent("assets files", (int)(((decimal)i / (decimal)assetsCount) * 100), DownloadFileProgress.PercentagesChanged);
-                    });
-                }
-
-                perfomer?.WaitEnd();
-                CallFileDownloadEvent("assets files", 100, DownloadFileProgress.Successful);
-
-                withDirectory.DelDirectory(assetsTemp);
-            }
-            else
-            {
-                errors.Add("asstes/objects");
-            }
-
-            //скачиваем json файл
-            if (_assetsIndexes)
-            {
-                if (!File.Exists(withDirectory.DirectoryPath + "/assets/indexes/" + manifest.version.AssetsVersion + ".json"))
-                {
-                    if (!Directory.Exists(withDirectory.DirectoryPath + "/assets/indexes"))
-                        Directory.CreateDirectory(withDirectory.DirectoryPath + "/assets/indexes");
-
-                    string filename = manifest.version.AssetsVersion + ".json";
+                    TasksPerfomer perfomer = null;
+                    if (assetsCount > 0)
+                        perfomer = new TasksPerfomer(7);
 
                     var taskArgs = new TaskArgs
                     {
-                        PercentHandler = delegate (int pr)
-                        {
-                            CallFileDownloadEvent(filename, pr, DownloadFileProgress.PercentagesChanged);
-                        },
+                        PercentHandler = delegate (int pr) { },
                         CancelToken = cancelToken
                     };
 
-                    if (!withDirectory.InstallFile(manifest.version.AssetsIndexes, filename, "/assets/indexes/", taskArgs).IsSucces)
-                    {
-                        string url = manifest.version.AssetsIndexes.Replace("https://", "");
-                        url = LaunсherSettings.URL.MirrorUrl + url;
+                    string assetsTemp = withDirectory.CreateTempDir();
+                    var scheduledHashes = new ConcurrentDictionary<string, byte>(StringComparer.OrdinalIgnoreCase);
 
-                        withDirectory.InstallFile(url, filename, "/assets/indexes/", taskArgs);
+                    int i = 0;
+                    foreach (string asset in _assets.objects.Keys)
+                    {
+                        if (cancelToken.IsCancellationRequested)
+                            break;
+
+                        perfomer.ExecuteTask(delegate ()
+                        {
+                            string assetHash = _assets.objects[asset].hash;
+                            if (assetHash != null && Regex.IsMatch(assetHash, @"\A[0-9a-fA-F]{40}\z"))
+                            {
+                                string assetPath = assetHash.Substring(0, 2);
+                                string filePath = $"{withDirectory.DirectoryPath}/assets/objects/{assetPath}/";
+                                // Несколько ресурсов могут ссылаться на один и тот же объект.
+                                if (!File.Exists($"{filePath}/{assetHash}") && scheduledHashes.TryAdd(assetHash, 0))
+                                {
+                                    string url = "https://resources.download.minecraft.net/" + assetPath + "/" + assetHash;
+
+                                    if (cancelToken.IsCancellationRequested) return;
+
+                                    if (!UnsafeDownloadFile(url, filePath, assetHash, assetsTemp, taskArgs))
+                                    {
+                                        CallFileDownloadEvent("asstes: " + asset, 100, DownloadFileProgress.Error);
+                                        lock (errors)
+                                        {
+                                            errors.Add("asstes: " + asset);
+                                        }
+                                        Runtime.DebugWrite("Downloading error " + asset);
+                                    }
+
+                                    int completed = Interlocked.Increment(ref updated);
+                                    CallBaseDownloadEvent(_updatesCount, completed);
+                                }
+                            }
+                            else
+                            {
+                                CallFileDownloadEvent("asstes: " + asset, 100, DownloadFileProgress.Error);
+                                lock (errors)
+                                {
+                                    errors.Add("asstes: " + asset);
+                                }
+                            }
+
+                            int completedAssets = Interlocked.Increment(ref i);
+                            CallFileDownloadEvent("assets files", (int)(((decimal)completedAssets / (decimal)assetsCount) * 100), DownloadFileProgress.PercentagesChanged);
+                        });
                     }
 
-                    CallFileDownloadEvent(filename, 100, DownloadFileProgress.Successful);
-                    // TODO: я на ошибки тут не проверяю то ли потому что мне лень было, толи просто не хотел делать так, чтобы от одного этого файла клиент не запускался
+                    try
+                    {
+                        perfomer?.WaitEnd();
+                    }
+                    finally
+                    {
+                        withDirectory.DelDirectory(assetsTemp);
+                    }
+
+                    if (cancelToken.IsCancellationRequested)
+                        return errors;
+
+                    CallFileDownloadEvent("assets files", 100, DownloadFileProgress.Successful);
                 }
-            }
-
-            // Старые версии Minecraft ищут ресурсы не только по SHA-1 в assets/objects,
-            // но и по исходным путям (например sounds/random/click.ogg).
-            // Это ЛОКАЛЬНОЕ восстановление структуры каталогов, не HTTP-загрузка.
-            // _allAssets содержит полный индекс, а _assets -- только отсутствующие объекты.
-            if (_allAssets.objects != null && !cancelToken.IsCancellationRequested)
-            {
-                // virtual=true / индекс legacy => assets/virtual/legacy/<оригинальное имя>.
-                // map_to_resources=true / pre-1.6 => instances/<id>/resources/<имя>.
-                bool virtualAssets = _allAssets.Virtual || string.Equals(manifest.version.AssetsVersion, "legacy", StringComparison.OrdinalIgnoreCase);
-                bool resourcesAssets = _allAssets.MapToResources || string.Equals(manifest.version.AssetsVersion, "pre-1.6", StringComparison.OrdinalIgnoreCase);
-                var roots = new List<string>();
-                if (virtualAssets) roots.Add(Path.Combine(withDirectory.DirectoryPath, "assets", "virtual", "legacy"));
-                if (resourcesAssets) roots.Add(Path.Combine(withDirectory.GetInstancePath(instanceId), "resources"));
-
-                foreach (var asset in _allAssets.objects)
+                else
                 {
-                    if (cancelToken.IsCancellationRequested) break;
-                    string hash = asset.Value.hash;
-                    if (roots.Count == 0) break;
-                    if (hash == null || !Regex.IsMatch(hash, @"\A[0-9a-fA-F]{40}\z"))
-                    {
-                        errors.Add("assets: invalid hash " + asset.Key);
-                        continue;
-                    }
+                    errors.Add("asstes/objects");
+                }
 
-                    // Где уже лежит скачанный объект: assets/objects/ab/abcdef... (по SHA-1).
-                    string source = Path.Combine(withDirectory.DirectoryPath, "assets", "objects", hash.Substring(0, 2), hash);
-                    if (!File.Exists(source))
+                //скачиваем json файл
+                if (_assetsIndexes)
+                {
+                    if (!File.Exists(withDirectory.DirectoryPath + "/assets/indexes/" + manifest.version.AssetsVersion + ".json"))
                     {
-                        errors.Add("assets: missing " + asset.Key);
-                        continue;
-                    }
+                        if (!Directory.Exists(withDirectory.DirectoryPath + "/assets/indexes"))
+                            Directory.CreateDirectory(withDirectory.DirectoryPath + "/assets/indexes");
 
-                    foreach (string root in roots)
-                    {
-                        try
+                        string filename = manifest.version.AssetsVersion + ".json";
+
+                        var taskArgs = new TaskArgs
                         {
-                            // Имя из индекса может содержать ../ или абсолютный путь.
-                            // Не даём индексу записать файл за пределами целевой папки.
-                            string relative = asset.Key.Replace('/', Path.DirectorySeparatorChar)
-                                .Replace('\\', Path.DirectorySeparatorChar);
-                            if (Path.IsPathRooted(relative) || relative.Contains(":"))
-                                throw new InvalidDataException("Invalid asset path");
-                            string prefix = Path.GetFullPath(root).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
-                            string target = Path.GetFullPath(Path.Combine(prefix, relative));
-                            if (!target.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
-                                throw new InvalidDataException("Asset path escapes resources directory");
-                            // Оптимизация: файл с тем же размером не копируем повторно.
-                            // ВАЖНО: совпадение длины НЕ гарантирует одинаковое содержимое.
-                            if (File.Exists(target) && new FileInfo(target).Length == new FileInfo(source).Length)
-                                continue;
-                            // Разворачиваем кешированный объект под его оригинальным именем.
-                            // true позволяет перезаписать существующую копию, если её размер отличается.
-                            Directory.CreateDirectory(Path.GetDirectoryName(target));
-                            File.Copy(source, target, true);
+                            PercentHandler = delegate (int pr)
+                            {
+                                CallFileDownloadEvent(filename, pr, DownloadFileProgress.PercentagesChanged);
+                            },
+                            CancelToken = cancelToken
+                        };
+
+                        if (!withDirectory.InstallFile(manifest.version.AssetsIndexes, filename, "/assets/indexes/", taskArgs).IsSucces)
+                        {
+                            string url = manifest.version.AssetsIndexes.Replace("https://", "");
+                            url = LaunсherSettings.URL.MirrorUrl + url;
+
+                            withDirectory.InstallFile(url, filename, "/assets/indexes/", taskArgs);
                         }
-                        catch (Exception ex)
+
+                        CallFileDownloadEvent(filename, 100, DownloadFileProgress.Successful);
+                        // TODO: я на ошибки тут не проверяю то ли потому что мне лень было, толи просто не хотел делать так, чтобы от одного этого файла клиент не запускался
+                    }
+                }
+
+                // Старые версии Minecraft ищут ресурсы не только по SHA-1 в assets/objects,
+                // но и по исходным путям (например sounds/random/click.ogg).
+                // Это ЛОКАЛЬНОЕ восстановление структуры каталогов, не HTTP-загрузка.
+                // _allAssets содержит полный индекс, а _assets -- только отсутствующие объекты.
+                if (_allAssets.objects != null && !cancelToken.IsCancellationRequested)
+                {
+                    // virtual=true / индекс legacy => assets/virtual/legacy/<оригинальное имя>.
+                    // map_to_resources=true / pre-1.6 => instances/<id>/resources/<имя>.
+                    bool virtualAssets = _allAssets.Virtual || string.Equals(manifest.version.AssetsVersion, "legacy", StringComparison.OrdinalIgnoreCase);
+                    bool resourcesAssets = _allAssets.MapToResources || string.Equals(manifest.version.AssetsVersion, "pre-1.6", StringComparison.OrdinalIgnoreCase);
+                    var roots = new List<string>();
+                    if (virtualAssets) roots.Add(Path.Combine(withDirectory.DirectoryPath, "assets", "virtual", "legacy"));
+                    if (resourcesAssets) roots.Add(Path.Combine(withDirectory.GetInstancePath(instanceId), "resources"));
+
+                    foreach (var asset in _allAssets.objects)
+                    {
+                        if (cancelToken.IsCancellationRequested) break;
+                        string hash = asset.Value.hash;
+                        if (roots.Count == 0) break;
+                        if (hash == null || !Regex.IsMatch(hash, @"\A[0-9a-fA-F]{40}\z"))
                         {
-                            errors.Add("assets: " + asset.Key + " (" + ex.Message + ")");
+                            errors.Add("assets: invalid hash " + asset.Key);
+                            continue;
+                        }
+
+                        // Где уже лежит скачанный объект: assets/objects/ab/abcdef... (по SHA-1).
+                        string source = Path.Combine(withDirectory.DirectoryPath, "assets", "objects", hash.Substring(0, 2), hash);
+                        if (!File.Exists(source))
+                        {
+                            errors.Add("assets: missing " + asset.Key);
+                            continue;
+                        }
+
+                        foreach (string root in roots)
+                        {
+                            try
+                            {
+                                // Имя из индекса может содержать ../ или абсолютный путь.
+                                // Не даём индексу записать файл за пределами целевой папки.
+                                string relative = asset.Key.Replace('/', Path.DirectorySeparatorChar)
+                                    .Replace('\\', Path.DirectorySeparatorChar);
+                                if (Path.IsPathRooted(relative) || relative.Contains(":"))
+                                    throw new InvalidDataException("Invalid asset path");
+                                string prefix = Path.GetFullPath(root).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
+                                string target = Path.GetFullPath(Path.Combine(prefix, relative));
+                                if (!target.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+                                    throw new InvalidDataException("Asset path escapes resources directory");
+                                // Оптимизация: файл с тем же размером не копируем повторно.
+                                // ВАЖНО: совпадение длины НЕ гарантирует одинаковое содержимое.
+                                if (File.Exists(target) && new FileInfo(target).Length == new FileInfo(source).Length)
+                                    continue;
+                                // Разворачиваем кешированный объект под его оригинальным именем.
+                                // true позволяет перезаписать существующую копию, если её размер отличается.
+                                Directory.CreateDirectory(Path.GetDirectoryName(target));
+                                File.Copy(source, target, true);
+                            }
+                            catch (Exception ex)
+                            {
+                                errors.Add("assets: " + asset.Key + " (" + ex.Message + ")");
+                            }
                         }
                     }
                 }
-            }
 
-            _assetsBlock.Release(gameVersionName);
+            }
+            finally
+            {
+                _assetsBlock.Release(gameVersionName);
+            }
 
             //сохраняем lastUpdates
             dataFilesManager.SaveLastUpdates(instanceId, updates);
@@ -938,8 +1025,8 @@ namespace Lexplosion.Logic.FileSystem.Installers
                 }
             }
 
-            updated++;
-            CallBaseDownloadEvent(_updatesCount, updated);
+            int completed = Interlocked.Increment(ref updated);
+            CallBaseDownloadEvent(_updatesCount, completed);
         }
 
 

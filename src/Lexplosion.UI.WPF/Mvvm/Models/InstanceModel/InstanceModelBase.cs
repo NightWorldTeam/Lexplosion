@@ -821,12 +821,20 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.Mvvm.InstanceModel
                     _appCore.Resources["YesIWantDeleteInstance"] as string,
                     (obj) =>
                     {
-                        GlobalDeletedEvent?.Invoke(this);
-                        Runtime.TaskRun(() => 
+                        Runtime.TaskRun(() =>
                         {
-                            _clientsManager.DeleteFromLibrary(_instanceClient);
+                            if (!_clientsManager.TryDeleteFromLibrary(_instanceClient))
+                            {
+                                _appCore.UIThread(() => _appCore.MessageService.Warning("InstanceOperationUnavailable", true));
+                                return;
+                            }
+
+                            _appCore.UIThread(() =>
+                            {
+                                GlobalDeletedEvent?.Invoke(this);
+                                DeletedEvent?.Invoke(this);
+                            });
                         });
-                        DeletedEvent?.Invoke(this);
                     }));
         }
 

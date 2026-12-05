@@ -105,7 +105,8 @@ namespace Lexplosion.UI.WPF.Mvvm.ViewModels.Modal
         private void OnAction(object obj)
         {
             var instanceData = Model.Copy();
-            _addToLibrary?.Invoke(instanceData.instanceClient, instanceData.importData);
+            if (instanceData.instanceClient != null)
+                _addToLibrary?.Invoke(instanceData.instanceClient, instanceData.importData);
         }
     }
 }

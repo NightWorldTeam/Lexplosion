@@ -772,6 +772,8 @@
     <!--  region Library  -->
 
 
+    <s:String x:Key="InstanceCopyFailed">Не удалось полностью скопировать сборку. Неполная копия сохранена.</s:String>
+    <s:String x:Key="InstanceOperationUnavailable">Операция со сборкой недоступна. Дождитесь завершения текущей операции и повторите попытку.</s:String>
     <s:String x:Key="DeletingInstance">Удаление сборки</s:String>
     <s:String x:Key="DeletingInstanceDescription">
         Вы действительно хотите удалить сборку: {0}?
@@ -883,6 +885,7 @@
     <s:String x:Key="SuccessDirectoryTransfer">
         Копирование данных старой директории в новую успешно завершнен.
     </s:String>
+    <s:String x:Key="DirectoryTransferFailed">Не удалось изменить игровой каталог. Прежний путь сохранён.</s:String>
     <s:String x:Key="DirectoryTransfer">
         Полное копирование старой директории
     </s:String>

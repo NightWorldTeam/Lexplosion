@@ -64,10 +64,43 @@ namespace Lexplosion.Logic.FileSystem
 
 		public void SetNewDirectory(string path)
 		{
-			string oldDir = DirectoryPath;
-			Create(path);
+			if (TryCopyGameDirectory(path))
+				ActivateDirectory(path);
+		}
 
-			CopyDirectory(oldDir, path);
+		/// <summary>
+		/// Копирует игровые данные, не меняя рабочую директорию до успешного завершения.
+		/// </summary>
+		internal bool TryCopyGameDirectory(string path)
+		{
+			try
+			{
+				string source = Path.GetFullPath(DirectoryPath).TrimEnd('\\', '/');
+				string target = Path.GetFullPath(path).TrimEnd('\\', '/');
+				if (string.Equals(source, target, StringComparison.OrdinalIgnoreCase))
+					return true;
+
+				// Не допускаем копирование в родительскую или вложенную директорию.
+				if (target.StartsWith(source + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase) ||
+					source.StartsWith(target + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
+					return false;
+
+				if (Directory.Exists(target) && !DirectoryHelper.IsDirectoryEmpty(target))
+					return false;
+
+				Directory.CreateDirectory(target);
+				return CopyDirectory(source, target);
+			}
+			catch (Exception ex)
+			{
+				Runtime.DebugWrite("Не удалось скопировать игровой каталог: " + ex);
+				return false;
+			}
+		}
+
+		internal void ActivateDirectory(string path)
+		{
+			DirectoryPath = path.Replace('\\', '/').TrimEnd('/');
 		}
 
 		/// <summary>
@@ -92,23 +125,12 @@ namespace Lexplosion.Logic.FileSystem
 			return path_;
 		}
 
-		private Random random = new Random();
-
-		public string CreateTempDir() // TODO: пр использовании этого метода разными потоками может создаться одна папка на два вызова. Так же сделать try
+		public string CreateTempDir()
 		{
-			string dirName = DirectoryPath + "/temp";
-			string dirName_ = dirName;
-
-			const string chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
-
-			do
-			{
-				dirName_ = dirName + "/" + new string(Enumerable.Repeat(chars, 10).Select(s => s[random.Next(s.Length)]).ToArray());
-			} while (Directory.Exists(dirName_));
-
-			Directory.CreateDirectory(dirName_);
-
-			return (dirName_ + "/").Replace("//", "/");
+			// Каждая операция получает свою папку, даже при одновременном запуске загрузок.
+			string path = DirectoryPath + "/temp/" + Guid.NewGuid().ToString("N") + "/";
+			Directory.CreateDirectory(path);
+			return path;
 		}
 
 		/// <summary>
@@ -142,20 +164,25 @@ namespace Lexplosion.Logic.FileSystem
 		{
 			try
 			{
+				from = Path.GetFullPath(from).TrimEnd('\\', '/') + Path.DirectorySeparatorChar;
+				to = Path.GetFullPath(to).TrimEnd('\\', '/') + Path.DirectorySeparatorChar;
+				Directory.CreateDirectory(to);
+
 				foreach (string dirPath in Directory.GetDirectories(from, "*", SearchOption.AllDirectories))
 				{
-					Directory.CreateDirectory(dirPath.Replace(from, to));
+					Directory.CreateDirectory(Path.Combine(to, dirPath.Substring(from.Length)));
 				}
 
 				foreach (string sourcePath in Directory.GetFiles(from, "*.*", SearchOption.AllDirectories))
 				{
-					File.Copy(sourcePath, sourcePath.Replace(from, to), true);
+					File.Copy(sourcePath, Path.Combine(to, sourcePath.Substring(from.Length)), true);
 				}
 
 				return true;
 			}
-			catch
+			catch (Exception ex)
 			{
+				Runtime.DebugWrite("Ошибка копирования каталога: " + ex);
 				return false;
 			}
 		}
@@ -206,6 +233,17 @@ namespace Lexplosion.Logic.FileSystem
 			return result;
 		}
 
+		/// <summary>
+		/// Заменяет файл только после получения нового содержимого. Оба файла должны находиться на одном томе.
+		/// </summary>
+		internal static void ReplaceDownloadedFile(string source, string destination)
+		{
+			if (File.Exists(destination))
+				File.Replace(source, destination, null);
+			else
+				File.Move(source, destination);
+		}
+
 		public DownloadFileResult InstallFile(string url, string fileName, string path, TaskArgs taskArgs, IReadOnlyDictionary<string, string> headers = null)
 		{
 			Runtime.DebugWrite("INSTALL " + url);
@@ -214,37 +252,27 @@ namespace Lexplosion.Logic.FileSystem
 			try
 			{
 				tempDir = CreateTempDir();
-				if (!Directory.Exists(DirectoryPath + "/" + path))
-				{
-					Directory.CreateDirectory(DirectoryPath + "/" + path);
-				}
+				string destination = DirectoryPath + "/" + path + "/" + fileName;
+				Directory.CreateDirectory(Path.GetDirectoryName(destination));
 
 				var result = DownloadFile(url, fileName, tempDir, taskArgs, headers);
-                if (result.IsSucces)
+				if (result.IsSucces)
 				{
-					DelFile(DirectoryPath + "/" + path + "/" + fileName);
-					File.Move((tempDir + fileName).Replace("/", "\\"), (DirectoryPath + "/" + path + "/" + fileName).Replace("/", "\\"));
-					Directory.Delete(tempDir, true);
-				}
-				else
-				{
-					DelFile(tempDir + fileName);
-					DelFile(DirectoryPath + "/" + path + "/" + fileName);				
+					taskArgs.CancelToken.ThrowIfCancellationRequested();
+					ReplaceDownloadedFile(tempDir + fileName, destination);
 				}
 
-                return result;
-            }
+				return result;
+			}
 			catch (Exception ex)
 			{
-				if (tempDir != null)
-				{
-					DelFile(tempDir + fileName);
-					DelFile(DirectoryPath + "/" + path + "/" + fileName);
-				}
-
 				Runtime.DebugWrite($"Downloading error fileName: {fileName}, path: {path}, gamePath: {DirectoryPath}, url: {url}, Exception:" + ex);
-
 				return DownloadFileResult.HandleError();
+			}
+			finally
+			{
+				if (tempDir != null)
+					DelDirectory(tempDir);
 			}
 		}
 
@@ -595,27 +623,58 @@ namespace Lexplosion.Logic.FileSystem
 			}
 		}
 
+		/// <summary>
+		/// Идентификатор сборки должен быть именем одной папки, а не путём.
+		/// </summary>
+		internal static bool IsValidInstanceId(string instanceId)
+		{
+			return !string.IsNullOrWhiteSpace(instanceId) &&
+				instanceId == instanceId.TrimEnd('.', ' ') &&
+				instanceId.IndexOfAny(Path.GetInvalidFileNameChars()) < 0 &&
+				!Path.IsPathRooted(instanceId);
+		}
+
 		public void DeleteInstance(string instanceId)
+		{
+			TryDeleteInstance(instanceId);
+		}
+
+		/// <summary>
+		/// Удаляет сборку с диска. При ошибке удаления игровых файлов оставляет её метаданные для восстановления.
+		/// </summary>
+		internal bool TryDeleteInstance(string instanceId)
+		{
+			if (!IsValidInstanceId(instanceId))
+			{
+				Runtime.DebugWrite("Удаление сборки отменено: недопустимый идентификатор " + instanceId);
+				return false;
+			}
+
+			if (!TryDeleteInstanceDirectory(InstancesPath + instanceId))
+				return false;
+
+			// Ошибка очистки ассетов не должна оставлять в библиотеке уже удалённую сборку.
+			TryDeleteInstanceDirectory(DirectoryPath + "/instances-assets/" + instanceId);
+			return true;
+		}
+
+		private static bool TryDeleteInstanceDirectory(string path)
 		{
 			try
 			{
-				string path = InstancesPath + instanceId;
-				if (Directory.Exists(path))
-				{
-					Directory.Delete(path, true);
-				}
+				Directory.Delete(path, true);
+				return true;
 			}
-			catch { }
-
-			try
+			catch (DirectoryNotFoundException)
 			{
-				string path = DirectoryPath + "/instances-assets/" + instanceId;
-				if (Directory.Exists(path))
-				{
-					Directory.Delete(path, true);
-				}
+				return true;
 			}
-			catch { }
+			catch (Exception ex)
+			{
+				Runtime.DebugWrite("Не удалось удалить каталог сборки " + path + ": " + ex);
+				return false;
+			}
 		}
+
 	}
 }
