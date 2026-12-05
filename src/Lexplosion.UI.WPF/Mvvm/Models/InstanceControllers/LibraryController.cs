@@ -201,30 +201,6 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.InstanceControllers
             });
         }
 
-        /// <summary>
-        /// Updates the persisted group order and its visible collection together.
-        /// </summary>
-        public void Insert(InstanceModelBase inserted, InstanceModelBase target)
-        {
-            var group = SelectedGroup;
-            if (group == null || ReferenceEquals(inserted, target))
-                return;
-
-            int oldIndex = _instances.IndexOf(inserted);
-            int newIndex = _instances.IndexOf(target);
-            if (oldIndex < 0 || newIndex < 0)
-                return;
-
-            var clients = group.Clients.ToList();
-            int targetIndex = clients.IndexOf(target.InstanceClient);
-            if (targetIndex < 0 || !clients.Contains(inserted.InstanceClient))
-                return;
-
-            group.ChangeInstancePosition(inserted.InstanceClient, targetIndex);
-            _instances.Move(oldIndex, newIndex);
-            _clientsManager.SaveAllGroups();
-        }
-
         public void Clear()
         {
             _instances.Clear();

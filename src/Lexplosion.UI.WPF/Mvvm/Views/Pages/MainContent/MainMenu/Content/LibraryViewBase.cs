@@ -4,7 +4,6 @@ using Lexplosion.UI.WPF.Mvvm.ViewModels.MainContent.MainMenu;
 using System;
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Input;
 using System.Windows.Threading;
 using Lexplosion.UI.WPF.Mvvm.Models.Mvvm.InstanceModel;
 using System.Windows.Media;
@@ -29,9 +28,6 @@ namespace Lexplosion.UI.WPF.Mvvm.Views.Pages.MainContent.MainMenu
         private ListBox _instanceList;
         private BackTop _backTopButton;
         private FrameworkElement _dragDropField;
-        private InstanceModelBase _draggedInstance;
-        private Point _dragStart;
-        private bool _isDragging;
 
         /// <summary>
         /// Connects the named parts of either library presentation to the shared behavior.
@@ -41,12 +37,6 @@ namespace Lexplosion.UI.WPF.Mvvm.Views.Pages.MainContent.MainMenu
             _instanceList = instanceList;
             _backTopButton = backTopButton;
             _dragDropField = dragDropField;
-            _instanceList.AllowDrop = true;
-            _instanceList.PreviewMouseLeftButtonDown += OnInstanceDragStart;
-            _instanceList.PreviewMouseMove += OnInstanceDragMove;
-            _instanceList.PreviewMouseLeftButtonUp += OnInstanceDragEnd;
-            _instanceList.PreviewDragOver += OnInstanceDragOver;
-            _instanceList.PreviewDrop += OnInstanceDrop;
 			DataContextChanged += OnDataContextChanged;
             Loaded += (sender, args) => AttachModel(DataContext as LibraryViewModel);
             Unloaded += (sender, args) => AttachModel(null);
@@ -258,83 +248,9 @@ namespace Lexplosion.UI.WPF.Mvvm.Views.Pages.MainContent.MainMenu
             CloseContextMenuWhenButtonClicked();
         }
 
-        /// <summary>
-        /// Records only actual library cards, excluding headers and favorite shortcuts.
-        /// </summary>
-        private InstanceModelBase GetInstanceAt(object source)
-        {
-            if (source is not DependencyObject element)
-                return null;
-
-            return (ItemsControl.ContainerFromElement(_instanceList, element) as ListBoxItem)?.DataContext as InstanceModelBase;
-        }
-
-        private void OnInstanceDragStart(object sender, MouseButtonEventArgs e)
-        {
-            _draggedInstance = GetInstanceAt(e.OriginalSource);
-            _dragStart = e.GetPosition(_instanceList);
-        }
-
-        private void OnInstanceDragEnd(object sender, MouseButtonEventArgs e)
-        {
-            _draggedInstance = null;
-        }
-
-        private void OnInstanceDragMove(object sender, MouseEventArgs e)
-        {
-            if (_isDragging || _draggedInstance == null || e.LeftButton != MouseButtonState.Pressed || _viewModel == null)
-                return;
-
-            var position = e.GetPosition(_instanceList);
-            if (Math.Abs(position.X - _dragStart.X) < SystemParameters.MinimumHorizontalDragDistance &&
-                Math.Abs(position.Y - _dragStart.Y) < SystemParameters.MinimumVerticalDragDistance)
-                return;
-
-            var instance = _draggedInstance;
-            _isDragging = true;
-            try
-            {
-                DragDrop.DoDragDrop(_instanceList, new DataObject(typeof(InstanceModelBase), instance), DragDropEffects.Move);
-            }
-            finally
-            {
-                _isDragging = false;
-                _draggedInstance = null;
-            }
-        }
-
-        private void OnInstanceDragOver(object sender, DragEventArgs e)
-        {
-            if (!e.Data.GetDataPresent(typeof(InstanceModelBase)))
-                return;
-
-            var target = GetInstanceAt(e.OriginalSource);
-            e.Effects = _isDragging && target != null && !ReferenceEquals(target, _draggedInstance)
-                ? DragDropEffects.Move
-                : DragDropEffects.None;
-            e.Handled = true;
-        }
-
-        private void OnInstanceDrop(object sender, DragEventArgs e)
-        {
-            if (!e.Data.GetDataPresent(typeof(InstanceModelBase)))
-                return;
-
-            e.Handled = true;
-            e.Effects = DragDropEffects.None;
-
-            var target = GetInstanceAt(e.OriginalSource);
-            if (!_isDragging || _viewModel == null || target == null || ReferenceEquals(target, _draggedInstance))
-                return;
-
-            _viewModel.Model.InstanceController.Insert(_draggedInstance, target);
-            e.Effects = DragDropEffects.Move;
-        }
-
         protected void Grid_DragEnter(object sender, System.Windows.DragEventArgs e)
         {
-            if (e.Data.GetDataPresent(DataFormats.FileDrop))
-                _dragDropField.Visibility = System.Windows.Visibility.Visible;
+            _dragDropField.Visibility = System.Windows.Visibility.Visible;
         }
 
         protected void DragDropField_DragLeave(object sender, System.Windows.DragEventArgs e)
