@@ -100,12 +100,49 @@ namespace Lexplosion.UI.WPF.Core
             UpdateCollectionWithFilter();
         }
 
+        /// <summary>
+        /// Preserves realized item containers when the source only reorders
+        /// an item and the filtered projection retains the same membership.
+        /// </summary>
+        private void OnSourceCollectionChanged(object sender, NotifyCollectionChangedEventArgs e)
+        {
+            if (e.Action != NotifyCollectionChangedAction.Move || e.NewItems?.Count != 1)
+            {
+                UpdateSourceData();
+                return;
+            }
+
+            App.Current.Dispatcher.Invoke(() =>
+            {
+                var matches = new List<object>();
+                foreach (var item in Source)
+                {
+                    if (Filter == null || Filter(item))
+                        matches.Add(item);
+                }
+
+                int oldIndex = _filteredCollection.IndexOf(e.NewItems[0]);
+                if (!_filteredCollection.TryMoveTo(matches, e.NewItems[0]))
+                {
+                    UpdateCollectionWithFilter();
+                    return;
+                }
+
+                int newIndex = _filteredCollection.IndexOf(e.NewItems[0]);
+                if (oldIndex != newIndex)
+                {
+                    CollectionChanged?.Invoke(this, new NotifyCollectionChangedEventArgs(
+                        NotifyCollectionChangedAction.Move, e.NewItems[0], newIndex, oldIndex));
+                }
+            });
+        }
+
         protected virtual void OnSourceChanged()
         {
             _disposeObservableColletion?.Invoke();
             if (Source is INotifyCollectionChanged observCollection)
             {
-                NotifyCollectionChangedEventHandler collectionChanged = (e, s) => UpdateSourceData();
+                NotifyCollectionChangedEventHandler collectionChanged = OnSourceCollectionChanged;
                 observCollection.CollectionChanged += collectionChanged;
                 _disposeObservableColletion = () => observCollection.CollectionChanged -= collectionChanged;
             }
