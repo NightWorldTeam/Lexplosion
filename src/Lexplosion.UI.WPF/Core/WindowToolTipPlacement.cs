@@ -3,6 +3,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Media;
+using Forms = System.Windows.Forms;
 
 namespace Lexplosion.UI.WPF.Core
 {
@@ -95,7 +96,8 @@ namespace Lexplosion.UI.WPF.Core
                 SetCustomPlacement(tooltip);
                 tooltip.CustomPopupPlacementCallback = (popupSize, targetSize, offset) =>
                 {
-                    if (!TryGetWindowBounds(tooltip.PlacementTarget, out var bounds, out var renderedTarget))
+                    if (!TryGetWindowBounds(tooltip.PlacementTarget, out var bounds, out var renderedTarget) &&
+                        !TryGetContextMenuBounds(tooltip.PlacementTarget, out bounds, out renderedTarget))
                         return new[] { new CustomPopupPlacement(new Point(0, targetSize.Height + 6), PopupPrimaryAxis.None) };
 
                     var point = Calculate(bounds, popupSize, renderedTarget, new Point());
@@ -199,6 +201,40 @@ namespace Lexplosion.UI.WPF.Core
             var bottomRight = transform.Transform(root.PointToScreen(new Point(root.ActualWidth, root.ActualHeight)));
 
             bounds = new Rect(topLeft - (Vector)origin, bottomRight - (Vector)origin);
+            if (bounds.Width <= 8 || bounds.Height <= 8)
+                return false;
+
+            bounds.Inflate(-4, -4);
+            return true;
+        }
+
+        /// <summary>
+        /// A context menu has its own popup HWND and no owning Window in its visual tree.
+        /// Constrain its tooltips to the monitor containing the target instead.
+        /// </summary>
+        private static bool TryGetContextMenuBounds(UIElement target, out Rect bounds, out Size targetSize)
+        {
+            bounds = Rect.Empty;
+            targetSize = Size.Empty;
+            if (target == null || PresentationSource.FromVisual(target)?.CompositionTarget == null)
+                return false;
+
+            DependencyObject ancestor = target;
+            while (ancestor != null && !(ancestor is ContextMenu))
+            {
+                ancestor = VisualTreeHelper.GetParent(ancestor);
+            }
+
+            if (ancestor == null)
+                return false;
+
+            var center = target.PointToScreen(new Point(target.RenderSize.Width / 2, target.RenderSize.Height / 2));
+            var work = Forms.Screen.FromPoint(new System.Drawing.Point((int)center.X, (int)center.Y)).WorkingArea;
+            var topLeft = target.PointFromScreen(new Point(work.Left, work.Top));
+            var bottomRight = target.PointFromScreen(new Point(work.Right, work.Bottom));
+
+            bounds = new Rect(topLeft, bottomRight);
+            targetSize = target.RenderSize;
             if (bounds.Width <= 8 || bounds.Height <= 8)
                 return false;
 

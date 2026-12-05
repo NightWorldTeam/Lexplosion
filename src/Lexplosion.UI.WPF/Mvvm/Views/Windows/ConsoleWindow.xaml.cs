@@ -85,14 +85,25 @@ namespace Lexplosion.UI.WPF.Mvvm.Views.Windows
             {
                 _classInstance = new ConsoleWindow(appCore, gameManager)
                 {
-                    Left = App.Current.MainWindow.Left + 322,
-                    Top = App.Current.MainWindow.Top + 89
+                    WindowStartupLocation = App.Current.MainWindow == null ? WindowStartupLocation.CenterScreen : WindowStartupLocation.Manual
                 };
+                if (App.Current.MainWindow != null)
+                {
+                    _classInstance.Left = App.Current.MainWindow.Left + 322;
+                    _classInstance.Top = App.Current.MainWindow.Top + 89;
+                }
+
                 _classInstance.Show();
             }
             else
             {
                 _classInstance.SetGameManager(gameManager);
+                if (_classInstance.WindowState == WindowState.Minimized)
+                {
+                    _classInstance.WindowState = WindowState.Normal;
+                }
+
+                _classInstance.Activate();
             }
         }
 

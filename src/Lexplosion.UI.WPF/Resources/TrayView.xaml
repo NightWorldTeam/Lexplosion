@@ -26,15 +26,19 @@
                             Background="{DynamicResource SeparateSolidColorBrush}"
                             Visibility="Collapsed" />
                         <Border
-                            x:Name="item"
-                            Padding="{TemplateBinding Padding}"
-                            Background="{TemplateBinding Background}"
-                            CornerRadius="6"
-                            SnapsToDevicePixels="True">
-                            <ContentPresenter
-                                ContentSource="Header"
-                                RecognizesAccessKey="True"
-                                VerticalAlignment="Center" />
+                            x:Name="gameSurface"
+                            Background="Transparent">
+                            <Border
+                                x:Name="item"
+                                Padding="{TemplateBinding Padding}"
+                                Background="{TemplateBinding Background}"
+                                CornerRadius="6"
+                                SnapsToDevicePixels="True">
+                                <ContentPresenter
+                                    ContentSource="Header"
+                                    RecognizesAccessKey="True"
+                                    VerticalAlignment="Center" />
+                            </Border>
                         </Border>
                     </StackPanel>
                     <ControlTemplate.Triggers>
@@ -42,6 +46,22 @@
                             <Setter TargetName="item" Property="Background" Value="{DynamicResource ActivitySolidColorBrush}" />
                             <Setter Property="Foreground" Value="{DynamicResource BrandColorForegroundSolidColorBrush}" />
                         </Trigger>
+                        <DataTrigger Binding="{Binding Id}" Value="1">
+                            <Setter TargetName="separator" Property="Visibility" Value="{Binding Source={StaticResource MainViewModel}, Path=TrayHasRunningGame, Converter={converters:BooleanToVisibilityConverter}}" />
+                        </DataTrigger>
+                        <DataTrigger Binding="{Binding Id}" Value="2">
+                            <Setter TargetName="separator" Property="Visibility" Value="{Binding Source={StaticResource MainViewModel}, Path=TrayHasRunningGame, Converter={converters:BooleanToVisibilityConverter}}" />
+                        </DataTrigger>
+                        <DataTrigger Binding="{Binding Id}" Value="8">
+                            <Setter TargetName="gameSurface" Property="Background" Value="{DynamicResource SecondarySolidColorBrush}" />
+                        </DataTrigger>
+                        <DataTrigger Binding="{Binding Id}" Value="9">
+                            <Setter TargetName="gameSurface" Property="Background" Value="{DynamicResource SecondarySolidColorBrush}" />
+                        </DataTrigger>
+                        <DataTrigger Binding="{Binding Id}" Value="0">
+                            <Setter TargetName="gameSurface" Property="Background" Value="{DynamicResource SecondarySolidColorBrush}" />
+                            <Setter TargetName="gameSurface" Property="CornerRadius" Value="0,0,8,8" />
+                        </DataTrigger>
                         <DataTrigger Binding="{Binding Id}" Value="5">
                             <Setter TargetName="separator" Property="Visibility" Value="Visible" />
                         </DataTrigger>
@@ -69,7 +89,89 @@
                             BorderThickness="1"
                             CornerRadius="10"
                             SnapsToDevicePixels="True">
-                            <ItemsPresenter KeyboardNavigation.DirectionalNavigation="Cycle" />
+                            <DockPanel>
+                                <StackPanel DockPanel.Dock="Top">
+                                    <Grid Margin="9,5,9,8">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                            <Image
+                                                Width="22"
+                                                Height="22"
+                                                Source="pack://application:,,,/Assets/images/icons/logo.ico" />
+                                            <TextBlock
+                                                Margin="7,0,0,0"
+                                                VerticalAlignment="Center"
+                                                FontWeight="SemiBold"
+                                                Foreground="{DynamicResource PrimaryForegroundSolidColorBrush}"
+                                                Text="Lexplosion" />
+                                        </StackPanel>
+                                        <Ellipse
+                                            Grid.Column="2"
+                                            Width="10"
+                                            Height="10"
+                                            Margin="14,0,8,0"
+                                            VerticalAlignment="Center">
+                                            <Ellipse.Style>
+                                                <Style TargetType="{x:Type Ellipse}">
+                                                    <Setter Property="Fill" Value="{DynamicResource SecondaryForegroundSolidColorBrush}" />
+                                                    <Setter Property="ToolTip" Value="{DynamicResource TrayServerUnknown}" />
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding TrayServerOnline, Source={StaticResource MainViewModel}}" Value="True">
+                                                            <Setter Property="Fill" Value="{DynamicResource OnlineSolidColorBrush}" />
+                                                            <Setter Property="ToolTip" Value="{DynamicResource TrayServerOnline}" />
+                                                        </DataTrigger>
+                                                        <DataTrigger Binding="{Binding TrayServerOnline, Source={StaticResource MainViewModel}}" Value="False">
+                                                            <Setter Property="Fill" Value="{DynamicResource ErrorSolidColorBrush}" />
+                                                            <Setter Property="ToolTip" Value="{DynamicResource TrayServerOffline}" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </Ellipse.Style>
+                                        </Ellipse>
+                                    </Grid>
+                                    <Border Height="1" Margin="0,0,0,4" Background="{DynamicResource SeparateSolidColorBrush}" />
+                                    <Border
+                                        Padding="10,10,10,8"
+                                        Background="{DynamicResource SecondarySolidColorBrush}"
+                                        CornerRadius="8,8,0,0"
+                                        Visibility="{Binding TrayHasRunningGame, Source={StaticResource MainViewModel}, Converter={converters:BooleanToVisibilityConverter}}">
+                                        <Grid DataContext="{Binding TrayRunningGame, Source={StaticResource MainViewModel}}">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="Auto" />
+                                                <ColumnDefinition Width="*" />
+                                            </Grid.ColumnDefinitions>
+                                            <Border
+                                                Width="34"
+                                                Height="34"
+                                                Background="{Binding Logo, Converter={converters:ImageSourceNullValidateConverter}}"
+                                                CornerRadius="6" />
+                                            <StackPanel Grid.Column="1" Margin="10,0,0,0" VerticalAlignment="Center">
+                                                <TextBlock
+                                                    MaxWidth="220"
+                                                    FontSize="14"
+                                                    FontWeight="SemiBold"
+                                                    Foreground="{DynamicResource PrimaryForegroundSolidColorBrush}"
+                                                    Text="{Binding Name}"
+                                                    TextTrimming="CharacterEllipsis"
+                                                    ToolTip="{Binding Name}" />
+                                                <TextBlock
+                                                    Margin="0,2,0,0"
+                                                    FontSize="11"
+                                                    Foreground="{DynamicResource SecondaryForegroundSolidColorBrush}">
+                                                    <Run Text="{Binding GameVersion.Id, Mode=OneWay}" />
+                                                    <Run Text=" · " />
+                                                    <Run Text="{Binding BaseData.Modloader, Mode=OneWay}" />
+                                                </TextBlock>
+                                            </StackPanel>
+                                        </Grid>
+                                    </Border>
+                                </StackPanel>
+                                <ItemsPresenter KeyboardNavigation.DirectionalNavigation="Cycle" />
+                            </DockPanel>
                         </Border>
                         <Canvas IsHitTestVisible="False">
                             <Path

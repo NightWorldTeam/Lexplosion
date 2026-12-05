@@ -63,6 +63,7 @@ namespace Lexplosion.UI.WPF
         private static double _splashWindowLeft;
         private static double _splashWindowTop;
         private static TaskbarIcon _nofityIcon;
+        private static LaunchGame _activeGameManager;
 
         public static HeaderState HeaderState;
         public static event Action TrayMenuElementClicked;
@@ -303,8 +304,6 @@ namespace Lexplosion.UI.WPF
 
             var discordClient = InitDiscordApp();
 
-            LaunchGame _activeGameManager = null;
-
             LaunchGame.OnGameProcessStarted += (LaunchGame gameManager) =>
             {
                 _activeGameManager = gameManager;
@@ -489,6 +488,18 @@ namespace Lexplosion.UI.WPF
 
                 _nofityIcon.Dispose();
             });
+        }
+
+        /// <summary>
+        /// Открывает консоль текущего игрового процесса из меню трея.
+        /// </summary>
+        internal static void ShowGameConsole()
+        {
+            var gameManager = _activeGameManager;
+            if (gameManager != null)
+            {
+                ConsoleWindow.SetWindow(_appCore, gameManager);
+            }
         }
 
         public static void ShowMainWindow()

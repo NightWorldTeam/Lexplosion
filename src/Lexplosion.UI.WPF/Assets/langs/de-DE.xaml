@@ -854,4 +854,10 @@
     <s:String x:Key="DeleteThemeDescription">Design „{0}“ von diesem Computer löschen?</s:String>
     <s:String x:Key="ThemeDeleteSuccess">Design gelöscht: {0}</s:String>
     <s:String x:Key="ThemeDeleteFailed">Design konnte nicht gelöscht werden: {0}</s:String>
+    <s:String x:Key="TrayOpenLauncherFolder">Launcher-Ordner öffnen</s:String>
+    <s:String x:Key="TrayOpenLauncherFolderFailed">Launcher-Ordner konnte nicht geöffnet werden</s:String>
+    <s:String x:Key="TrayOpenInstanceFolder">Instanzordner öffnen</s:String>
+    <s:String x:Key="TrayServerUnknown">NightWorld-Serverstatus unbekannt</s:String>
+    <s:String x:Key="TrayServerOnline">NightWorld-Server verfügbar</s:String>
+    <s:String x:Key="TrayServerOffline">NightWorld-Server nicht verfügbar</s:String>
 </ResourceDictionary>

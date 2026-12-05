@@ -14,6 +14,7 @@ using Lexplosion.UI.WPF.Mvvm.ViewModels.Modal;
 using Lexplosion.UI.WPF.Mvvm.ViewModels.Modal.InstanceTransfer;
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using static Lexplosion.Logic.Management.Import.ImportInterruption;
 
 namespace Lexplosion.UI.WPF.Mvvm.Models
@@ -208,6 +209,14 @@ namespace Lexplosion.UI.WPF.Mvvm.Models
             };
 
             _appCore.ModalNavigationStore.Open(leftmenu);
+        }
+
+        /// <summary>
+        /// Ищет запущенную сборку среди всех известных моделей, включая скрытые текущей группой библиотеки.
+        /// </summary>
+        internal InstanceModelBase FindRunningGame()
+        {
+            return _instanceModelByInstanceClient.Values.FirstOrDefault(instance => instance.InstanceClient.State == StateType.GameRunning);
         }
 
         public void SetRunningGame(InstanceModelBase instanceModelBase)

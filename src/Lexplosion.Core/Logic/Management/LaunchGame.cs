@@ -637,7 +637,7 @@ namespace Lexplosion.Logic.Management
 						UserDisconnected?.Invoke(player);
 					};
 
-					_gameGateway.StatusChanged += StateChanged;
+					_gameGateway.StatusChanged += (status, message) => StateChanged?.Invoke(status, message);
 				}
 			}
 
@@ -1011,6 +1011,7 @@ namespace Lexplosion.Logic.Management
 
 				var serverData = new ControlServerData(LaunсherSettings.ServerIp, true);
 				_gameGateway = new OnlineGameGateway(_activeAccount.UUID, _activeAccount.SessionToken, _services.WebService, serverData, _generalSettings.NetworkDirectConnection);
+				_gameGateway.StatusChanged += (status, message) => StateChanged?.Invoke(status, message);
 				_gameGateway.Initialization(_classInstance._process.Id);
 			}
 		}
