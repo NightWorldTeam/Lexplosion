@@ -65,6 +65,8 @@ namespace Lexplosion.Logic
         [OptionalField]
         public string[] FavoriteThemeNames;
         [OptionalField]
+        public string[] AuthoredThemeFileNames;
+        [OptionalField]
         public string[] FavoriteInstanceIds;
         public string ThemeName = string.Empty;
         public string AppHeaderTemplateName = string.Empty;
@@ -151,6 +153,7 @@ namespace Lexplosion.Logic
                 if (CustomAccentColors == null) CustomAccentColors = settings.CustomAccentColors;
                 if (CustomThemeAccentColors == null) CustomThemeAccentColors = settings.CustomThemeAccentColors;
                 if (FavoriteThemeNames == null) FavoriteThemeNames = settings.FavoriteThemeNames;
+                if (AuthoredThemeFileNames == null) AuthoredThemeFileNames = settings.AuthoredThemeFileNames;
                 if (string.IsNullOrWhiteSpace(AppHeaderTemplateName)) AppHeaderTemplateName = settings.AppHeaderTemplateName;
                 if (ZoomLevel == 1) ZoomLevel = settings.ZoomLevel;
             }
@@ -177,6 +180,7 @@ namespace Lexplosion.Logic
                 if (settings.CustomAccentColors != null) CustomAccentColors = settings.CustomAccentColors;
                 if (settings.CustomThemeAccentColors != null) CustomThemeAccentColors = settings.CustomThemeAccentColors;
                 if (settings.FavoriteThemeNames != null) FavoriteThemeNames = settings.FavoriteThemeNames;
+                if (settings.AuthoredThemeFileNames != null) AuthoredThemeFileNames = settings.AuthoredThemeFileNames;
                 if (settings.FavoriteInstanceIds != null) FavoriteInstanceIds = settings.FavoriteInstanceIds;
                 if (!string.IsNullOrWhiteSpace(settings.AppHeaderTemplateName)) AppHeaderTemplateName = settings.AppHeaderTemplateName;
                 if (settings.ZoomLevel > 0) ZoomLevel = settings.ZoomLevel;
@@ -252,6 +256,30 @@ namespace Lexplosion.Logic
             FavoriteThemeNames = favorite
                 ? names.Concat(new[] { themeName }).ToArray()
                 : names.Where(name => !string.Equals(name, themeName, StringComparison.OrdinalIgnoreCase)).ToArray();
+
+            return true;
+        }
+
+        /// <summary>
+        /// Identifies a theme created on this installation by its stable managed filename.
+        /// </summary>
+        public bool IsAuthoredTheme(string fileName)
+        {
+            return !string.IsNullOrWhiteSpace(fileName) && (AuthoredThemeFileNames?.Contains(fileName, StringComparer.OrdinalIgnoreCase) ?? false);
+        }
+
+        /// <summary>
+        /// Stores local authorship separately from the portable theme definition.
+        /// </summary>
+        public bool SetAuthoredTheme(string fileName, bool authored)
+        {
+            if (string.IsNullOrWhiteSpace(fileName) || IsAuthoredTheme(fileName) == authored)
+                return false;
+
+            var names = AuthoredThemeFileNames ?? Array.Empty<string>();
+            AuthoredThemeFileNames = authored
+                ? names.Concat(new[] { fileName }).ToArray()
+                : names.Where(name => !string.Equals(name, fileName, StringComparison.OrdinalIgnoreCase)).ToArray();
 
             return true;
         }

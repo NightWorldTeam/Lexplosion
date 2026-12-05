@@ -40,6 +40,134 @@ public sealed class CustomThemeTests
     }
 
     [Test]
+    public void PaletteDraftCopiesCustomBaseWithoutDependingOnItsFileOrRuntimeAccent()
+    {
+        var store = new CustomThemeStore(Path.GetTempPath());
+        var definition = new CustomThemeDefinition { Name = "Local base", BaseTheme = "Light Punch" };
+        definition.Colors["Primary"] = "#123456";
+        definition.Colors["Activity"] = "#C5A574";
+        var source = store.Create(definition);
+        ThemeResources.ApplyAccent(source.ResourceDictionary, Colors.Red);
+
+        var draft = CustomThemeStore.CreatePaletteDraft(source);
+        draft.Name = "Derived";
+        var derived = store.Create(draft);
+        draft.Colors["Primary"] = "#654321";
+
+        Assert.That(derived.CustomDefinition.BaseTheme, Is.EqualTo("Light Punch"));
+        Assert.That(derived.PrimaryBrush.Color, Is.EqualTo(Color.FromRgb(0x12, 0x34, 0x56)));
+        Assert.That(derived.DefaultActivityColor, Is.EqualTo(Color.FromRgb(0xC5, 0xA5, 0x74)));
+        Assert.That(source.CustomDefinition.Colors["Primary"], Is.EqualTo("#123456"));
+    }
+
+    [Test]
+    public void SavedDefinitionIsIndependentOfTheInputDraft()
+    {
+        var directory = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
+        var store = new CustomThemeStore(directory);
+
+        try
+        {
+            var draft = new CustomThemeDefinition { Name = "Original" };
+            draft.Colors["Primary"] = "#123456";
+            var theme = store.Save(draft);
+            var path = Directory.GetFiles(directory, "*.lexTheme")[0];
+
+            draft.Name = "Changed";
+            draft.Colors["Primary"] = "#654321";
+
+            Assert.That(theme.CustomDefinition.Name, Is.EqualTo("Original"));
+            Assert.That(theme.CustomDefinition.Colors["Primary"], Is.EqualTo("#123456"));
+            Assert.That(store.Load(path, theme), Is.SameAs(theme));
+
+            var exported = Path.Combine(directory, "export.lexTheme");
+            store.Export(theme, exported);
+            Assert.That(store.Load(exported).PrimaryBrush.Color, Is.EqualTo(theme.PrimaryBrush.Color));
+        }
+        finally
+        {
+            if (Directory.Exists(directory))
+                Directory.Delete(directory, true);
+        }
+    }
+
+    [Test]
+    public void ReloadDoesNotReuseThemeFromAnotherFile()
+    {
+        var directory = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
+        var store = new CustomThemeStore(directory);
+
+        try
+        {
+            var original = store.Save(new CustomThemeDefinition { Name = "Original" });
+            var path = Directory.GetFiles(directory, "*.lexTheme")[0];
+            var copy = Path.Combine(directory, "copy.lexTheme");
+            File.Copy(path, copy);
+
+            var loaded = store.Load(copy, original);
+
+            Assert.That(loaded, Is.Not.SameAs(original));
+            store.Delete(loaded);
+            Assert.That(File.Exists(path), Is.True);
+            Assert.That(File.Exists(copy), Is.False);
+        }
+        finally
+        {
+            if (Directory.Exists(directory))
+                Directory.Delete(directory, true);
+        }
+    }
+
+    [Test]
+    public void EditingThemeKeepsItsFileAndDoesNotMutateTheOriginal()
+    {
+        var directory = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
+        var store = new CustomThemeStore(directory);
+
+        try
+        {
+            var original = store.Save(new CustomThemeDefinition { Name = "Original" });
+            var path = Directory.GetFiles(directory, "*.lexTheme")[0];
+            var definition = new CustomThemeDefinition { Name = "Edited", BaseTheme = "Light Punch" };
+            definition.Colors["Activity"] = "#80776655";
+
+            var edited = store.Update(original, definition);
+
+            Assert.That(Directory.GetFiles(directory), Is.EqualTo(new[] { path }));
+            Assert.That(original.Name, Is.EqualTo("Original"));
+            Assert.That(edited.Name, Is.EqualTo("Edited"));
+            Assert.That(store.Load(path).DefaultActivityColor, Is.EqualTo(Color.FromArgb(128, 119, 102, 85)));
+        }
+        finally
+        {
+            if (Directory.Exists(directory))
+                Directory.Delete(directory, true);
+        }
+    }
+
+    [Test]
+    public void EditingThemeDoesNotOverwriteExternalChanges()
+    {
+        var directory = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
+        var store = new CustomThemeStore(directory);
+
+        try
+        {
+            var original = store.Save(new CustomThemeDefinition { Name = "Original" });
+            var path = Directory.GetFiles(directory, "*.lexTheme")[0];
+            store.Update(original, new CustomThemeDefinition { Name = "External edit" });
+
+            Assert.Throws<InvalidDataException>(() => store.Update(original, new CustomThemeDefinition { Name = "Stale draft" }));
+            Assert.That(store.Load(path).Name, Is.EqualTo("External edit"));
+        }
+        finally
+        {
+            if (Directory.Exists(directory))
+                Directory.Delete(directory, true);
+        }
+    }
+
+    [Test]
     public void WatcherDetectsNewThemeFiles()
     {
         var directory = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));

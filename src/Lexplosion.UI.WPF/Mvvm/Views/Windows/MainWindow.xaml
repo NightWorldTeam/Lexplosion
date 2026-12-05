@@ -42,6 +42,15 @@
     </WindowChrome.WindowChrome>
 
     <Window.Resources>
+        <!-- Native browser windows cannot be covered by a WPF modal. Keep their layout while hiding them. -->
+        <Style x:Key="ModalAwareBrowserHost" TargetType="Grid">
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsModalOpen, Source={StaticResource MainViewModel}}" Value="True">
+                    <Setter Property="Visibility" Value="Hidden" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
         <DataTemplate DataType="{x:Type objects:InstanceNotification}">
             <Border
                 Padding="16,8,8,8"
@@ -203,6 +212,43 @@
 
             <controls:GalleryViewer x:Name="ImageViewer" Panel.ZIndex="1001"
                                     Visibility="{Binding HasSelectedImage, Converter={converters:BooleanToVisibilityConverter}}" />
+
+            <Border
+                Margin="16,44,16,0"
+                Padding="12,6"
+                HorizontalAlignment="Center"
+                VerticalAlignment="Top"
+                Panel.ZIndex="1003"
+                Background="{DynamicResource PrimarySolidColorBrush}"
+                BorderBrush="{DynamicResource SeparateSolidColorBrush}"
+                BorderThickness="1"
+                CornerRadius="6">
+                <Border.Style>
+                    <Style TargetType="Border">
+                        <Setter Property="Visibility" Value="Collapsed" />
+                        <Style.Triggers>
+                            <MultiDataTrigger>
+                                <MultiDataTrigger.Conditions>
+                                    <Condition Binding="{Binding IsThemePreviewing, Source={StaticResource MainViewModel}}" Value="True" />
+                                    <Condition Binding="{Binding IsModalOpen, Source={StaticResource MainViewModel}}" Value="False" />
+                                </MultiDataTrigger.Conditions>
+                                <Setter Property="Visibility" Value="Visible" />
+                            </MultiDataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Border.Style>
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock
+                        Margin="0,0,12,0"
+                        VerticalAlignment="Center"
+                        Foreground="{DynamicResource PrimaryForegroundSolidColorBrush}"
+                        Text="{DynamicResource ThemePreviewActive}" />
+                    <controls:AdvancedButton
+                        Command="{Binding SuspendedThemeManager.ReturnPreviewCommand, Source={StaticResource MainViewModel}}"
+                        Text="{DynamicResource ThemePreviewReturn}"
+                        Style="{StaticResource DefaultAdvancedButton}" />
+                </StackPanel>
+            </Border>
 
             <!--  Theme transition snapshot  -->
             <Grid x:Name="PaintArea" Panel.ZIndex="1002" IsHitTestVisible="False" Visibility="Hidden" />

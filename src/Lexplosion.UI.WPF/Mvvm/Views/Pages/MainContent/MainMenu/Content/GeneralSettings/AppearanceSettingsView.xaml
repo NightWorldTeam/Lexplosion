@@ -16,7 +16,9 @@
     mc:Ignorable="d">
 
     <UserControl.Resources>
-        <converters:ThemeColumnsConverter x:Key="ThemeColumnsConverter" />
+        <ItemsPanelTemplate x:Key="SettingsThemeCardsPanel">
+            <WrapPanel ItemWidth="208" />
+        </ItemsPanelTemplate>
 
         <Style x:Key="ThemeExpander" TargetType="{x:Type Expander}">
             <Setter Property="OverridesDefaultStyle" Value="True" />
@@ -34,6 +36,7 @@
                                 FontSize="{TemplateBinding FontSize}"
                                 FontWeight="{TemplateBinding FontWeight}"
                                 Content="{TemplateBinding Header}"
+                                IsEnabled="{Binding DataContext.Model.CanCollapseFavoriteThemes, RelativeSource={RelativeSource TemplatedParent}}"
                                 IsChecked="{Binding IsExpanded, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}">
                                 <ToggleButton.Template>
                                     <ControlTemplate TargetType="{x:Type ToggleButton}">
@@ -41,10 +44,14 @@
                                             <ContentPresenter HorizontalAlignment="Stretch" VerticalAlignment="Center" />
                                         </Border>
                                         <ControlTemplate.Triggers>
-                                            <Trigger Property="IsMouseOver" Value="True">
+                                            <MultiTrigger>
+                                                <MultiTrigger.Conditions>
+                                                    <Condition Property="IsMouseOver" Value="True" />
+                                                    <Condition Property="IsEnabled" Value="True" />
+                                                </MultiTrigger.Conditions>
                                                 <Setter TargetName="HeaderBorder" Property="Background" Value="{DynamicResource SecondarySolidColorBrush}" />
                                                 <Setter Property="Cursor" Value="Hand" />
-                                            </Trigger>
+                                            </MultiTrigger>
                                         </ControlTemplate.Triggers>
                                     </ControlTemplate>
                                 </ToggleButton.Template>
@@ -287,7 +294,7 @@
                         Padding="0,0,0,16"
                         BorderBrush="{DynamicResource PageItemSeparatorSolidColorBrush}"
                         BorderThickness="0,0,0,0">
-                        <StackPanel Width="{Binding ActualWidth, ElementName=ThemeSection}" MaxWidth="624" HorizontalAlignment="Left" Orientation="Vertical">
+                        <StackPanel Orientation="Vertical">
 
                             <Grid>
                                 <Grid.ColumnDefinitions>
@@ -307,10 +314,6 @@
                                         Foreground="{DynamicResource SecondaryForegroundSolidColorBrush}"
                                         Text="{DynamicResource ChooseTheme}"
                                         TextWrapping="Wrap" />
-                                    <TextBlock
-                                        Margin="0,4,0,0"
-                                        Foreground="{DynamicResource SecondaryForegroundSolidColorBrush}"
-                                        Text="{Binding Model.SelectedTheme.Name}" />
                                 </StackPanel>
 
                                 <controls:AdvancedButton
@@ -323,73 +326,91 @@
                                     Text="{DynamicResource ThemeManagerTitle}" />
                             </Grid>
 
-                            <ItemsControl
-                                Margin="-4,0,-4,0"
-                                ItemsSource="{Binding Model.BuiltInThemes}"
-                                ItemTemplate="{StaticResource ThemePreviewTemplate}">
-                                <ItemsControl.ItemsPanel>
-                                    <ItemsPanelTemplate>
-                                        <UniformGrid Columns="{Binding ActualWidth, RelativeSource={RelativeSource AncestorType=ItemsControl}, Converter={StaticResource ThemeColumnsConverter}}" />
-                                    </ItemsPanelTemplate>
-                                </ItemsControl.ItemsPanel>
-                            </ItemsControl>
-
-                            <Expander
-                                Margin="0,12,0,0"
-                                IsExpanded="True"
-                                Expanded="OnFavoriteThemesExpansionChanged"
-                                Collapsed="OnFavoriteThemesExpansionChanged">
-                                <Expander.Style>
-                                    <Style TargetType="Expander" BasedOn="{StaticResource ThemeExpander}">
-                                        <Style.Triggers>
-                                            <DataTrigger Binding="{Binding Model.FavoriteThemes.Count}" Value="0">
-                                                <Setter Property="Visibility" Value="Collapsed" />
-                                            </DataTrigger>
-                                        </Style.Triggers>
-                                    </Style>
-                                </Expander.Style>
-                                <Expander.Header>
-                                    <Grid>
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="*" />
-                                            <ColumnDefinition Width="Auto" />
-                                        </Grid.ColumnDefinitions>
-
+                            <Grid x:Name="ThemeCardsLayout" Margin="0,12,0,0" SizeChanged="OnThemeCardsSizeChanged">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition x:Name="BuiltInThemeColumn" Width="*" />
+                                    <ColumnDefinition x:Name="FavoriteThemeColumn" Width="0" />
+                                </Grid.ColumnDefinitions>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                </Grid.RowDefinitions>
+                                <StackPanel x:Name="BuiltInThemeColumnHost">
+                                    <Border Padding="0,6">
                                         <TextBlock
-                                            VerticalAlignment="Center"
                                             FontSize="14"
                                             FontWeight="Medium"
                                             Foreground="{DynamicResource SecondaryForegroundSolidColorBrush}"
-                                            Text="{DynamicResource FavoriteThemes}" />
-                                        <Viewbox
-                                            Grid.Column="1"
-                                            Width="14"
-                                            Height="14"
-                                            Margin="8,0,4,0"
-                                            VerticalAlignment="Center"
-                                            RenderTransformOrigin="0.5,0.5">
-                                            <Viewbox.RenderTransform>
-                                                <RotateTransform x:Name="FavoriteThemesArrow" Angle="180" />
-                                            </Viewbox.RenderTransform>
-                                            <Path
-                                                extensions:PathExtensions.StringKeyData="ArrowDown"
-                                                Fill="{DynamicResource SecondaryForegroundSolidColorBrush}"
-                                                Stretch="Uniform" />
-                                        </Viewbox>
-                                    </Grid>
-                                </Expander.Header>
-                                <Border x:Name="FavoriteThemesHost" ClipToBounds="True">
-                                    <StackPanel x:Name="FavoriteThemesContent" VerticalAlignment="Top">
-                                        <ItemsControl Margin="-4,0,-4,0" ItemsSource="{Binding Model.FavoriteThemes}" ItemTemplate="{StaticResource ThemePreviewTemplate}">
-                                            <ItemsControl.ItemsPanel>
-                                                <ItemsPanelTemplate>
-                                                    <UniformGrid Columns="{Binding ActualWidth, RelativeSource={RelativeSource AncestorType=Expander}, Converter={StaticResource ThemeColumnsConverter}}" />
-                                                </ItemsPanelTemplate>
-                                            </ItemsControl.ItemsPanel>
-                                        </ItemsControl>
-                                    </StackPanel>
-                                </Border>
-                            </Expander>
+                                            Text="{DynamicResource BuiltInThemes}" />
+                                    </Border>
+                                    <ItemsControl
+                                        Margin="-4,0,-4,0"
+                                        ItemsSource="{Binding Model.BuiltInThemes}"
+                                        ItemTemplate="{StaticResource ThemePreviewTemplate}" ItemsPanel="{StaticResource SettingsThemeCardsPanel}" />
+                                </StackPanel>
+
+                                <Expander
+                                    x:Name="FavoriteThemesExpander"
+                                    Grid.Row="1"
+                                    Margin="0,12,0,0"
+                                    IsExpanded="{Binding Model.FavoriteThemesExpanded, Mode=TwoWay}"
+                                    Expanded="OnFavoriteThemesExpansionChanged"
+                                    Collapsed="OnFavoriteThemesExpansionChanged">
+                                    <Expander.Style>
+                                        <Style TargetType="Expander" BasedOn="{StaticResource ThemeExpander}">
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding Model.FavoriteThemes.Count}" Value="0">
+                                                    <Setter Property="Visibility" Value="Collapsed" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Expander.Style>
+                                    <Expander.Header>
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+    
+                                            <TextBlock
+                                                VerticalAlignment="Center"
+                                                FontSize="14"
+                                                FontWeight="Medium"
+                                                Foreground="{DynamicResource SecondaryForegroundSolidColorBrush}"
+                                                Text="{DynamicResource FavoriteThemes}" />
+                                            <Viewbox
+                                                Grid.Column="1"
+                                                Width="14"
+                                                Height="14"
+                                                Margin="8,0,4,0"
+                                                VerticalAlignment="Center"
+                                                RenderTransformOrigin="0.5,0.5">
+                                                <Viewbox.Style>
+                                                    <Style TargetType="Viewbox">
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding Model.CanCollapseFavoriteThemes}" Value="False">
+                                                                <Setter Property="Visibility" Value="Collapsed" />
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </Viewbox.Style>
+                                                <Viewbox.RenderTransform>
+                                                    <RotateTransform x:Name="FavoriteThemesArrow" Angle="180" />
+                                                </Viewbox.RenderTransform>
+                                                <Path
+                                                    extensions:PathExtensions.StringKeyData="ArrowDown"
+                                                    Fill="{DynamicResource SecondaryForegroundSolidColorBrush}"
+                                                    Stretch="Uniform" />
+                                            </Viewbox>
+                                        </Grid>
+                                    </Expander.Header>
+                                    <Border x:Name="FavoriteThemesHost" ClipToBounds="True">
+                                        <StackPanel x:Name="FavoriteThemesContent" VerticalAlignment="Top">
+                                            <ItemsControl Margin="-4,0,-4,0" ItemsSource="{Binding Model.FavoriteThemes}" ItemTemplate="{StaticResource ThemePreviewTemplate}" ItemsPanel="{StaticResource SettingsThemeCardsPanel}" />
+                                        </StackPanel>
+                                    </Border>
+                                </Expander>
+                            </Grid>
                         </StackPanel>
                     </Border>
 

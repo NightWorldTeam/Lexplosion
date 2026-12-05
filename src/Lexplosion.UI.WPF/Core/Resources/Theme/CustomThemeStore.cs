@@ -3,6 +3,7 @@ using Newtonsoft.Json;
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Windows;
 using System.Windows.Media;
 using ThemeModel = Lexplosion.UI.WPF.Core.Objects.Theme;
@@ -23,13 +24,30 @@ public sealed class CustomThemeStore(string directory)
         ["Old Lexplosion"] = "BrownColorTheme.xaml"
     };
 
-    private static readonly HashSet<string> PaletteKeys = new(StringComparer.Ordinal)
+    internal static IReadOnlyList<string> PaletteKeys { get; } = Array.AsReadOnly(new[]
     {
         "Primary", "Secondary", "Separate", "Activity", "PrimaryForeground", "SecondaryForeground", "LatestForeground",
         "Error", "ScrollBarThumb", "CheckBoxMark", "ImportCancel", "ImportSuccess", "Online", "Offline", "DoNotDisturb"
-    };
+    });
+
+    internal static IEnumerable<string> BaseThemeNames => BaseThemes.Keys;
 
     public string DirectoryPath => _directory;
+
+    /// <summary>
+    /// Creates an independent draft from an installed theme without inheriting its file path
+    /// or a local runtime accent override.
+    /// </summary>
+    public static CustomThemeDefinition CreatePaletteDraft(ThemeModel source)
+    {
+        var definition = source.CustomDefinition;
+        return new CustomThemeDefinition
+        {
+            Name = "Preview",
+            BaseTheme = definition?.BaseTheme ?? source.Name,
+            Colors = definition == null ? new Dictionary<string, string>() : new Dictionary<string, string>(definition.Colors)
+        };
+    }
 
     /// <summary>
     /// Reuses an unchanged theme during a directory rescan.
@@ -43,7 +61,8 @@ public sealed class CustomThemeStore(string directory)
         var definition = content.TrimStart().StartsWith("{", StringComparison.Ordinal)
             ? JsonConvert.DeserializeObject<CustomThemeDefinition>(content)
             : ThemeToml.Parse(content);
-        if (previous != null && SameDefinition(previous.CustomDefinition, definition))
+        if (previous?.CustomThemePath != null && string.Equals(Path.GetFullPath(path), Path.GetFullPath(previous.CustomThemePath), StringComparison.OrdinalIgnoreCase) &&
+            SameDefinition(previous.CustomDefinition, definition))
             return previous;
 
         var theme = Create(definition);
@@ -94,7 +113,15 @@ public sealed class CustomThemeStore(string directory)
         }
 
         dictionary["__Name"] = definition.Name;
-        return new ThemeModel(dictionary) { CustomDefinition = definition };
+        var snapshot = new CustomThemeDefinition
+        {
+            Version = definition.Version,
+            Name = definition.Name,
+            BaseTheme = definition.BaseTheme,
+            Colors = new Dictionary<string, string>(definition.Colors, StringComparer.Ordinal)
+        };
+
+        return new ThemeModel(dictionary) { CustomDefinition = snapshot };
     }
 
     /// <summary>
@@ -109,9 +136,40 @@ public sealed class CustomThemeStore(string directory)
     }
 
     /// <summary>
+    /// Replaces an installed theme only if its original definition is still present on disk.
+    /// </summary>
+    public ThemeModel Update(ThemeModel theme, CustomThemeDefinition definition)
+    {
+        var path = GetInstalledPath(theme);
+        if (!ReferenceEquals(Load(path, theme), theme))
+            throw new InvalidDataException("The theme file was changed outside the editor.");
+
+        var updated = Create(definition);
+        var temporaryPath = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
+
+        try
+        {
+            File.WriteAllText(temporaryPath, ThemeToml.Serialize(updated.CustomDefinition));
+            File.Replace(temporaryPath, path, null);
+            updated.CustomThemePath = path;
+            return updated;
+        }
+        finally
+        {
+            if (File.Exists(temporaryPath))
+                File.Delete(temporaryPath);
+        }
+    }
+
+    /// <summary>
     /// Removes only a custom theme file located directly in the managed directory.
     /// </summary>
     public void Delete(ThemeModel theme)
+    {
+        File.Delete(GetInstalledPath(theme));
+    }
+
+    private string GetInstalledPath(ThemeModel theme)
     {
         if (theme?.CustomDefinition == null || string.IsNullOrEmpty(theme.CustomThemePath))
             throw new InvalidDataException("Only installed custom themes can be deleted.");
@@ -122,7 +180,7 @@ public sealed class CustomThemeStore(string directory)
             !string.Equals(Path.GetExtension(path), ".lexTheme", StringComparison.OrdinalIgnoreCase))
             throw new InvalidDataException("Theme file is outside the managed directory.");
 
-        File.Delete(path);
+        return path;
     }
 
     /// <summary>
@@ -154,7 +212,7 @@ public sealed class CustomThemeStore(string directory)
 
         try
         {
-            File.WriteAllText(temporaryPath, ThemeToml.Serialize(definition));
+            File.WriteAllText(temporaryPath, ThemeToml.Serialize(theme.CustomDefinition));
             File.Move(temporaryPath, path);
             theme.CustomThemePath = path;
         }

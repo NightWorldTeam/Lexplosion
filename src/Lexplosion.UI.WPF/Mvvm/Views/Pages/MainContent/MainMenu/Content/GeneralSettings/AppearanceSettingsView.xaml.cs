@@ -28,6 +28,23 @@ namespace Lexplosion.UI.WPF.Mvvm.Views.Pages.MainContent.MainMenu
         }
 
         /// <summary>
+        /// Places favorites beside the built-in themes when both groups have room for normal-sized cards.
+        /// </summary>
+        private void OnThemeCardsSizeChanged(object sender, SizeChangedEventArgs e)
+        {
+            if (!e.WidthChanged || FavoriteThemesExpander == null)
+                return;
+
+            bool wide = e.NewSize.Width >= 1100;
+            BuiltInThemeColumn.Width = wide ? new GridLength(640) : new GridLength(1, GridUnitType.Star);
+            FavoriteThemeColumn.Width = wide ? new GridLength(1, GridUnitType.Star) : new GridLength(0);
+            BuiltInThemeColumnHost.Margin = wide ? new Thickness(0, 0, 16, 0) : new Thickness(0);
+            Grid.SetColumn(FavoriteThemesExpander, wide ? 1 : 0);
+            Grid.SetRow(FavoriteThemesExpander, wide ? 0 : 1);
+            FavoriteThemesExpander.Margin = wide ? new Thickness(16, 0, 0, 0) : new Thickness(0, 12, 0, 0);
+        }
+
+        /// <summary>
         /// Reveals unscaled cards and starts a separate render-only chevron animation.
         /// Reversing the transition starts from the current animated values.
         /// </summary>

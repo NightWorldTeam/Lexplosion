@@ -79,6 +79,7 @@ public sealed class ThemeResourceTests
 
         Assert.That(select, Is.Not.Null, "Selection button is missing from the item template.");
         Assert.That(star, Is.Not.Null, "Favorite button is missing from the item template.");
+        Assert.That(star.HorizontalAlignment, Is.EqualTo(HorizontalAlignment.Left));
         Assert.That(VisualTreeHelper.GetParent(star), Is.SameAs(VisualTreeHelper.GetParent(select)));
         Assert.That(select.Command, Is.SameAs(selectCommand));
         Assert.That(star.Command, Is.SameAs(favoriteCommand));

@@ -84,16 +84,22 @@
     </UserControl.Resources>
 
     <Grid>
-        <Button x:Name="Swatch" Padding="0" Click="OpenPicker" Cursor="Hand" ToolTip="{DynamicResource CustomColor}">
+        <Button x:Name="Swatch" Padding="0" SnapsToDevicePixels="True" UseLayoutRounding="True"
+                Click="OpenPicker" Cursor="Hand" ToolTip="{DynamicResource CustomColor}">
             <Button.Background>
                 <SolidColorBrush Color="{Binding SelectedColor, ElementName=Root}" />
             </Button.Background>
             <Button.Template>
                 <ControlTemplate TargetType="Button">
-                    <Border Background="{StaticResource TransparencyPattern}" CornerRadius="5">
-                        <Border Background="{TemplateBinding Background}" BorderBrush="{DynamicResource SeparateSolidColorBrush}"
-                                BorderThickness="2" CornerRadius="5" />
+                    <Border x:Name="SwatchPattern" Background="{StaticResource TransparencyPattern}"
+                            BorderBrush="{DynamicResource SeparateSolidColorBrush}" BorderThickness="1" CornerRadius="5">
+                        <Border Background="{TemplateBinding Background}" CornerRadius="4" />
                     </Border>
+                    <ControlTemplate.Triggers>
+                        <DataTrigger Binding="{Binding Background.Color.A, RelativeSource={RelativeSource TemplatedParent}}" Value="255">
+                            <Setter TargetName="SwatchPattern" Property="Background" Value="{x:Null}" />
+                        </DataTrigger>
+                    </ControlTemplate.Triggers>
                 </ControlTemplate>
             </Button.Template>
         </Button>

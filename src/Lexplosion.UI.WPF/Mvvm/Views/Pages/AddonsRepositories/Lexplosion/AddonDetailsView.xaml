@@ -267,6 +267,7 @@
                     <Grid x:Name="DescriptionHost" Background="{DynamicResource PageSolidColorBrush}" ClipToBounds="True"
                           Loaded="OnDescriptionLoaded" IsVisibleChanged="OnDescriptionVisibilityChanged">
                         <Grid x:Name="BrowserHost" Background="{DynamicResource PageSolidColorBrush}"
+                              Style="{DynamicResource ModalAwareBrowserHost}"
                               Margin="{Binding ActualWidth, RelativeSource={RelativeSource AncestorType={x:Type details:AddonDetailsView}}, Converter={StaticResource ContentInset}, ConverterParameter=Browser}" />
                         <Grid x:Name="LoadingOverlay" Background="{DynamicResource PageSolidColorBrush}" IsHitTestVisible="False">
                             <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
