@@ -143,7 +143,16 @@ namespace Lexplosion.Logic.Objects
 			{
 				try
 				{
-					Directory.Delete(instancePath + ActualPath, true);
+					if (string.IsNullOrWhiteSpace(ActualPath))
+						return;
+
+					string saves = System.IO.Path.GetFullPath(System.IO.Path.Combine(instancePath, "saves"));
+					string path = System.IO.Path.GetFullPath(System.IO.Path.Combine(instancePath, ActualPath.TrimStart('\\', '/'))).TrimEnd('\\', '/');
+					// Старые записи карт могут указывать на всю папку saves.
+					if (!string.Equals(System.IO.Path.GetDirectoryName(path), saves, StringComparison.OrdinalIgnoreCase))
+						return;
+
+					Directory.Delete(path, true);
 				}
 				catch { }
 			}
