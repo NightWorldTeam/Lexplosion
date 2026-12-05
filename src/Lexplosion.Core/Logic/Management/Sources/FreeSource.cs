@@ -12,6 +12,7 @@ using Lexplosion.Logic.FileSystem;
 using Lexplosion.Global;
 using Lexplosion.Logic.Network.Services;
 using Lexplosion.Logic.FileSystem.Services;
+using System.Threading.Tasks;
 
 namespace Lexplosion.Logic.Management.Sources
 {
@@ -91,9 +92,14 @@ namespace Lexplosion.Logic.Management.Sources
 
 		public InstanceSource SourceType => InstanceSource.FreeSource;
 
-		public CatalogResult<InstanceInfo> GetCatalog(InstanceSource type, ISearchParams searchParams)
+		public CatalogResult<InstanceInfo> GetCatalog(ISearchParams searchParams)
 		{
 			return new();
+		}
+
+		public Task<CatalogResult<InstanceInfo>> GetCatalogAsync(ISearchParams searchParams, CancellationToken cancellationToken = default)
+		{
+			return Task.FromResult(new CatalogResult<InstanceInfo>());
 		}
 
 		public IInstallManager GetInstaller(string localId, bool updateOnlyBase, CancellationToken updateCancelToken)

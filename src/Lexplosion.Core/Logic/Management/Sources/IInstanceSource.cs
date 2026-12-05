@@ -11,16 +11,9 @@ namespace Lexplosion.Logic.Management.Sources
 	{
 		public PrototypeInstance ContentManager { get; }
 		public IInstallManager GetInstaller(string localId, bool updateOnlyBase, CancellationToken updateCancelToken);
-		public CatalogResult<InstanceInfo> GetCatalog(InstanceSource type, ISearchParams searchParams);
-		public InstanceSource SourceType { get; }
+		public CatalogResult<InstanceInfo> GetCatalog(ISearchParams searchParams);
 		public InstancePlatformData CreateInstancePlatformData(string externalId, string localId, string instanceVersion);
+		Task<CatalogResult<InstanceInfo>> GetCatalogAsync(ISearchParams searchParams, CancellationToken cancellationToken = default);
+		public InstanceSource SourceType { get; }
 	}
-    /// <summary>
-    /// Optional asynchronous catalog search without changing the installer interface.
-    /// </summary>
-    public interface IAsyncInstanceSource
-    {
-        Task<CatalogResult<InstanceInfo>> GetCatalogAsync(InstanceSource type, ISearchParams searchParams,
-            CancellationToken cancellationToken = default(CancellationToken));
-    }
 }

@@ -190,7 +190,7 @@ namespace Lexplosion.Logic.Network.Web
 		}
 
         public async Task<CatalogResult<CurseforgeInstanceInfo>> GetInstancesAsync(CurseforgeSearchParams searchParams,
-            CancellationToken cancellationToken = default(CancellationToken))
+            CancellationToken cancellationToken = default)
         {
             var queryBuilder = new QueryApiBuilder("v1/mods/search");
             queryBuilder.Add("gameId", "432");
