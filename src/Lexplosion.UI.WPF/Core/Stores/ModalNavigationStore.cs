@@ -16,6 +16,8 @@ namespace Lexplosion.UI.WPF.Stores
 
         public string LatestModal;
 
+        public IModalViewModel SuspendedViewModel { get; private set; }
+
         private IModalViewModel _currentViewModel;
         public IModalViewModel CurrentViewModel
         {
@@ -28,13 +30,49 @@ namespace Lexplosion.UI.WPF.Stores
 
         public void Open(IModalViewModel viewModel)
         {
+            if (viewModel == null)
+                throw new ArgumentNullException(nameof(viewModel));
+
+            if (ReferenceEquals(CurrentViewModel, viewModel))
+                return;
+
+            if (CurrentViewModel != null)
+                CurrentViewModel.CloseCommandExecutedEvent -= CloseInternal;
+
+            LatestModal = viewModel.ToString().Split('.').LastOrDefault();
+            viewModel.CloseCommandExecutedEvent += CloseInternal;
             CurrentViewModel = viewModel;
-            if (viewModel != null) 
-            {
-                LatestModal = viewModel.ToString().Split('.').LastOrDefault();
-            }
-            CurrentViewModel.CloseCommandExecutedEvent += CloseInternal;
-            Opened?.Invoke();
+            if (ReferenceEquals(CurrentViewModel, viewModel))
+                Opened?.Invoke();
+        }
+
+        /// <summary>
+        /// Hides the current modal without closing it or discarding its state.
+        /// </summary>
+        public bool Suspend(IModalViewModel viewModel)
+        {
+            if (SuspendedViewModel != null || !ReferenceEquals(CurrentViewModel, viewModel) || viewModel == null)
+                return false;
+
+            SuspendedViewModel = viewModel;
+            viewModel.CloseCommandExecutedEvent -= CloseInternal;
+            CurrentViewModel = null;
+            Closed?.Invoke();
+            return true;
+        }
+
+        /// <summary>
+        /// Restores a suspended modal once any intervening modal has been closed.
+        /// </summary>
+        public bool Resume()
+        {
+            if (CurrentViewModel != null || SuspendedViewModel == null)
+                return false;
+
+            var viewModel = SuspendedViewModel;
+            SuspendedViewModel = null;
+            Open(viewModel);
+            return true;
         }
 
         public void RegisterAbstractFactory(Type type, ModalFactoryBase factory) 
