@@ -212,6 +212,7 @@ namespace Lexplosion.UI.WPF.Controls
         private void UpdateActions()
         {
             ApplyButton.IsEnabled = _hexValid && _alphaValid;
+            SaveButton.Visibility = SaveColorCommand == null ? Visibility.Collapsed : Visibility.Visible;
             SaveButton.IsEnabled = ApplyButton.IsEnabled && SaveColorCommand?.CanExecute(_draftColor) == true;
         }
 

@@ -1,5 +1,7 @@
 using System;
 using System.Collections;
+using System.Collections.Specialized;
+using System.Linq;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
@@ -9,6 +11,7 @@ using Lexplosion.UI.WPF.Commands;
 using Lexplosion.UI.WPF.Core;
 using Lexplosion.UI.WPF.Core.Modal;
 using Lexplosion.UI.WPF.Core.Objects;
+using Lexplosion.UI.WPF.Core.Resources.Theme;
 using Lexplosion.UI.WPF.Core.Services;
 using Lexplosion.UI.WPF.Mvvm.Models.MainContent.Content.GeneralSettings;
 using Lexplosion.UI.WPF.Tools;
@@ -24,6 +27,10 @@ public sealed class ThemeManagerViewModel : ModalViewModelBase
     private readonly AppColorThemeService _themeService;
     private readonly ListCollectionView _localThemes;
     private readonly ListCollectionView _favoriteThemes;
+    private readonly ListCollectionView _authoredThemes;
+    private readonly INotifyCollectionChanged _themeCollection;
+
+    private const int AuthoredThemesTab = 2;
 
     private ConfirmActionViewModel _confirmation;
     public ConfirmActionViewModel Confirmation
@@ -37,8 +44,69 @@ public sealed class ThemeManagerViewModel : ModalViewModelBase
 
     public bool IsConfirming => Confirmation != null;
 
+    private ThemeEditorViewModel _editor;
+    public ThemeEditorViewModel Editor
+    {
+        get => _editor; private set
+        {
+            if (RaiseAndSetIfChanged(ref _editor, value))
+                OnPropertyChanged(nameof(IsEditing));
+        }
+    }
+
+    public bool IsEditing => Editor != null;
+
+    private RelayCommand _createThemeCommand;
+    public ICommand CreateThemeCommand => RelayCommand.GetCommand(ref _createThemeCommand, () => OpenEditor(null, false));
+
+    private RelayCommand _editThemeCommand;
+    public ICommand EditThemeCommand => RelayCommand.GetCommand<Theme>(ref _editThemeCommand, theme => OpenEditor(theme, false), CanManageTheme);
+
+    private RelayCommand _duplicateThemeCommand;
+    public ICommand DuplicateThemeCommand => RelayCommand.GetCommand<Theme>(ref _duplicateThemeCommand, theme => OpenEditor(theme, true), value => value is Theme);
+
+    private RelayCommand _returnPreviewCommand;
+    public ICommand ReturnPreviewCommand => RelayCommand.GetCommand(ref _returnPreviewCommand, ReturnFromPreview);
+
+    private void OpenEditor(Theme theme, bool duplicate)
+    {
+        Editor = new ThemeEditorViewModel(_appCore, theme, duplicate, saved =>
+        {
+            if (saved && (theme == null || duplicate || _themeService.IsAuthoredTheme(theme)))
+                ShowAuthoredThemes();
+
+            Editor = null;
+        }, Preview);
+    }
+
+    private void Preview(Theme theme)
+    {
+        if (_themeService.IsPreviewActive)
+            return;
+
+        _themeService.BeginPreview(theme);
+        if (!_appCore.ModalNavigationStore.Suspend(this))
+            _themeService.EndPreview();
+    }
+
+    internal void ReturnFromPreview()
+    {
+        if (!ReferenceEquals(_appCore.ModalNavigationStore.SuspendedViewModel, this) || _appCore.ModalNavigationStore.CurrentViewModel != null)
+            return;
+
+        _themeService.EndPreview();
+        _appCore.ModalNavigationStore.Resume();
+    }
+
     public AppearanceSettingsModel Model { get; }
-    public ICollectionView Themes => SelectedTab == 1 ? _favoriteThemes : _localThemes;
+    public ICollectionView Themes => SelectedTab switch
+    {
+        1 => _favoriteThemes,
+        AuthoredThemesTab => _authoredThemes,
+        _ => _localThemes
+    };
+
+    public bool HasAuthoredThemes => _themeService.Themes.Any(_themeService.IsAuthoredTheme);
 
     private string _searchText = string.Empty;
     public string SearchText
@@ -70,8 +138,18 @@ public sealed class ThemeManagerViewModel : ModalViewModelBase
         }
     }
 
+    private int _colorFamilyFilter;
+    public int ColorFamilyFilter
+    {
+        get => _colorFamilyFilter; set
+        {
+            if (RaiseAndSetIfChanged(ref _colorFamilyFilter, value))
+                RefreshFilters();
+        }
+    }
+
     private RelayCommand _toggleFavoriteCommand;
-    public ICommand ToggleFavoriteCommand => RelayCommand.GetCommand<Theme>(ref _toggleFavoriteCommand, _themeService.ToggleFavoriteTheme, value => value is Theme theme && theme.CustomDefinition != null);
+    public ICommand ToggleFavoriteCommand => RelayCommand.GetCommand<Theme>(ref _toggleFavoriteCommand, _themeService.ToggleFavoriteTheme, CanManageTheme);
 
     private RelayCommand _exportThemeCommand;
     public ICommand ExportThemeCommand => RelayCommand.GetCommand<Theme>(ref _exportThemeCommand, ExportTheme, CanManageTheme);
@@ -174,7 +252,70 @@ public sealed class ThemeManagerViewModel : ModalViewModelBase
 
         _localThemes = new ListCollectionView((IList)_themeService.Themes) { Filter = MatchesFilter };
         _favoriteThemes = new ListCollectionView(_themeService.FavoriteThemes) { Filter = MatchesFilter };
+        _authoredThemes = new ListCollectionView((IList)_themeService.Themes)
+        {
+            Filter = item => item is Theme theme && _themeService.IsAuthoredTheme(theme) && MatchesFilter(item)
+        };
+
+        _themeCollection = (INotifyCollectionChanged)_themeService.Themes;
+        _themeCollection.CollectionChanged += OnThemesChanged;
+        Model.ThemesImported += ShowImportedThemes;
+        _appCore.ModalNavigationStore.CurrentViewModelChanged += OnModalChanged;
         Closed += ReleaseViews;
+    }
+
+    /// <summary>
+    /// Reveals locally created themes after a successful save.
+    /// </summary>
+    private void ShowAuthoredThemes()
+    {
+        ResetFilters();
+        SelectedTab = AuthoredThemesTab;
+    }
+
+    private void ShowImportedThemes()
+    {
+        ResetFilters();
+        SelectedTab = 0;
+    }
+
+    /// <summary>
+    /// Removes filters that could hide a newly created or imported theme.
+    /// </summary>
+    private void ResetFilters()
+    {
+        if (SearchText == string.Empty && PaletteFilter == 0 && ColorFamilyFilter == 0)
+            return;
+
+        _searchText = string.Empty;
+        _paletteFilter = 0;
+        _colorFamilyFilter = 0;
+
+        RefreshFilters();
+        OnPropertyChanged(nameof(SearchText));
+        OnPropertyChanged(nameof(PaletteFilter));
+        OnPropertyChanged(nameof(ColorFamilyFilter));
+    }
+
+    /// <summary>
+    /// Keeps the works tab available only while at least one locally authored theme exists.
+    /// </summary>
+    private void OnThemesChanged(object sender, NotifyCollectionChangedEventArgs e)
+    {
+        if (!HasAuthoredThemes && SelectedTab == AuthoredThemesTab)
+            SelectedTab = 0;
+
+        OnPropertyChanged(nameof(HasAuthoredThemes));
+    }
+
+    /// <summary>
+    /// Releases the manager when navigation replaces it, but not while preview temporarily hides it.
+    /// </summary>
+    private void OnModalChanged()
+    {
+        var navigation = _appCore.ModalNavigationStore;
+        if (!ReferenceEquals(navigation.CurrentViewModel, this) && !ReferenceEquals(navigation.SuspendedViewModel, this))
+            ReleaseViews();
     }
 
     /// <summary>
@@ -183,21 +324,27 @@ public sealed class ThemeManagerViewModel : ModalViewModelBase
     private void ReleaseViews()
     {
         Closed -= ReleaseViews;
+        _appCore.ModalNavigationStore.CurrentViewModelChanged -= OnModalChanged;
+        _themeCollection.CollectionChanged -= OnThemesChanged;
+        Model.ThemesImported -= ShowImportedThemes;
+        Editor = null;
         _localThemes.DetachFromSourceCollection();
         _favoriteThemes.DetachFromSourceCollection();
+        _authoredThemes.DetachFromSourceCollection();
     }
 
     /// <summary>
-    /// Keeps both tabs filtered independently of the settings page's collection view.
+    /// Keeps each tab filtered independently of the settings page's collection view.
     /// </summary>
     private void RefreshFilters()
     {
         _localThemes.Refresh();
         _favoriteThemes.Refresh();
+        _authoredThemes.Refresh();
     }
 
     /// <summary>
-    /// Filters a theme collection by name and background brightness.
+    /// Filters by name, background brightness and the original palette's color families.
     /// </summary>
     private bool MatchesFilter(object item)
     {
@@ -207,10 +354,17 @@ public sealed class ThemeManagerViewModel : ModalViewModelBase
         if (theme.Name.IndexOf(SearchText?.Trim() ?? string.Empty, StringComparison.OrdinalIgnoreCase) < 0)
             return false;
 
-        if (PaletteFilter <= 0)
-            return true;
+        if (PaletteFilter > 0)
+        {
+            var dark = ColorTools.CalculateLuminance(theme.PrimaryBrush.Color) < 140;
+            if (dark != (PaletteFilter == 1))
+                return false;
+        }
 
-        var dark = ColorTools.CalculateLuminance(theme.PrimaryBrush.Color) < 140;
-        return PaletteFilter == 1 ? dark : !dark;
+        var family = (ThemeColorFamily)ColorFamilyFilter;
+        return family == ThemeColorFamily.All ||
+            ThemePaletteFilter.Classify(theme.PrimaryBrush.Color) == family ||
+            ThemePaletteFilter.Classify(theme.SecondaryBrush.Color) == family ||
+            ThemePaletteFilter.Classify(theme.DefaultActivityColor) == family;
     }
 }

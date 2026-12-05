@@ -5,6 +5,8 @@ using Lexplosion.UI.WPF.WindowComponents.Header;
 using System;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
+using Lexplosion.UI.WPF.Mvvm.ViewModels.Modal;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Media.Imaging;
@@ -41,6 +43,17 @@ namespace Lexplosion.UI.WPF.Mvvm.Views.Windows
             ImageViewer.DataContext = appCore.GalleryManager;
 
             Loaded += MainWindow_Loaded;
+            PreviewKeyDown += OnThemePreviewKeyDown;
+        }
+
+        private void OnThemePreviewKeyDown(object sender, KeyEventArgs e)
+        {
+            if (e.Key != Key.Escape || _appCore.ModalNavigationStore.CurrentViewModel != null ||
+                _appCore.ModalNavigationStore.SuspendedViewModel is not ThemeManagerViewModel manager)
+                return;
+
+            e.Handled = true;
+            manager.ReturnFromPreview();
         }
 
         private void MainWindow_Loaded(object sender, RoutedEventArgs e)

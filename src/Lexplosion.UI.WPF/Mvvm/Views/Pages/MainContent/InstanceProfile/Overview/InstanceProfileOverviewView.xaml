@@ -29,6 +29,7 @@
             ClipToBounds="True">
             <Grid
                 x:Name="BrowserHost"
+                Style="{DynamicResource ModalAwareBrowserHost}"
                 Background="{DynamicResource PageSolidColorBrush}"
                 ClipToBounds="True" />
 

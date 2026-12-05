@@ -61,6 +61,8 @@ namespace Lexplosion.UI.WPF.Mvvm.ViewModels
         /// Открыто ли модальное окно.
         /// </summary>
         public bool IsModalOpen { get => ModalNavigationStore.CurrentViewModel != null; }
+        public ThemeManagerViewModel SuspendedThemeManager => ModalNavigationStore.SuspendedViewModel as ThemeManagerViewModel;
+        public bool IsThemePreviewing => SuspendedThemeManager != null;
 
 
         public NavigateCommand<ViewModelBase> ToMainMenu { get; }
@@ -175,6 +177,8 @@ namespace Lexplosion.UI.WPF.Mvvm.ViewModels
         {
             OnPropertyChanged(nameof(CurrentModalViewModel));
             OnPropertyChanged(nameof(IsModalOpen));
+            OnPropertyChanged(nameof(SuspendedThemeManager));
+            OnPropertyChanged(nameof(IsThemePreviewing));
         }
 
         private void NavigationStore_CurrentViewModelChanged()

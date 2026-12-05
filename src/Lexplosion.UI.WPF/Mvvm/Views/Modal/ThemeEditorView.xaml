@@ -1,0 +1,385 @@
+<UserControl
+    x:Class="Lexplosion.UI.WPF.Mvvm.Views.Modal.ThemeEditorView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="clr-namespace:Lexplosion.UI.WPF.Controls"
+    xmlns:local="clr-namespace:Lexplosion.UI.WPF.Mvvm.Views.Modal"
+    xmlns:extensions="clr-namespace:Lexplosion.UI.WPF.Extensions">
+    <Border
+        Margin="24,36,24,20"
+        MaxWidth="1180"
+        MaxHeight="800"
+        Background="{DynamicResource PrimarySolidColorBrush}"
+        CornerRadius="10">
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+
+            <Border Padding="20,12" BorderBrush="{DynamicResource SeparateSolidColorBrush}" BorderThickness="0,0,0,1">
+                <DockPanel LastChildFill="True">
+                    <controls:AdvancedButton
+                        DockPanel.Dock="Right"
+                        Padding="8"
+                        Command="{Binding CancelCommand}"
+                        IconData="{DynamicResource PDClose}"
+                        IsCancel="True"
+                        Style="{StaticResource TransparentAdvancedButton}" />
+                    <TextBlock
+                        VerticalAlignment="Center"
+                        FontSize="18"
+                        FontWeight="Medium"
+                        Foreground="{DynamicResource PrimaryForegroundSolidColorBrush}"
+                        Text="{DynamicResource ThemeEditorTitle}" />
+                </DockPanel>
+            </Border>
+
+            <Grid x:Name="EditorBody" Grid.Row="1" Margin="20,16,20,0" SizeChanged="OnEditorSizeChanged">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition x:Name="ColorsColumn" Width="400" />
+                    <ColumnDefinition x:Name="PreviewColumn" Width="*" />
+                </Grid.ColumnDefinitions>
+
+                <Button
+                    x:Name="TogglePreviewButton"
+                    Grid.ColumnSpan="2"
+                    Margin="0,0,0,8"
+                    HorizontalAlignment="Left"
+                    Click="TogglePreview"
+                    Content="{DynamicResource ThemePreview}"
+                    Style="{StaticResource GhostButton}"
+                    Visibility="Collapsed" />
+
+                <Grid x:Name="ColorsPanel" Grid.Row="1" MaxWidth="640">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+                    <StackPanel Margin="0,0,12,12">
+                        <TextBlock Margin="0,0,0,4" Foreground="{DynamicResource SecondaryForegroundSolidColorBrush}" Text="{DynamicResource Name}" />
+                        <controls:AdvancedTextBox
+                            Height="36"
+                            MaxLength="80"
+                            Text="{Binding ThemeName, UpdateSourceTrigger=PropertyChanged}" />
+                        <TextBlock Margin="0,12,0,4" Foreground="{DynamicResource SecondaryForegroundSolidColorBrush}" Text="{DynamicResource ThemeBase}" />
+                        <ComboBox
+                            Height="36"
+                            ItemsSource="{Binding BaseThemes}"
+                            SelectedItem="{Binding BaseTheme, Mode=TwoWay}" />
+                        <TextBlock Margin="0,4,0,0" FontSize="12" TextWrapping="Wrap"
+                                   Foreground="{DynamicResource SecondaryForegroundSolidColorBrush}" Text="{DynamicResource ThemeBaseHint}" />
+                    </StackPanel>
+
+                    <Border Grid.Row="1" BorderBrush="{DynamicResource SeparateSolidColorBrush}" BorderThickness="0,1,0,0">
+                        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                            <ItemsControl Margin="0,0,12,12" ItemsSource="{Binding GroupedColors}">
+                                <ItemsControl.GroupStyle>
+                                    <GroupStyle>
+                                        <GroupStyle.HeaderTemplate>
+                                            <DataTemplate>
+                                                <Border Margin="0,12,0,4" Padding="0,0,0,6"
+                                                        BorderBrush="{DynamicResource SeparateSolidColorBrush}" BorderThickness="0,0,0,1">
+                                                    <TextBlock FontSize="14" FontWeight="Medium"
+                                                               Foreground="{DynamicResource PrimaryForegroundSolidColorBrush}"
+                                                               Text="{Binding Name}" />
+                                                </Border>
+                                            </DataTemplate>
+                                        </GroupStyle.HeaderTemplate>
+                                    </GroupStyle>
+                                </ItemsControl.GroupStyle>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Grid MinHeight="36" Margin="0,1">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                                <ColumnDefinition Width="Auto" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Margin="0,0,8,0" VerticalAlignment="Center" FontSize="13" TextWrapping="Wrap"
+                                                       Foreground="{DynamicResource PrimaryForegroundSolidColorBrush}" Text="{Binding Label}" />
+                                            <controls:ColorPicker
+                                                Grid.Column="1"
+                                                Width="32"
+                                                Height="32"
+                                                VerticalAlignment="Center"
+                                                SelectedColor="{Binding Value, Mode=TwoWay}"
+                                                PaletteColors="{Binding DataContext.PaletteColors, RelativeSource={RelativeSource AncestorType=local:ThemeEditorView}}" />
+                                            <controls:AdvancedTextBox
+                                                Grid.Column="2"
+                                                Width="110"
+                                                Height="32"
+                                                Margin="6,0"
+                                                VerticalAlignment="Center"
+                                                FontSize="13"
+                                                MaxLength="9"
+                                                Text="{Binding HexValue, Mode=TwoWay, UpdateSourceTrigger=LostFocus, ValidatesOnExceptions=True}" />
+                                            <controls:AdvancedButton
+                                                Grid.Column="3"
+                                                Width="30"
+                                                Height="32"
+                                                Padding="5"
+                                                Command="{Binding ResetCommand}"
+                                                IconData="{DynamicResource PDReload}"
+                                                Style="{StaticResource TransparentAdvancedButton}"
+                                                ToolTip="{DynamicResource Reset}"
+                                                AutomationProperties.Name="{DynamicResource Reset}" />
+                                        </Grid>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </ScrollViewer>
+                    </Border>
+                </Grid>
+
+                <Grid x:Name="PreviewPanel" Grid.Row="1" Grid.Column="1" Margin="16,0,0,0">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+                    <DockPanel Margin="0,0,0,12">
+                        <controls:AdvancedButton DockPanel.Dock="Right" Padding="8,5"
+                                                 Command="{Binding PreviewCommand}" IconData="{DynamicResource PDDisplay}"
+                                                 Text="{DynamicResource ThemePreviewLauncher}" Style="{StaticResource sm-ghost}" />
+                        <TextBlock VerticalAlignment="Center" FontSize="15" FontWeight="Medium"
+                                   Foreground="{DynamicResource PrimaryForegroundSolidColorBrush}" Text="{DynamicResource ThemePreview}" />
+                    </DockPanel>
+                    <Border Grid.Row="1" Margin="0,0,0,12" Padding="4" CornerRadius="8" Background="{DynamicResource SecondarySolidColorBrush}"
+                            BorderBrush="{DynamicResource SeparateSolidColorBrush}" BorderThickness="1">
+                        <Viewbox Stretch="Uniform" VerticalAlignment="Center">
+                            <Border Width="720" Height="490" CornerRadius="8" ClipToBounds="True"
+                                    BorderBrush="{DynamicResource SeparateSolidColorBrush}" BorderThickness="1">
+                                <Grid x:Name="PreviewSurface" Background="{DynamicResource SecondarySolidColorBrush}">
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="44" />
+                                        <RowDefinition Height="*" />
+                                    </Grid.RowDefinitions>
+                                    <Border Background="{DynamicResource PrimarySolidColorBrush}" Padding="14,0"
+                                            BorderBrush="{DynamicResource SeparateSolidColorBrush}" BorderThickness="0,0,0,1">
+                                        <DockPanel>
+                                            <StackPanel DockPanel.Dock="Right" VerticalAlignment="Center" Orientation="Horizontal">
+                                                <Ellipse Width="9" Height="9" Margin="0,0,8,0" Fill="{DynamicResource LatestForegroundSolidColorBrush}" />
+                                                <Ellipse Width="9" Height="9" Margin="0,0,8,0" Fill="{DynamicResource SecondaryForegroundSolidColorBrush}" />
+                                                <Ellipse Width="9" Height="9" Fill="{DynamicResource ErrorSolidColorBrush}" />
+                                            </StackPanel>
+                                            <TextBlock VerticalAlignment="Center" FontSize="17" FontWeight="Medium"
+                                                       Foreground="{DynamicResource PrimaryForegroundSolidColorBrush}" Text="Lexplosion" />
+                                        </DockPanel>
+                                    </Border>
+                                    <Grid Grid.Row="1">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="154" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <Border Background="{DynamicResource PrimarySolidColorBrush}" Padding="9,14"
+                                                BorderBrush="{DynamicResource SeparateSolidColorBrush}" BorderThickness="0,0,1,0">
+                                            <DockPanel LastChildFill="True">
+                                                <Border DockPanel.Dock="Bottom" Padding="8,10" CornerRadius="5"
+                                                        Background="{DynamicResource SecondarySolidColorBrush}">
+                                                    <StackPanel Orientation="Horizontal">
+                                                        <Ellipse Width="9" Height="9" Margin="0,0,6,0" Fill="{DynamicResource OnlineSolidColorBrush}" />
+                                                        <TextBlock Foreground="{DynamicResource SecondaryForegroundSolidColorBrush}" Text="{DynamicResource Online}" />
+                                                    </StackPanel>
+                                                </Border>
+                                                <StackPanel>
+                                            <Border Margin="0,2" Padding="9,8" CornerRadius="5">
+                                                <StackPanel Orientation="Horizontal">
+                                                    <Viewbox Width="17" Height="17" Margin="0,0,9,0">
+                                                        <Path extensions:PathExtensions.StringKeyData="Catalog" Fill="{DynamicResource SecondaryForegroundSolidColorBrush}" Stretch="Uniform" />
+                                                    </Viewbox>
+                                                    <TextBlock VerticalAlignment="Center" Foreground="{DynamicResource SecondaryForegroundSolidColorBrush}" Text="{DynamicResource Catalog}" />
+                                                </StackPanel>
+                                            </Border>
+                                            <Border Margin="0,2" Padding="9,8" CornerRadius="5" Background="{DynamicResource SecondarySolidColorBrush}">
+                                                <StackPanel Orientation="Horizontal">
+                                                    <Viewbox Width="17" Height="17" Margin="0,0,9,0">
+                                                        <Path extensions:PathExtensions.StringKeyData="Library" Fill="{DynamicResource ActivitySolidColorBrush}" Stretch="Uniform" />
+                                                    </Viewbox>
+                                                    <TextBlock VerticalAlignment="Center" Foreground="{DynamicResource PrimaryForegroundSolidColorBrush}" Text="{DynamicResource Library}" />
+                                                </StackPanel>
+                                            </Border>
+                                            <Border Margin="0,2" Padding="9,8" CornerRadius="5">
+                                                <StackPanel Orientation="Horizontal">
+                                                    <Viewbox Width="17" Height="17" Margin="0,0,9,0">
+                                                        <Path extensions:PathExtensions.StringKeyData="Multiplayer" Fill="{DynamicResource SecondaryForegroundSolidColorBrush}" Stretch="Uniform" />
+                                                    </Viewbox>
+                                                    <TextBlock VerticalAlignment="Center" Foreground="{DynamicResource SecondaryForegroundSolidColorBrush}" Text="{DynamicResource Multiplayer}" />
+                                                </StackPanel>
+                                            </Border>
+                                            <Border Margin="0,2" Padding="9,8" CornerRadius="5">
+                                                <StackPanel Orientation="Horizontal">
+                                                    <Viewbox Width="17" Height="17" Margin="0,0,9,0">
+                                                        <Path extensions:PathExtensions.StringKeyData="Friends" Fill="{DynamicResource SecondaryForegroundSolidColorBrush}" Stretch="Uniform" />
+                                                    </Viewbox>
+                                                    <TextBlock VerticalAlignment="Center" Foreground="{DynamicResource SecondaryForegroundSolidColorBrush}" Text="{DynamicResource Friends}" />
+                                                </StackPanel>
+                                            </Border>
+                                            <Border Margin="0,2" Padding="9,8" CornerRadius="5">
+                                                <StackPanel Orientation="Horizontal">
+                                                    <Viewbox Width="17" Height="17" Margin="0,0,9,0">
+                                                        <Path extensions:PathExtensions.StringKeyData="Settings" Fill="{DynamicResource SecondaryForegroundSolidColorBrush}" Stretch="Uniform" />
+                                                    </Viewbox>
+                                                    <TextBlock VerticalAlignment="Center" Foreground="{DynamicResource SecondaryForegroundSolidColorBrush}" Text="{DynamicResource Settings}" />
+                                                </StackPanel>
+                                            </Border>
+                                                </StackPanel>
+                                            </DockPanel>
+                                        </Border>
+                                        <Grid Grid.Column="1" Margin="12">
+                                            <Grid.RowDefinitions>
+                                                <RowDefinition Height="Auto" />
+                                                <RowDefinition Height="Auto" />
+                                                <RowDefinition Height="*" />
+                                                <RowDefinition Height="Auto" />
+                                            </Grid.RowDefinitions>
+                                            <DockPanel Margin="0,0,0,10">
+                                                <controls:AdvancedButton DockPanel.Dock="Right" Padding="10,6"
+                                                                         IconData="{DynamicResource PDAddCircle}" Text="{DynamicResource Create}"
+                                                                         Style="{StaticResource DefaultAdvancedButton}" />
+                                                <TextBlock VerticalAlignment="Center" FontSize="22" FontWeight="Medium"
+                                                           Foreground="{DynamicResource PrimaryForegroundSolidColorBrush}" Text="{DynamicResource Library}" />
+                                            </DockPanel>
+                                            <DockPanel Grid.Row="1" Margin="0,0,0,8">
+                                                <ComboBox DockPanel.Dock="Right" Width="112" Height="34" Margin="8,0,0,0" SelectedIndex="0">
+                                                    <ComboBoxItem Content="{DynamicResource All}" />
+                                                    <ComboBoxItem Content="Fabric" />
+                                                    <ComboBoxItem Content="Forge" />
+                                                </ComboBox>
+                                                <controls:SearchBox Height="34" Placeholder="{DynamicResource Search}" Style="{StaticResource sm-searchbox-default}" />
+                                            </DockPanel>
+                                            <Grid Grid.Row="2" Margin="0,0,0,8">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="*" />
+                                                </Grid.ColumnDefinitions>
+                                                <Border Grid.Column="0" Margin="0,0,5,0" Padding="12"
+                                                        Background="{DynamicResource PrimarySolidColorBrush}"
+                                                        BorderBrush="{DynamicResource SeparateSolidColorBrush}" BorderThickness="1" CornerRadius="7">
+                                                    <Grid>
+                                                        <Grid.RowDefinitions>
+                                                            <RowDefinition Height="*" />
+                                                            <RowDefinition Height="Auto" />
+                                                        </Grid.RowDefinitions>
+                                                        <StackPanel>
+                                                            <Border Width="48" Height="48" HorizontalAlignment="Left" CornerRadius="6"
+                                                                    Background="{DynamicResource SecondarySolidColorBrush}">
+                                                                <Viewbox Width="26" Height="26">
+                                                                    <Path extensions:PathExtensions.StringKeyData="Addons" Fill="{DynamicResource ActivitySolidColorBrush}" Stretch="Uniform" />
+                                                                </Viewbox>
+                                                            </Border>
+                                                            <TextBlock Margin="0,10,0,0" FontSize="16" FontWeight="Medium"
+                                                                       Foreground="{DynamicResource PrimaryForegroundSolidColorBrush}" Text="Minecraft" />
+                                                            <TextBlock Margin="0,3,0,0" Foreground="{DynamicResource SecondaryForegroundSolidColorBrush}" Text="1.21 · Fabric" />
+                                                        </StackPanel>
+                                                        <controls:AdvancedButton Grid.Row="1" Margin="0,12,0,0" Padding="10,6"
+                                                                                 IconData="{DynamicResource PDPlay}" Text="{DynamicResource Play}"
+                                                                                 Style="{StaticResource DefaultAdvancedButton}" />
+                                                    </Grid>
+                                                </Border>
+                                                <Border Grid.Column="1" Margin="5,0,0,0" Padding="12"
+                                                        Background="{DynamicResource PrimarySolidColorBrush}"
+                                                        BorderBrush="{DynamicResource SeparateSolidColorBrush}" BorderThickness="1" CornerRadius="7">
+                                                    <Grid>
+                                                        <Grid.RowDefinitions>
+                                                            <RowDefinition Height="*" />
+                                                            <RowDefinition Height="Auto" />
+                                                        </Grid.RowDefinitions>
+                                                        <StackPanel>
+                                                            <Border Width="48" Height="48" HorizontalAlignment="Left" CornerRadius="6"
+                                                                    Background="{DynamicResource SecondarySolidColorBrush}">
+                                                                <Viewbox Width="26" Height="26">
+                                                                    <Path extensions:PathExtensions.StringKeyData="Library" Fill="{DynamicResource ActivitySolidColorBrush}" Stretch="Uniform" />
+                                                                </Viewbox>
+                                                            </Border>
+                                                            <TextBlock Margin="0,10,0,0" FontSize="16" FontWeight="Medium"
+                                                                       Foreground="{DynamicResource PrimaryForegroundSolidColorBrush}" Text="Minecraft" />
+                                                            <TextBlock Margin="0,3,0,0" Foreground="{DynamicResource SecondaryForegroundSolidColorBrush}" Text="1.20.1 · Forge" />
+                                                        </StackPanel>
+                                                        <controls:AdvancedButton Grid.Row="1" Margin="0,12,0,0" Padding="10,6"
+                                                                                 IconData="{DynamicResource PDPlay}" Text="{DynamicResource Play}"
+                                                                                 Style="{StaticResource DefaultAdvancedButton}" />
+                                                    </Grid>
+                                                </Border>
+                                            </Grid>
+                                            <Border Grid.Row="3" Padding="12" CornerRadius="7" Background="{DynamicResource PrimarySolidColorBrush}"
+                                                    BorderBrush="{DynamicResource SeparateSolidColorBrush}" BorderThickness="1">
+                                                <StackPanel>
+                                                    <TextBlock FontSize="15" FontWeight="Medium" Foreground="{DynamicResource PrimaryForegroundSolidColorBrush}"
+                                                               Text="{DynamicResource Settings}" />
+                                                    <DockPanel Margin="0,10,0,0">
+                                                        <ToggleButton DockPanel.Dock="Right" IsChecked="True" Style="{StaticResource SwitchButton}" />
+                                                        <TextBlock VerticalAlignment="Center" Foreground="{DynamicResource PrimaryForegroundSolidColorBrush}"
+                                                                   Text="{DynamicResource ThemePreviewOption}" />
+                                                    </DockPanel>
+                                                    <CheckBox Margin="0,9,0,0" IsChecked="True"
+                                                              Foreground="{DynamicResource PrimaryForegroundSolidColorBrush}" Content="{DynamicResource ThemePreviewOption}" />
+                                                    <Border Margin="0,10,0,8" Height="1" Background="{DynamicResource SeparateSolidColorBrush}" />
+                                                    <WrapPanel>
+                                                        <StackPanel Margin="0,0,10,4" Orientation="Horizontal">
+                                                            <Ellipse Width="8" Height="8" Margin="0,0,5,0" Fill="{DynamicResource OnlineSolidColorBrush}" />
+                                                            <TextBlock Foreground="{DynamicResource SecondaryForegroundSolidColorBrush}" Text="{DynamicResource ThemeColorOnline}" />
+                                                        </StackPanel>
+                                                        <StackPanel Margin="0,0,10,4" Orientation="Horizontal">
+                                                            <Ellipse Width="8" Height="8" Margin="0,0,5,0" Fill="{DynamicResource OfflineSolidColorBrush}" />
+                                                            <TextBlock Foreground="{DynamicResource SecondaryForegroundSolidColorBrush}" Text="{DynamicResource ThemeColorOffline}" />
+                                                        </StackPanel>
+                                                        <StackPanel Margin="0,0,10,4" Orientation="Horizontal">
+                                                            <Ellipse Width="8" Height="8" Margin="0,0,5,0" Fill="{DynamicResource DoNotDisturbSolidColorBrush}" />
+                                                            <TextBlock Foreground="{DynamicResource SecondaryForegroundSolidColorBrush}" Text="{DynamicResource ThemeColorDoNotDisturb}" />
+                                                        </StackPanel>
+                                                    </WrapPanel>
+                                                    <TextBlock Margin="0,4,0,0" Foreground="{DynamicResource ErrorSolidColorBrush}"
+                                                               Text="{DynamicResource ThemePreviewError}" />
+                                                </StackPanel>
+                                            </Border>
+                                        </Grid>
+                                    </Grid>
+                                </Grid>
+                            </Border>
+                        </Viewbox>
+                    </Border>
+                </Grid>
+            </Grid>
+
+            <Border Grid.Row="2" Padding="16,10" BorderBrush="{DynamicResource SeparateSolidColorBrush}" BorderThickness="0,1,0,0">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <TextBlock Foreground="{DynamicResource ErrorSolidColorBrush}" Text="{Binding Error}" TextWrapping="Wrap">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding Error}" Value="{x:Null}">
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+                    <DockPanel Grid.Row="1" HorizontalAlignment="Right" LastChildFill="False">
+                        <controls:AdvancedButton
+                            DockPanel.Dock="Right"
+                            Command="{Binding SaveCommand}"
+                            Text="{DynamicResource SaveChanges}"
+                            Style="{StaticResource sm-default}" />
+                        <controls:AdvancedButton
+                            DockPanel.Dock="Right"
+                            Margin="0,0,8,0"
+                            Padding="12,5"
+                            Command="{Binding CancelCommand}"
+                            Text="{DynamicResource Cancel}"
+                            Style="{StaticResource TransparentAdvancedButton}" />
+                    </DockPanel>
+                </Grid>
+            </Border>
+        </Grid>
+    </Border>
+</UserControl>

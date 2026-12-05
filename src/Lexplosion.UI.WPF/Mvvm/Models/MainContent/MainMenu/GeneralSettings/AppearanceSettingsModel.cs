@@ -56,7 +56,7 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.MainContent.Content.GeneralSettings
         public ReadOnlyObservableCollection<Theme> FavoriteThemes => _themeService.FavoriteThemes;
 
         private RelayCommand _openThemeManagerCommand;
-        public ICommand OpenThemeManagerCommand => RelayCommand.GetCommand(ref _openThemeManagerCommand, OpenThemeManager);
+        public ICommand OpenThemeManagerCommand => RelayCommand.GetCommand(ref _openThemeManagerCommand, OpenThemeManager, _ => !_themeService.IsPreviewActive);
 
         private void OpenThemeManager()
         {
@@ -64,7 +64,7 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.MainContent.Content.GeneralSettings
         }
 
         private RelayCommand _selectThemeCommand;
-        public ICommand SelectThemeCommand => RelayCommand.GetCommand<Theme>(ref _selectThemeCommand, SelectTheme, value => value is Theme);
+        public ICommand SelectThemeCommand => RelayCommand.GetCommand<Theme>(ref _selectThemeCommand, SelectTheme, value => value is Theme && !_themeService.IsPreviewActive);
 
         /// <summary>
         /// Applies selection after the current input event, outside the control's toggle and binding updates.
@@ -93,13 +93,17 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.MainContent.Content.GeneralSettings
         private RelayCommand _importThemesCommand;
         public ICommand ImportThemesCommand => RelayCommand.GetCommand(ref _importThemesCommand, SelectThemeFiles);
 
+        public event Action ThemesImported;
+
         public void ImportThemes(IEnumerable<string> paths)
         {
+            bool imported = false;
             foreach (var path in paths)
             {
                 try
                 {
                     _themeService.ImportCustomTheme(path);
+                    imported = true;
                     _appCore.MessageService.Success("ThemeImportSuccess", true, Path.GetFileName(path));
                 }
                 catch (Exception exception) when (exception is IOException || exception is UnauthorizedAccessException || exception is JsonException || exception is InvalidDataException)
@@ -108,6 +112,9 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.MainContent.Content.GeneralSettings
                     Runtime.DebugWrite("Unable to import theme: " + exception.Message);
                 }
             }
+
+            if (imported)
+                ThemesImported?.Invoke();
         }
 
         private void SelectThemeFiles()

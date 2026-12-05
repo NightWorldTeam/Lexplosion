@@ -20,5 +20,6 @@ public partial class ThemeManagerView : UserControl
     private void CloseThemeMenu(object sender, RoutedEventArgs e)
     {
         ((ContextMenu)Resources["ThemeActionsMenu"]).IsOpen = false;
+        ((ContextMenu)Resources["BuiltInThemeActionsMenu"]).IsOpen = false;
     }
 }
