@@ -27,6 +27,9 @@ namespace Lexplosion.Logic.Management.Instances
 		public event Action<InstancesGroup> GroupDeleted;
 
 		private ConcurrentDictionary<string, InstanceClient> _installedInstances = new();
+		private readonly object _libraryLock = new object();
+		private readonly InstalledInstancesFormat _unloadedInstances = new();
+		private bool _libraryReadFailed;
 		private List<InstancesGroup> _existsGroups = new(); //первая группа всегда all
 
 		/// <summary>
@@ -121,20 +124,32 @@ namespace Lexplosion.Logic.Management.Instances
 		/// </summary>
 		public void SaveInstalledInstancesList()
 		{
-			// деаем список всех установленных сборок
-			var list = new InstalledInstancesFormat();
-			foreach (var inst in _installedInstances.Keys)
+			lock (_libraryLock)
 			{
-				list[inst] = new InstalledInstance
+				if (_libraryReadFailed)
 				{
-					Name = _installedInstances[inst].Name,
-					Type = _installedInstances[inst].Type,
-					IsInstalled = _installedInstances[inst].IsInstalled,
-				};
-			}
+					Runtime.DebugWrite("Сохранение библиотеки пропущено: не удалось прочитать исходный реестр сборок.");
+					return;
+				}
 
-			// сохраняем этот список
-			_services.DataFilesService.SaveFile(_services.DirectoryService.DirectoryPath + "/instanesList.json", JsonConvert.SerializeObject(list));
+				var list = new InstalledInstancesFormat();
+				foreach (var entry in _unloadedInstances)
+				{
+					list[entry.Key] = entry.Value;
+				}
+
+				foreach (var entry in _installedInstances)
+				{
+					list[entry.Key] = new InstalledInstance
+					{
+						Name = entry.Value.Name,
+						Type = entry.Value.Type,
+						IsInstalled = entry.Value.IsInstalled
+					};
+				}
+
+				_services.DataFilesService.SaveFileWithBackup(_services.DirectoryService.DirectoryPath + "/instanesList.json", JsonConvert.SerializeObject(list));
+			}
 		}
 
 		/// <summary>
@@ -142,18 +157,34 @@ namespace Lexplosion.Logic.Management.Instances
 		/// </summary>
 		internal void DefineInstalledInstances()
 		{
-			var list = _services.DataFilesService.GetFile<InstalledInstancesFormat>(_services.DirectoryService.DirectoryPath + "/instanesList.json");
+			InstalledInstancesFormat list;
+			try
+			{
+				list = _services.DataFilesService.ReadJsonWithBackup<InstalledInstancesFormat>(_services.DirectoryService.DirectoryPath + "/instanesList.json");
+			}
+			catch (Exception ex)
+			{
+				_libraryReadFailed = true;
+				Runtime.DebugWrite("Не удалось загрузить реестр сборок: " + ex);
+				return;
+			}
 
 			if (list != null)
 			{
 				foreach (string localId in list.Keys)
 				{
-					VersionManifest instanceManifest = _services.DataFilesService.GetManifest(localId, false);
+					_unloadedInstances[localId] = list[localId];
+					if (list[localId] == null || string.IsNullOrWhiteSpace(localId) || localId == "." || localId == ".." || ForbiddenIsCharsExists(localId))
+					{
+						Runtime.DebugWrite("Некорректная запись реестра сборок: " + localId);
+						continue;
+					}
+
+					VersionManifest instanceManifest = _services.DataFilesService.ReadLibraryManifest(localId);
 					bool manifestIsCorrect =
 						(instanceManifest != null && instanceManifest.version != null && instanceManifest.version.GameVersion != null);
 
-					//проверяем имеется ли манифест, не содержит ли его id запрещенных символов
-					if (manifestIsCorrect && !ForbiddenIsCharsExists(localId))
+					if (manifestIsCorrect)
 					{
 						IInstanceSource sourceFactory = CreateSourceFactory(list[localId].Type);
 						if (sourceFactory == null)
@@ -181,6 +212,11 @@ namespace Lexplosion.Logic.Management.Instances
 						instance.UpdateInfo(list[localId].Name, instanceManifest.version?.GameVersionInfo, logo, instanceVersion, list[localId].IsInstalled);
 
 						_installedInstances[localId] = instance;
+						_unloadedInstances.Remove(localId);
+					}
+					else
+					{
+						Runtime.DebugWrite("Не удалось загрузить манифест сборки: " + localId);
 					}
 				}
 			}
