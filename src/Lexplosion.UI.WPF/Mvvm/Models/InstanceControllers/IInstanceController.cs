@@ -37,6 +37,11 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.InstanceControllers
         /// </summary>
         /// <param name="instancesGroup">Удаляемая группа</param>
         public void RemoveGroup(InstancesGroup instancesGroup);
+
+        /// <summary>
+        /// Moves an instance to the target position in the selected library group.
+        /// </summary>
+        public bool Insert(InstanceModelBase inserted, InstanceModelBase target);
         /// <summary>
         /// Возвращает InstanceModelBase по InstanceClient;
         /// </summary>

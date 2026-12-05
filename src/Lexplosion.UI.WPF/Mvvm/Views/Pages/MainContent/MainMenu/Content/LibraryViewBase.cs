@@ -2,16 +2,17 @@
 using Lexplosion.UI.WPF.Controls;
 using Lexplosion.UI.WPF.Mvvm.ViewModels.MainContent.MainMenu;
 using System;
+using System.Linq;
+using Lexplosion.Logic.Management.Instances;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Threading;
 using Lexplosion.UI.WPF.Mvvm.Models.Mvvm.InstanceModel;
 using System.Windows.Media;
 using System.Collections.Specialized;
 using System.ComponentModel;
-#if DEBUG
 using Lexplosion.UI.WPF.Core;
-#endif
 
 namespace Lexplosion.UI.WPF.Mvvm.Views.Pages.MainContent.MainMenu
 {
@@ -28,6 +29,15 @@ namespace Lexplosion.UI.WPF.Mvvm.Views.Pages.MainContent.MainMenu
         private ListBox _instanceList;
         private BackTop _backTopButton;
         private FrameworkElement _dragDropField;
+        private InstanceModelBase? _draggedInstance;
+        private Point _dragStart;
+        private bool _isDragging;
+        private InstancesGroup? _dragGroup;
+        private LibraryDragScrollController? _dragScroll;
+        private bool _dragInvalidated;
+        private LibraryDragPreview? _dragPreview;
+        private RadioButton? _groupDropTarget;
+        private bool _dragCancelledByEscape;
 
         /// <summary>
         /// Connects the named parts of either library presentation to the shared behavior.
@@ -35,8 +45,18 @@ namespace Lexplosion.UI.WPF.Mvvm.Views.Pages.MainContent.MainMenu
         protected void InitializeLibraryView(ListBox instanceList, BackTop backTopButton, FrameworkElement dragDropField)
         {
             _instanceList = instanceList;
+            _dragScroll = new LibraryDragScrollController(instanceList, UpdateDragScrollPreview);
             _backTopButton = backTopButton;
             _dragDropField = dragDropField;
+            _instanceList.AllowDrop = true;
+            _instanceList.AddHandler(UIElement.PreviewMouseLeftButtonDownEvent, new MouseButtonEventHandler(OnInstanceDragStart), true);
+            _instanceList.AddHandler(UIElement.PreviewMouseMoveEvent, new MouseEventHandler(OnInstanceDragMove), true);
+            _instanceList.AddHandler(UIElement.PreviewMouseLeftButtonUpEvent, new MouseButtonEventHandler(OnInstanceDragEnd), true);
+            _instanceList.AddHandler(UIElement.PreviewDragOverEvent, new DragEventHandler(OnInstanceDragOver), true);
+            _instanceList.PreviewDrop += OnInstanceDrop;
+            _instanceList.PreviewDragLeave += OnInstanceDragLeave;
+            _instanceList.QueryContinueDrag += OnQueryContinueInstanceDrag;
+            _instanceList.PreviewMouseWheel += OnInstanceDragWheel;
 			DataContextChanged += OnDataContextChanged;
             Loaded += (sender, args) => AttachModel(DataContext as LibraryViewModel);
             Unloaded += (sender, args) => AttachModel(null);
@@ -59,6 +79,8 @@ namespace Lexplosion.UI.WPF.Mvvm.Views.Pages.MainContent.MainMenu
         {
             if (ReferenceEquals(_viewModel, model))
                 return;
+
+            InvalidateDrag();
 
             if (_viewModel != null)
             {
@@ -86,6 +108,7 @@ namespace Lexplosion.UI.WPF.Mvvm.Views.Pages.MainContent.MainMenu
         {
             if (e.PropertyName == nameof(_viewModel.Model.SelectedGroup))
             {
+                InvalidateDrag();
                 posIndex = 0;
                 if (_observedInstances != null)
                     _observedInstances.CollectionChanged -= OnInstanceListChanged;
@@ -100,6 +123,11 @@ namespace Lexplosion.UI.WPF.Mvvm.Views.Pages.MainContent.MainMenu
 
         private void OnVisibilityChanged(object sender, DependencyPropertyChangedEventArgs e)
         {
+            if (!IsVisible)
+            {
+                InvalidateDrag();
+            }
+
             if (!IsLoaded || !IsVisible || (_scrollRestored && _viewModel?.IsScrollToEnd != true))
                 return;
 
@@ -224,6 +252,9 @@ namespace Lexplosion.UI.WPF.Mvvm.Views.Pages.MainContent.MainMenu
             var scrollViewer = _instanceList.FindVisualDescendant<ScrollViewer>();
             if (ReferenceEquals(e.OriginalSource, scrollViewer) && !ReferenceEquals(_backTopButton.TargetScroll, scrollViewer))
                 _backTopButton.TargetScroll = scrollViewer;
+
+            if (_isDragging && !_dragInvalidated)
+                _dragScroll?.OnScrollChanged(e);
 		}
 
 
@@ -248,9 +279,324 @@ namespace Lexplosion.UI.WPF.Mvvm.Views.Pages.MainContent.MainMenu
             CloseContextMenuWhenButtonClicked();
         }
 
+        /// <summary>
+        /// Records only actual library cards, excluding headers and favorite shortcuts.
+        /// </summary>
+        private InstanceModelBase? GetInstanceAt(object source)
+        {
+            if (source is not DependencyObject element)
+                return null;
+
+            return (ItemsControl.ContainerFromElement(_instanceList, element) as ListBoxItem)?.DataContext as InstanceModelBase;
+        }
+
+        private void UpdateDragScrollPreview(bool showGap)
+        {
+            if (!_dragInvalidated && _dragScroll != null)
+                _dragPreview?.Update(_dragScroll.Position, showGap);
+        }
+
+        private void OnInstanceDragStart(object sender, MouseButtonEventArgs e)
+        {
+            if (_isDragging)
+                return;
+
+            ClearDragPreview();
+            _draggedInstance = null;
+            if (_viewModel?.Model.CanReorderInstances != true)
+                return;
+
+            _draggedInstance = GetInstanceAt(e.OriginalSource);
+            _dragStart = e.GetPosition(_instanceList);
+            _dragGroup = _viewModel?.Model.SelectedGroup;
+
+            // Interactive controls keep their own click and drag behavior.
+            for (var element = e.OriginalSource as DependencyObject; element is Visual; element = VisualTreeHelper.GetParent(element))
+            {
+                if (element is ListBoxItem)
+                    break;
+
+                if (element is System.Windows.Controls.Primitives.ButtonBase || element is System.Windows.Controls.Primitives.ScrollBar || element is TextBox)
+                {
+                    _draggedInstance = null;
+                    break;
+                }
+            }
+        }
+
+        private void OnInstanceDragEnd(object sender, MouseButtonEventArgs e)
+        {
+            if (!_isDragging)
+                _draggedInstance = null;
+        }
+
+        private void OnQueryContinueInstanceDrag(object sender, QueryContinueDragEventArgs e)
+        {
+            if (!_isDragging)
+                return;
+
+            if (e.EscapePressed)
+            {
+                _dragCancelledByEscape = true;
+                e.Action = DragAction.Cancel;
+                e.Handled = true;
+                return;
+            }
+
+            if (_dragInvalidated || !IsLoaded || !IsVisible || _viewModel?.Model.CanReorderInstances != true ||
+                !ReferenceEquals(_dragGroup, _viewModel.Model.SelectedGroup))
+            {
+                e.Action = DragAction.Cancel;
+                e.Handled = true;
+            }
+        }
+
+        private void OnInstanceDragMove(object sender, MouseEventArgs e)
+        {
+            if (_isDragging || _dragScroll == null || _draggedInstance == null || e.LeftButton != MouseButtonState.Pressed || _viewModel?.Model.CanReorderInstances != true ||
+                !ReferenceEquals(_dragGroup, _viewModel.Model.SelectedGroup))
+                return;
+
+            var position = e.GetPosition(_instanceList);
+            if (Math.Abs(position.X - _dragStart.X) < SystemParameters.MinimumHorizontalDragDistance &&
+                Math.Abs(position.Y - _dragStart.Y) < SystemParameters.MinimumVerticalDragDistance)
+                return;
+
+            var instance = _draggedInstance;
+            var group = _dragGroup;
+            _dragCancelledByEscape = false;
+            _dragInvalidated = false;
+            _isDragging = true;
+            var scrollViewer = _instanceList.FindVisualDescendant<ScrollViewer>();
+            double initialOffset = scrollViewer?.VerticalOffset ?? 0;
+            var result = DragDropEffects.None;
+            bool completed = false;
+            try
+            {
+                _dragScroll.Start(scrollViewer, position);
+                _dragPreview = LibraryDragPreview.Create(_instanceList, instance, _dragStart);
+                _dragPreview?.Update(position);
+                using var wheel = new LibraryDragWheel(_dragScroll.QueueWheel);
+                result = DragDrop.DoDragDrop(_instanceList, new DataObject(typeof(InstanceModelBase), instance), DragDropEffects.Move | DragDropEffects.Copy);
+                completed = true;
+            }
+            finally
+            {
+                _dragScroll.Stop();
+                ClearGroupDropTarget();
+                _isDragging = false;
+                _draggedInstance = null;
+                _dragGroup = null;
+
+                bool returnToSource = completed && !_dragInvalidated && result == DragDropEffects.None && _dragCancelledByEscape &&
+                    IsLoaded && IsVisible && _viewModel != null && ReferenceEquals(group, _viewModel.Model.SelectedGroup) &&
+                    _instanceList.Items.Contains(instance);
+                _dragCancelledByEscape = false;
+
+                if (returnToSource && scrollViewer != null && Math.Abs(scrollViewer.VerticalOffset - initialOffset) > 0.1)
+                {
+                    ReturnToDragSource(scrollViewer, initialOffset, instance);
+                }
+                else if (completed && !_dragInvalidated && IsLoaded && IsVisible)
+                {
+                    SettleDragPreview(result == DragDropEffects.Move);
+                }
+                else
+                {
+                    ClearDragPreview();
+                }
+            }
+        }
+
+        /// <summary>
+        /// Restores the original viewport asynchronously before landing the
+        /// floating card. No synchronous layout pass is needed on Escape.
+        /// </summary>
+        private void ReturnToDragSource(ScrollViewer viewer, double offset, InstanceModelBase instance)
+        {
+            var preview = _dragPreview;
+            preview?.PrepareDrop();
+            _dragScroll?.ReturnTo(viewer, offset, instance, () =>
+            {
+                if (preview != null && ReferenceEquals(_dragPreview, preview) && IsLoaded && IsVisible)
+                    SettleDragPreview(false);
+            });
+        }
+
+        private void SettleDragPreview(bool moved)
+        {
+            var preview = _dragPreview;
+            if (preview == null)
+                return;
+
+            preview.Settle(moved, () =>
+            {
+                if (ReferenceEquals(_dragPreview, preview))
+                    ClearDragPreview();
+            });
+        }
+
+        private void OnInstanceDragOver(object sender, DragEventArgs e)
+        {
+            if (!e.Data.GetDataPresent(typeof(InstanceModelBase)))
+                return;
+
+            e.Handled = true;
+            e.Effects = DragDropEffects.None;
+            if (!_isDragging || _dragInvalidated || _dragScroll == null || _viewModel?.Model.CanReorderInstances != true ||
+                !ReferenceEquals(_dragGroup, _viewModel.Model.SelectedGroup) ||
+                !ReferenceEquals(e.Data.GetData(typeof(InstanceModelBase)), _draggedInstance))
+                return;
+
+            ClearGroupDropTarget();
+            _dragScroll.Position = e.GetPosition(_instanceList);
+            _dragScroll.IsOverList = new Rect(_instanceList.RenderSize).Contains(_dragScroll.Position);
+            var target = _dragPreview != null ? _dragPreview.Update(_dragScroll.Position, showInsertionGap: !_dragScroll.IsScrolling) : GetInstanceAt(e.OriginalSource);
+            e.Effects = _isDragging && ReferenceEquals(_dragGroup, _viewModel?.Model.SelectedGroup) && target != null && !ReferenceEquals(target, _draggedInstance)
+                ? DragDropEffects.Move
+                : DragDropEffects.None;
+            e.Handled = true;
+        }
+
+        private void OnInstanceDragLeave(object sender, DragEventArgs e)
+        {
+            if (!_isDragging || _dragInvalidated || _dragScroll == null)
+                return;
+
+            // Moving between item containers also raises DragLeave.
+            // Only leaving the actual list should stop edge scrolling.
+            _dragScroll.IsOverList = new Rect(_instanceList.RenderSize).Contains(e.GetPosition(_instanceList));
+        }
+
+        private void OnInstanceDragWheel(object sender, MouseWheelEventArgs e)
+        {
+            if (_dragScroll?.QueueWheel(e.Delta) == true)
+                e.Handled = true;
+        }
+
+        private void OnInstanceDrop(object sender, DragEventArgs e)
+        {
+            if (!e.Data.GetDataPresent(typeof(InstanceModelBase)))
+                return;
+
+            e.Handled = true;
+            e.Effects = DragDropEffects.None;
+
+            if (!_isDragging || _dragInvalidated || _dragScroll == null || _viewModel?.Model.CanReorderInstances != true || _draggedInstance == null ||
+                !ReferenceEquals(_dragGroup, _viewModel.Model.SelectedGroup) ||
+                !ReferenceEquals(e.Data.GetData(typeof(InstanceModelBase)), _draggedInstance))
+                return;
+
+            var target = _dragPreview != null ? _dragPreview.Update(e.GetPosition(_instanceList), showInsertionGap: !_dragScroll.IsScrolling) : GetInstanceAt(e.OriginalSource);
+            if (target == null || ReferenceEquals(target, _draggedInstance))
+                return;
+
+            _dragScroll.IsOverList = false;
+            _dragPreview?.PrepareDrop(moving: true);
+            if (_viewModel.Model.InstanceController.Insert(_draggedInstance, target))
+                e.Effects = DragDropEffects.Move;
+        }
+
+        /// <summary>
+        /// Group targets are available only in the wide library presentation.
+        /// Adding membership never removes the instance from its original group.
+        /// </summary>
+        private bool CanDropIntoGroup(RadioButton button, DragEventArgs e)
+        {
+            return _isDragging && !_dragInvalidated && _draggedInstance != null &&
+                _viewModel?.Model.CanReorderInstances == true && ReferenceEquals(_dragGroup, _viewModel.Model.SelectedGroup) &&
+                e.Data.GetDataPresent(typeof(InstanceModelBase)) &&
+                ReferenceEquals(e.Data.GetData(typeof(InstanceModelBase)), _draggedInstance) &&
+                button.DataContext is InstancesGroup group && !group.IsDefaultGroup &&
+                !group.Clients.Contains(_draggedInstance.InstanceClient);
+        }
+
+        protected void Group_DragOver(object sender, DragEventArgs e)
+        {
+            if (!_isDragging || _dragInvalidated || _dragScroll == null || !e.Data.GetDataPresent(typeof(InstanceModelBase)))
+                return;
+
+            _dragScroll.IsOverList = false;
+            _dragPreview?.Update(e.GetPosition(_instanceList));
+            var button = (RadioButton)sender;
+            bool allowed = CanDropIntoGroup(button, e);
+
+            if (!ReferenceEquals(_groupDropTarget, button) || !allowed)
+                ClearGroupDropTarget();
+
+            if (allowed)
+            {
+                _groupDropTarget = button;
+                button.Tag = "DropTarget";
+            }
+
+            e.Effects = allowed ? DragDropEffects.Copy : DragDropEffects.None;
+            e.Handled = true;
+        }
+
+        protected void Group_DragLeave(object sender, DragEventArgs e)
+        {
+            var button = (RadioButton)sender;
+            if (ReferenceEquals(_groupDropTarget, button) && !new Rect(button.RenderSize).Contains(e.GetPosition(button)))
+                ClearGroupDropTarget();
+        }
+
+        protected void Group_Drop(object sender, DragEventArgs e)
+        {
+            if (!_isDragging || _dragInvalidated || !e.Data.GetDataPresent(typeof(InstanceModelBase)))
+                return;
+
+            var button = (RadioButton)sender;
+            e.Handled = true;
+            e.Effects = DragDropEffects.None;
+            ClearGroupDropTarget();
+
+            if (_draggedInstance == null || !CanDropIntoGroup(button, e))
+                return;
+
+            var group = (InstancesGroup)button.DataContext;
+            group.AddIfNotExists(_draggedInstance.InstanceClient);
+            group.SaveGroupInfo();
+            e.Effects = DragDropEffects.Copy;
+        }
+
+        private void ClearGroupDropTarget()
+        {
+            if (_groupDropTarget == null)
+                return;
+
+            _groupDropTarget.ClearValue(FrameworkElement.TagProperty);
+            _groupDropTarget = null;
+        }
+
+        /// <summary>
+        /// Invalidates the current OLE drag before releasing visual state.
+        /// </summary>
+        private void InvalidateDrag()
+        {
+            _dragInvalidated = true;
+            _dragScroll?.Stop();
+            ClearGroupDropTarget();
+            ClearDragPreview();
+            if (!_isDragging)
+                _draggedInstance = null;
+        }
+
+        /// <summary>
+        /// Detaches the preview before restoring containers to prevent reentrant scroll updates.
+        /// </summary>
+        private void ClearDragPreview()
+        {
+            var preview = _dragPreview;
+            _dragPreview = null;
+            _dragScroll?.StopReturn();
+            preview?.Dispose();
+        }
+
         protected void Grid_DragEnter(object sender, System.Windows.DragEventArgs e)
         {
-            _dragDropField.Visibility = System.Windows.Visibility.Visible;
+            if (e.Data.GetDataPresent(DataFormats.FileDrop))
+                _dragDropField.Visibility = System.Windows.Visibility.Visible;
         }
 
         protected void DragDropField_DragLeave(object sender, System.Windows.DragEventArgs e)

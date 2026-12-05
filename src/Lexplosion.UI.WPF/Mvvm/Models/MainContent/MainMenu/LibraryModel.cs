@@ -113,6 +113,14 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.MainContent
             }
         }
 
+        /// <summary>
+        /// Reordering is only available in the unfiltered group so hidden
+        /// instances cannot be moved indirectly by a drag operation.
+        /// </summary>
+        public bool CanReorderInstances => string.IsNullOrEmpty(SearchText) &&
+            FilterPanel != null && (FilterPanel.SelectedVersion == null || FilterPanel.SelectedVersion.Id == "All") &&
+            FilterPanel.SelectedSource.Value == InstanceSource.None && FilterPanel.SelectedCategories.Count == 0;
+
         public bool IsSelectedGroupDefault { get => SelectedGroup == null ? true : SelectedGroup.IsDefaultGroup; }
 
 
@@ -332,6 +340,7 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.MainContent
 
                 return selectedCategoriesRes && selectedSourceRes && selectedVersionRes && searchBoxRes;
             });
+            OnPropertyChanged(nameof(CanReorderInstances));
         }
 
 

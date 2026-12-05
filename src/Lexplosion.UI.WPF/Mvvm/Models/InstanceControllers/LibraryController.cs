@@ -10,6 +10,7 @@ using System.Collections.ObjectModel;
 using System.Linq;
 using System.Runtime.CompilerServices;
 using System.Threading;
+using System.Windows.Threading;
 
 namespace Lexplosion.UI.WPF.Mvvm.Models.InstanceControllers
 {
@@ -199,6 +200,31 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.InstanceControllers
                     }
                 });
             });
+        }
+
+        /// <summary>
+        /// Updates the persisted group order and its visible collection together.
+        /// </summary>
+        public bool Insert(InstanceModelBase inserted, InstanceModelBase target)
+        {
+            var group = SelectedGroup;
+            if (group == null || ReferenceEquals(inserted, target))
+                return false;
+
+            int oldIndex = _instances.IndexOf(inserted);
+            int newIndex = _instances.IndexOf(target);
+            if (oldIndex < 0 || newIndex < 0)
+                return false;
+
+            var clients = group.Clients.ToList();
+            int targetIndex = clients.IndexOf(target.InstanceClient);
+            if (targetIndex < 0 || !clients.Contains(inserted.InstanceClient))
+                return false;
+
+            group.ChangeInstancePosition(inserted.InstanceClient, targetIndex);
+            _instances.Move(oldIndex, newIndex);
+            Dispatcher.CurrentDispatcher.BeginInvoke(new Action(_clientsManager.SaveAllGroups), DispatcherPriority.Background);
+            return true;
         }
 
         public void Clear()

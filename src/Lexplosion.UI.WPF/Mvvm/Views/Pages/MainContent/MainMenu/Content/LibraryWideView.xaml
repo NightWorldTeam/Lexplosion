@@ -158,11 +158,15 @@
         </ContextMenu>
 
         <DataTemplate DataType="{x:Type instances:InstancesGroup}">
-            <RadioButton Command="{Binding DataContext.SelectGroupCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+            <RadioButton AllowDrop="True"
+                         PreviewDragOver="Group_DragOver"
+                         PreviewDragLeave="Group_DragLeave"
+                         PreviewDrop="Group_Drop"
+                         Command="{Binding DataContext.SelectGroupCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
                          CommandParameter="{Binding}" Cursor="Hand" GroupName="InstanceGroup" IsChecked="{Binding IsSelected, Mode=OneWay}">
                 <RadioButton.Template>
                     <ControlTemplate TargetType="{x:Type RadioButton}">
-                        <Border x:Name="BodyBorder" Margin="0,0,0,3" Padding="8,7" Background="Transparent" CornerRadius="5">
+                        <Border x:Name="BodyBorder" Margin="0,0,0,3" Padding="7,6" Background="Transparent" BorderBrush="Transparent" BorderThickness="1" CornerRadius="5">
                             <Grid>
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="Auto" />
@@ -192,6 +196,15 @@
                                         <SolidColorBrush Opacity="0.18" Color="{DynamicResource ActivityColor}" />
                                     </Setter.Value>
                                 </Setter>
+                                <Setter TargetName="GroupName" Property="Foreground" Value="{DynamicResource ActivitySolidColorBrush}" />
+                            </Trigger>
+                            <Trigger Property="Tag" Value="DropTarget">
+                                <Setter TargetName="BodyBorder" Property="Background">
+                                    <Setter.Value>
+                                        <SolidColorBrush Opacity="0.18" Color="{DynamicResource ActivityColor}" />
+                                    </Setter.Value>
+                                </Setter>
+                                <Setter TargetName="BodyBorder" Property="BorderBrush" Value="{DynamicResource ActivitySolidColorBrush}" />
                                 <Setter TargetName="GroupName" Property="Foreground" Value="{DynamicResource ActivitySolidColorBrush}" />
                             </Trigger>
                             <DataTrigger Binding="{Binding Logo}" Value="{x:Null}">
