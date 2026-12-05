@@ -616,23 +616,62 @@ namespace Lexplosion.Logic.FileSystem
             }
         }
 
+        internal HashSet<InstalledInstancesGroup> ReadGroups()
+        {
+            string file = $"{_withDirectory.DirectoryPath}/{INSTANCES_GROUPS_FILE}";
+            return ReadJsonWithBackup<HashSet<InstalledInstancesGroup>>(file) ?? new();
+        }
+
         public HashSet<InstalledInstancesGroup> GetGroups()
         {
-            return GetFile<HashSet<InstalledInstancesGroup>>($"{_withDirectory.DirectoryPath}/{INSTANCES_GROUPS_FILE}") ?? new();
+            try
+            {
+                return ReadGroups();
+            }
+            catch (Exception ex)
+            {
+                Runtime.DebugWrite("Не удалось прочитать группы сборок: " + ex);
+                return new();
+            }
         }
 
         public void SaveGroupInfo(InstalledInstancesGroup instanceGroup)
         {
-            var allGroups = GetGroups();
-            allGroups.Remove(instanceGroup);
-            allGroups.Add(instanceGroup);
+            string file = $"{_withDirectory.DirectoryPath}/{INSTANCES_GROUPS_FILE}";
+            lock (_libraryFileLock)
+            {
+                try
+                {
+                    var allGroups = ReadJsonWithBackup<HashSet<InstalledInstancesGroup>>(file) ?? new();
+                    allGroups.Remove(instanceGroup);
+                    allGroups.Add(instanceGroup);
 
-            SaveFile($"{_withDirectory.DirectoryPath}/{INSTANCES_GROUPS_FILE}", JsonConvert.SerializeObject(allGroups));
+                    SaveFileWithBackup(file, JsonConvert.SerializeObject(allGroups));
+                }
+                catch (Exception ex)
+                {
+                    Runtime.DebugWrite("Не удалось сохранить группу сборок: " + ex);
+                }
+            }
         }
 
         public void RewriteGroupsInfo(IEnumerable<InstalledInstancesGroup> clients)
         {
-            SaveFile($"{_withDirectory.DirectoryPath}/{INSTANCES_GROUPS_FILE}", JsonConvert.SerializeObject(clients));
+            string file = $"{_withDirectory.DirectoryPath}/{INSTANCES_GROUPS_FILE}";
+            try
+            {
+                string content = JsonConvert.SerializeObject(clients);
+                lock (_libraryFileLock)
+                {
+                    // Не заменяем повреждённый список групп данными, загруженными по умолчанию.
+                    ReadJsonWithBackup<HashSet<InstalledInstancesGroup>>(file);
+                    SaveFileWithBackup(file, content);
+                }
+            }
+            catch (Exception ex)
+            {
+                Runtime.DebugWrite("Не удалось сохранить группы сборок: " + ex);
+            }
         }
 
         public long GetLastViewedNewsId()
