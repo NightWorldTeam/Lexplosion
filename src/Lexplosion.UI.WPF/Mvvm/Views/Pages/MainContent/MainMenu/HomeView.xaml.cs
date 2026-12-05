@@ -18,6 +18,8 @@ public partial class HomeView : UserControl
 {
 	private readonly DispatcherTimer _sliderTimer;
 	private readonly List<InstanceModelBase> _featuredItems = new List<InstanceModelBase>();
+	private InstanceModelBase[] _recommendationItems = Array.Empty<InstanceModelBase>();
+	private const int RecommendationCount = 4;
 
 	private int _selectedFeatureIndex;
 	private DateTime _lastSlideAt = DateTime.MinValue;
@@ -90,8 +92,8 @@ public partial class HomeView : UserControl
 		AttachFeaturedNotifier();
 
 
-		// Never rebind the four images merely because the catalog page changed.
-		RefreshFeaturedItems(force: _featuredItems.Count == 0);
+		// Never rebind the recommendation images merely because the catalog page changed.
+		RefreshFeaturedItems(force: _featuredItems.Count == 0 && _recommendationItems.Length == 0);
 		_lastSlideAt = DateTime.Now;
 		_sliderTimer.Start();
 		QueueStickyFilterUpdate();
@@ -112,6 +114,7 @@ public partial class HomeView : UserControl
 
 		ClearFeatureVisuals();
 		_featuredItems.Clear();
+		_recommendationItems = Array.Empty<InstanceModelBase>();
 		_selectedFeatureIndex = 0;
 	}
 
@@ -120,6 +123,7 @@ public partial class HomeView : UserControl
 		DetachFeaturedNotifier();
 		_selectedFeatureIndex = 0;
 		_featuredItems.Clear();
+		_recommendationItems = Array.Empty<InstanceModelBase>();
 
 		if (_isActive)
 		{
@@ -291,38 +295,25 @@ public partial class HomeView : UserControl
 		if (!_isActive || viewModel == null)
 			return false;
 
-		var latest = viewModel.FeaturedInstances.Take(4).ToList();
+		var latest = viewModel.FeaturedInstances.ToArray();
+		int carouselCount = Math.Max(0, latest.Length - RecommendationCount);
+		var carousel = latest.Take(carouselCount).ToArray();
+		var recommendations = latest.Skip(carouselCount).ToArray();
 
-		var changed = force || latest.Count != _featuredItems.Count;
-		if (!changed)
-		{
-			for (var i = 0; i < latest.Count; i++)
-			{
-				if (!ReferenceEquals(latest[i], _featuredItems[i]))
-				{
-					changed = true;
-					break;
-				}
-			}
-		}
-
-		if (!changed)
-		{
+		if (!force && _featuredItems.SequenceEqual(carousel) && _recommendationItems.SequenceEqual(recommendations))
 			return false;
-		}
 
+		StopFeatureAnimations();
 		_featuredItems.Clear();
-		_featuredItems.AddRange(latest);
+		_featuredItems.AddRange(carousel);
+		_recommendationItems = recommendations;
 
-		if (_featuredItems.Count == 0)
-			_selectedFeatureIndex = 0;
-		else if (_selectedFeatureIndex >= _featuredItems.Count)
+		if (_selectedFeatureIndex >= _featuredItems.Count)
 			_selectedFeatureIndex = 0;
 
-		// Only four recommendation visuals are created. The previous version bound
-		// the whole page collection and clipped extra rows, which still forced WPF
-		// to measure/render unnecessary card visuals during resize.
-		RecommendationCards.ItemsSource = _featuredItems.ToArray();
+		// The last four results are reserved for the static row. Only the
+		// preceding results participate in the carousel, regardless of count.
+		RecommendationCards.ItemsSource = _recommendationItems;
 		ApplyFeatureDataContexts();
 		return true;
 	}
@@ -331,7 +322,10 @@ public partial class HomeView : UserControl
 	{
 		if (_featuredItems.Count == 0)
 		{
-			ClearFeatureVisuals();
+			HeroContentHost.DataContext = null;
+			SideFeature0.DataContext = null;
+			SideFeature1.DataContext = null;
+			SideFeature2.DataContext = null;
 			return;
 		}
 
@@ -340,7 +334,7 @@ public partial class HomeView : UserControl
 		var sideButtons = new[] { SideFeature0, SideFeature1, SideFeature2 };
 		for (var i = 0; i < sideButtons.Length; i++)
 		{
-			if (_featuredItems.Count <= 1)
+			if (i + 1 >= _featuredItems.Count)
 			{
 				sideButtons[i].DataContext = null;
 				sideButtons[i].Visibility = Visibility.Collapsed;
@@ -348,13 +342,6 @@ public partial class HomeView : UserControl
 			}
 
 			var sourceIndex = (_selectedFeatureIndex + i + 1) % _featuredItems.Count;
-			if (sourceIndex == _selectedFeatureIndex)
-			{
-				sideButtons[i].DataContext = null;
-				sideButtons[i].Visibility = Visibility.Collapsed;
-				continue;
-			}
-
 			sideButtons[i].DataContext = _featuredItems[sourceIndex];
 			sideButtons[i].Visibility = Visibility.Visible;
 		}

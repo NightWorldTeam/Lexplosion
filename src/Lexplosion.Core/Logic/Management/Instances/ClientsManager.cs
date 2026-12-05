@@ -337,25 +337,33 @@ namespace Lexplosion.Logic.Management.Instances
 			IInstanceSource modrinthSource = CreateSourceFactory(InstanceSource.Modrinth);
 
 			var cfParams = new CurseforgeSearchParams(null, null, [], 20, 0, CfSortField.LastUpdated);
-			CatalogResult<InstanceInfo> curseforge = await curseforgeSource.GetCatalogAsync(cfParams);
+			CatalogResult<InstanceInfo> curseforge = await curseforgeSource.GetCatalogAsync(cfParams, cancellationToken).ConfigureAwait(false);
 
 			var mdParams = new ModrinthSearchParams(null, null, [], 20, 0, ModrinthSortField.Updated);
-			CatalogResult<InstanceInfo> modrinth = await modrinthSource.GetCatalogAsync(mdParams);
+			CatalogResult<InstanceInfo> modrinth = await modrinthSource.GetCatalogAsync(mdParams, cancellationToken).ConfigureAwait(false);
 
 			var catalog = new List<(InstanceInfo info, IInstanceSource source)>(curseforge.Select(x => (x, curseforgeSource)));
 			catalog.AddRange(modrinth.Select(x => (x, modrinthSource)));
 			catalog.Sort((a, b) => b.info.DownloadCounts.CompareTo(a.info.DownloadCounts));
-			catalog.RemoveRange(12, catalog.Count - 12);
+			if (catalog.Count > 12)
+				catalog.RemoveRange(12, catalog.Count - 12);
 
-			return await Task.Run(delegate
+			// Recommendations are published together, after their logos are ready.
+			// The regular paginated catalog continues loading logos progressively.
+			return await Task.Run(async delegate
 			{
 				var instances = new List<InstanceClient>();
+				var logoTasks = new List<Task>();
 				foreach (var instance in catalog)
 				{
-					var res = InstanceInfoToInstanceClient(instance.source, instance.info, cancellationToken);
+					var res = InstanceInfoToInstanceClient(instance.source, instance.info, cancellationToken, out var logoTask);
 					if (res == null) continue;
 					instances.Add(res);
+					logoTasks.Add(logoTask);
 				}
+
+				await Task.WhenAll(logoTasks).ConfigureAwait(false);
+				cancellationToken.ThrowIfCancellationRequested();
 
 				return new CatalogResult<InstanceClient>(instances, instances.Count);
 			}, cancellationToken).ConfigureAwait(false);
@@ -391,9 +399,21 @@ namespace Lexplosion.Logic.Management.Instances
 
 		private InstanceClient? InstanceInfoToInstanceClient(IInstanceSource source, InstanceInfo instance, CancellationToken cancellationToken)
 		{
+			return InstanceInfoToInstanceClient(source, instance, cancellationToken, out _);
+		}
+
+		/// <summary>
+		/// Converts catalog metadata and exposes the existing logo download task
+		/// for callers that require fully prepared recommendations.
+		/// </summary>
+		private InstanceClient? InstanceInfoToInstanceClient(IInstanceSource source, InstanceInfo instance, CancellationToken cancellationToken, out Task logoTask)
+		{
 			cancellationToken.ThrowIfCancellationRequested();
 			if (string.IsNullOrWhiteSpace(instance.ExternalId))
+			{
+				logoTask = Task.CompletedTask;
 				return null;
+			}
 
 			InstanceClient instanceClient;
 			if (_idsPairs.ContainsKey(instance.ExternalId))
@@ -401,14 +421,14 @@ namespace Lexplosion.Logic.Management.Instances
 				instanceClient = _installedInstances[_idsPairs[instance.ExternalId]];
 				instanceClient.CheckUpdates();
 				instanceClient.UpdateInfo(instance.Name, null, instance.Categories, instance.Summary, instance.Description, instance.Author, instance.WebsiteUrl);
-				_ = instanceClient.DownloadLogoAsync(instance.LogoUrl, instanceClient.SaveAssets, cancellationToken);
+				logoTask = instanceClient.DownloadLogoAsync(instance.LogoUrl, instanceClient.SaveAssets, cancellationToken);
 			}
 			else
 			{
 				instanceClient = new InstanceClient(instance.Name, source, _services, SaveInstalledInstancesList,
 					instance.GameVersion, instance.ExternalId, null);
 				instanceClient.UpdateInfo(instance.Name, null, instance.Categories, instance.Summary, instance.Description, instance.Author, instance.WebsiteUrl);
-				_ = instanceClient.DownloadLogoAsync(instance.LogoUrl, null, cancellationToken);
+				logoTask = instanceClient.DownloadLogoAsync(instance.LogoUrl, null, cancellationToken);
 			}
 
 			instanceClient.DownloadCounts = instance.DownloadCounts;

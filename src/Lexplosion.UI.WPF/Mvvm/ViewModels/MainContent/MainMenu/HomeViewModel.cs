@@ -1,6 +1,4 @@
-﻿using Lexplosion.Logic.Management;
-using Lexplosion.Logic.Lifecycle;
-using Lexplosion.Logic.Objects;
+﻿using Lexplosion.Logic.Lifecycle;
 using Lexplosion.UI.WPF.Commands;
 using Lexplosion.UI.WPF.Core;
 using Lexplosion.UI.WPF.Core.Tools;
@@ -18,7 +16,7 @@ namespace Lexplosion.UI.WPF.Mvvm.ViewModels.MainContent.MainMenu;
 
 /// <summary>
 /// View model for maximized Home. The list and filters share CatalogViewModel,
-/// while popular recommendations use a separate in-memory cache.
+/// while suggested instances use a separate in-memory cache.
 /// </summary>
 public sealed class HomeViewModel : ViewModelBase, IAsyncLoadable
 {
@@ -122,8 +120,8 @@ public sealed class HomeViewModel : ViewModelBase, IAsyncLoadable
 		IsFeaturedLoading = true;
 		try
 		{
-			var search = new CurseforgeSearchParams(string.Empty, string.Empty, DefaultSearchParams.EmptyCategoriesList, 4, 0, CfSortField.Popularity);
-			var result = await Runtime.ClientsManager.GetOutsideInstancesAsync(InstanceSource.Curseforge, search, cancellationToken);
+			var result = await Runtime.ClientsManager.GetSuggestedInstancesAsync(cancellationToken);
+			cancellationToken.ThrowIfCancellationRequested();
 			await ImageTools.PrepareImagesAsync(result.Select(client => client.Logo), cancellationToken);
 			await Dispatcher.Yield(DispatcherPriority.Background);
 			cancellationToken.ThrowIfCancellationRequested();

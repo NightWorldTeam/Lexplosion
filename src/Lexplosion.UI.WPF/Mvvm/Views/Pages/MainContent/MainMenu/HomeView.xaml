@@ -460,7 +460,7 @@
                     <Border CornerRadius="8" Background="{DynamicResource PrimarySolidColorBrush}" />
                 </UniformGrid>
 
-                <!-- Rotating popular modpacks cached independently of the catalog page. -->
+                <!-- Rotating suggested modpacks, excluding the static recommendation row. -->
                 <Grid
                     x:Name="FeatureStrip"
                     Grid.Row="1"
@@ -468,7 +468,16 @@
                     Margin="0,8,0,16"
                     MouseEnter="FeatureStrip_MouseEnter"
                     MouseLeave="FeatureStrip_MouseLeave"
-                    Style="{StaticResource HomeFeaturedVisibilityStyle}">
+                    >
+                    <Grid.Style>
+                        <Style TargetType="Grid" BasedOn="{StaticResource HomeFeaturedVisibilityStyle}">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding DataContext, ElementName=HeroContentHost}" Value="{x:Null}">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Grid.Style>
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="2.2*" />
                         <ColumnDefinition Width="0.67*" />
@@ -486,7 +495,7 @@
                         Cursor="Hand"
                         MouseLeftButtonUp="HeroCard_MouseLeftButtonUp"
                         SizeChanged="RoundedClip_SizeChanged">
-                        <Grid x:Name="HeroContentHost" Opacity="1">
+                        <Grid x:Name="HeroContentHost" DataContext="{x:Null}" Opacity="1">
                             <Grid.RenderTransform>
                                 <TranslateTransform x:Name="HeroTranslate" X="0" />
                             </Grid.RenderTransform>
@@ -721,7 +730,7 @@
                 </Grid>
 
                 <!--
-                    Exactly four cards from the same live Catalog source. UniformGrid lets
+                    Up to four cards reserved from the end of the suggested instances list. UniformGrid lets
                     WPF distribute width without an ActualWidth binding/layout feedback loop.
                 -->
                 <ItemsControl
