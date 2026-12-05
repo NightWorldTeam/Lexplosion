@@ -30,6 +30,7 @@ namespace Lexplosion.Logic.Management.Instances
 
 		// Записи, которые не удалось загрузить, должны остаться в реестре.
 		private readonly InstalledInstancesFormat _unloadedInstances = new();
+		internal const string InstanceRegistrationFile = "instance-registration.json";
 		private bool _libraryReadFailed;
 		private bool _groupsReadFailed;
 		private List<InstancesGroup> _existsGroups = new(); //первая группа всегда all
@@ -150,7 +151,31 @@ namespace Lexplosion.Logic.Management.Instances
 					};
 				}
 
-				_services.DataFilesService.SaveFileWithBackup(_services.DirectoryService.DirectoryPath + "/instanesList.json", JsonConvert.SerializeObject(list));
+				if (!_services.DataFilesService.SaveFileWithBackup(_services.DirectoryService.DirectoryPath + "/instanesList.json", JsonConvert.SerializeObject(list)))
+					return;
+
+				// Дублируем запись рядом с игровыми файлами для восстановления при потере реестра.
+				foreach (var entry in _installedInstances)
+				{
+					string directory = _services.DirectoryService.GetInstancePath(entry.Key);
+					if (Directory.Exists(directory) && list.TryGetValue(entry.Key, out var registration))
+					{
+						string path = Path.Combine(directory, InstanceRegistrationFile);
+						string content = JsonConvert.SerializeObject(registration);
+						try
+						{
+							if (_services.DataFilesService.ReadFile(path) == content)
+								continue;
+						}
+						catch (Exception ex)
+						{
+							Runtime.DebugWrite("Не удалось прочитать запись сборки " + entry.Key + ": " + ex);
+							continue;
+						}
+
+						_services.DataFilesService.SaveFile(path, content);
+					}
+				}
 			}
 		}
 
@@ -168,9 +193,15 @@ namespace Lexplosion.Logic.Management.Instances
 			{
 				_libraryReadFailed = true;
 				Runtime.DebugWrite("Не удалось загрузить реестр сборок: " + ex);
-				LogUnregisteredInstances(null);
-				return;
+				if (!(ex is JsonException || ex is InvalidDataException))
+					return;
+
+				// Повреждённый реестр оставляем на диске, доступные записи восстанавливаем в памяти.
+				list = RecoverInstanceRegistrations();
 			}
+
+			if (list == null)
+				list = RecoverInstanceRegistrations();
 
 			LogUnregisteredInstances(list);
 
@@ -228,6 +259,52 @@ namespace Lexplosion.Logic.Management.Instances
 		}
 
 		/// <summary>
+		/// Восстанавливает только явно сохранённые записи, не определяя платформу по имени папки.
+		/// </summary>
+		private InstalledInstancesFormat RecoverInstanceRegistrations()
+		{
+			var result = new InstalledInstancesFormat();
+			try
+			{
+				string root = _services.DirectoryService.InstancesPath;
+				if (!Directory.Exists(root))
+					return result;
+
+				foreach (string directory in Directory.EnumerateDirectories(root))
+				{
+					string id = Path.GetFileName(directory);
+					if (!WithDirectory.IsValidInstanceId(id) || ForbiddenIsCharsExists(id))
+						continue;
+
+					var data = _services.DataFilesService.GetFile<JObject>(Path.Combine(directory, InstanceRegistrationFile));
+					if (data == null || data["Name"]?.Type != JTokenType.String ||
+						data["Type"]?.Type != JTokenType.Integer || data["IsInstalled"]?.Type != JTokenType.Boolean)
+						continue;
+
+					try
+					{
+						var registration = data.ToObject<InstalledInstance>();
+						if (registration.Type == InstanceSource.None || !Enum.IsDefined(typeof(InstanceSource), registration.Type))
+							continue;
+
+						result[id] = registration;
+					}
+					catch (JsonException ex)
+					{
+						Runtime.DebugWrite("Некорректная резервная запись сборки " + id + ": " + ex);
+					}
+				}
+			}
+			catch (Exception ex)
+			{
+				Runtime.DebugWrite("Не удалось восстановить записи сборок: " + ex);
+				_libraryReadFailed = true;
+			}
+
+			return result;
+		}
+
+		/// <summary>
 		/// Находит папки, для которых нет записи в реестре. Тип и имя сборки без реестра неизвестны.
 		/// </summary>
 		private void LogUnregisteredInstances(InstalledInstancesFormat list)
@@ -270,7 +347,8 @@ namespace Lexplosion.Logic.Management.Instances
 			}
 
 			// Если реестр не прочитан, нельзя отличить недоступную сборку от удалённой.
-			bool PreserveUnloaded(string id) => _libraryReadFailed || _unloadedInstances.ContainsKey(id);
+			bool PreserveUnloaded(string id) => _libraryReadFailed || _unloadedInstances.ContainsKey(id) ||
+				(WithDirectory.IsValidInstanceId(id) && Directory.Exists(_services.DirectoryService.GetInstancePath(id)));
 
 			using (var enumerator = groups.GetEnumerator())
 			{
@@ -1008,7 +1086,8 @@ namespace Lexplosion.Logic.Management.Instances
 			{
 				cancelToken.ThrowIfCancellationRequested();
 				string fileName = Path.GetFileName(source);
-				if (fileName == DataFilesManager.MANIFEST_FILE || fileName == DataFilesManager.MANIFEST_FILE_OLD)
+				if (fileName == DataFilesManager.MANIFEST_FILE || fileName == DataFilesManager.MANIFEST_FILE_OLD ||
+					fileName == InstanceRegistrationFile)
 					continue;
 
 				string relativePath = source.Substring(from.Length);

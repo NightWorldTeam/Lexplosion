@@ -434,6 +434,42 @@ namespace Lexplosion.Tests
         }
 
         [Test]
+        public void MissingRegistryRecoversExplicitRegistrationWithoutGuessingSource()
+        {
+            string known = Path.Combine(_root, "instances", "known");
+            string unknown = Path.Combine(_root, "instances", "unknown");
+            Directory.CreateDirectory(known);
+            Directory.CreateDirectory(unknown);
+            File.WriteAllText(Path.Combine(known, ClientsManager.InstanceRegistrationFile),
+                JsonConvert.SerializeObject(new InstalledInstance { Name = "Original", Type = InstanceSource.Modrinth, IsInstalled = true }));
+            File.WriteAllText(Path.Combine(unknown, ClientsManager.InstanceRegistrationFile), "{}");
+
+            _clients.DefineInstalledInstances();
+            _clients.SaveInstalledInstancesList();
+
+            var registry = JsonConvert.DeserializeObject<InstalledInstancesFormat>(File.ReadAllText(_registry));
+            Assert.That(registry.Keys, Is.EquivalentTo(new[] { "known" }));
+            Assert.That(registry["known"].Type, Is.EqualTo(InstanceSource.Modrinth));
+            Assert.That(registry["known"].Name, Is.EqualTo("Original"));
+            Assert.That(registry["known"].IsInstalled, Is.True);
+        }
+
+        [Test]
+        public void ExistingRegistryDoesNotResurrectUnregisteredDirectories()
+        {
+            string directory = Path.Combine(_root, "instances", "old");
+            Directory.CreateDirectory(directory);
+            File.WriteAllText(Path.Combine(directory, ClientsManager.InstanceRegistrationFile),
+                JsonConvert.SerializeObject(new InstalledInstance { Name = "Old", Type = InstanceSource.Local }));
+            File.WriteAllText(_registry, "{}");
+
+            _clients.DefineInstalledInstances();
+            _clients.SaveInstalledInstancesList();
+
+            Assert.That(JsonConvert.DeserializeObject<InstalledInstancesFormat>(File.ReadAllText(_registry)), Is.Empty);
+        }
+
+        [Test]
         public void NewLibraryCanSaveRegistry()
         {
             _clients.DefineInstalledInstances();
