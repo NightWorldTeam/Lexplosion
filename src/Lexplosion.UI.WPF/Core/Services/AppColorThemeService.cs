@@ -35,6 +35,8 @@ namespace Lexplosion.UI.WPF.Core.Services
         private readonly Dispatcher _dispatcher;
 
         private ResourceDictionary _selectedThemeResourceDictionary;
+        private ResourceDictionary _previewResources;
+        public bool IsPreviewActive => _previewResources != null;
         private Color _selectedActivityColor;
         private bool _updatingColorSelection;
 
@@ -191,12 +193,70 @@ namespace Lexplosion.UI.WPF.Core.Services
         /// </summary>
         public Theme CreateCustomTheme(CustomThemeDefinition definition)
         {
+            return CreateCustomTheme(definition, true);
+        }
+
+        private Theme CreateCustomTheme(CustomThemeDefinition definition, bool authored)
+        {
             if (definition != null && _themes.Any(theme => string.Equals(theme.Name, definition.Name, StringComparison.OrdinalIgnoreCase)))
                 throw new InvalidDataException("A theme with this name already exists.");
 
             var theme = _customThemes.Save(definition);
+            if (authored && _settingsCore.SetAuthoredTheme(Path.GetFileName(theme.CustomThemePath), true))
+                _serviceContainer.DataFilesService.SaveSettings(_settingsCore);
+
             RegisterTheme(theme);
             return theme;
+        }
+
+        /// <summary>
+        /// Updates a registered custom theme while retaining its filename and favorite membership.
+        /// An explicit change to its accent replaces the previous local override.
+        /// </summary>
+        internal void UpdateCustomTheme(Theme theme, CustomThemeDefinition definition)
+        {
+            if (!IsInstalledCustomTheme(theme))
+                throw new InvalidDataException("Theme is no longer installed.");
+
+            if (_themes.Any(item => !ReferenceEquals(item, theme) && string.Equals(item.Name, definition.Name, StringComparison.OrdinalIgnoreCase)))
+                throw new InvalidDataException("A theme with this name already exists.");
+
+            var updated = _customThemes.Update(theme, definition);
+
+            UpdateThemePreferences(new[] { (theme, updated) });
+
+            var selected = ReferenceEquals(SelectedTheme, theme);
+            ReplaceTheme(theme, updated);
+            if (selected)
+            {
+                ChangeTheme(updated);
+                _settingsCore.ThemeName = updated.Name;
+            }
+
+            _serviceContainer.DataFilesService.SaveSettings(_settingsCore);
+        }
+
+        /// <summary>
+        /// Temporarily overrides dynamic resources without changing the selected theme or settings.
+        /// </summary>
+        internal void BeginPreview(Theme theme)
+        {
+            if (IsPreviewActive)
+                throw new InvalidOperationException("A theme preview is already active.");
+
+            _previewResources = theme.ResourceDictionary;
+            App.Current.Resources.MergedDictionaries.Add(_previewResources);
+            OnPropertyChanged(nameof(IsPreviewActive));
+        }
+
+        internal void EndPreview()
+        {
+            if (!IsPreviewActive)
+                return;
+
+            App.Current.Resources.MergedDictionaries.Remove(_previewResources);
+            _previewResources = null;
+            OnPropertyChanged(nameof(IsPreviewActive));
         }
 
         /// <summary>
@@ -208,10 +268,18 @@ namespace Lexplosion.UI.WPF.Core.Services
                 throw new InvalidDataException("Invalid theme file extension.");
 
             var theme = _customThemes.Load(path);
-            return CreateCustomTheme(theme.CustomDefinition);
+            return CreateCustomTheme(theme.CustomDefinition, false);
         }
 
         public string ThemesDirectory => _customThemes.DirectoryPath;
+
+        /// <summary>
+        /// Returns local authorship independently of the theme name and imported metadata.
+        /// </summary>
+        internal bool IsAuthoredTheme(Theme theme)
+        {
+            return theme?.CustomDefinition != null && _settingsCore.IsAuthoredTheme(Path.GetFileName(theme.CustomThemePath));
+        }
 
         /// <summary>
         /// Determines whether a theme is a currently registered user theme.
@@ -247,6 +315,7 @@ namespace Lexplosion.UI.WPF.Core.Services
 
             _customThemes.Delete(theme);
             var settingsChanged = _settingsCore.SetFavoriteTheme(theme.Name, false);
+            settingsChanged |= _settingsCore.SetAuthoredTheme(Path.GetFileName(theme.CustomThemePath), false);
             settingsChanged |= _settingsCore.SetCustomThemeAccentColor(theme.Name, null);
 
             if (ReferenceEquals(SelectedTheme, theme))
@@ -318,7 +387,71 @@ namespace Lexplosion.UI.WPF.Core.Services
         }
 
         /// <summary>
-        /// Detaches a removed or replaced theme from the service's observable collections.
+        /// Transfers name-based preferences when a managed theme changes.
+        /// Reads every previous value before changing keys, so simultaneous renames cannot overwrite one another.
+        /// A changed file-defined accent invalidates the local override.
+        /// </summary>
+        private bool UpdateThemePreferences(IEnumerable<(Theme Previous, Theme Updated)> replacements)
+        {
+            var preferences = replacements
+                .Where(pair => !string.Equals(pair.Previous.Name, pair.Updated.Name, StringComparison.OrdinalIgnoreCase) ||
+                    pair.Previous.DefaultActivityColor != pair.Updated.DefaultActivityColor)
+                .Select(pair => (
+                    OldName: pair.Previous.Name,
+                    NewName: pair.Updated.Name,
+                    Favorite: _settingsCore.IsFavoriteTheme(pair.Previous.Name),
+                    Accent: pair.Previous.DefaultActivityColor == pair.Updated.DefaultActivityColor
+                        ? _settingsCore.GetCustomThemeAccentColor(pair.Previous.Name)
+                        : null))
+                .ToArray();
+
+            bool changed = false;
+            foreach (var preference in preferences)
+            {
+                changed |= _settingsCore.SetFavoriteTheme(preference.OldName, false);
+                changed |= _settingsCore.SetCustomThemeAccentColor(preference.OldName, null);
+            }
+
+            foreach (var preference in preferences)
+            {
+                changed |= _settingsCore.SetFavoriteTheme(preference.NewName, preference.Favorite);
+                changed |= _settingsCore.SetCustomThemeAccentColor(preference.NewName, preference.Accent);
+            }
+
+            return changed;
+        }
+
+        /// <summary>
+        /// Replaces an installed theme without temporarily removing it from the visible collection.
+        /// Preserves the position of the theme and its favorite entry.
+        /// </summary>
+        private void ReplaceTheme(Theme previous, Theme updated)
+        {
+            updated.ChangeActivityBrush(new SolidColorBrush(GetThemeAccent(updated)));
+            updated.IsFavorite = _settingsCore.IsFavoriteTheme(updated.Name);
+
+            previous.SelectedEvent -= SelectedThemeChanged;
+            previous.IsSelected = false;
+            updated.SelectedEvent += SelectedThemeChanged;
+
+            var favoriteIndex = _favoriteThemes.IndexOf(previous);
+            if (favoriteIndex >= 0)
+            {
+                if (updated.IsFavorite)
+                    _favoriteThemes[favoriteIndex] = updated;
+                else
+                    _favoriteThemes.RemoveAt(favoriteIndex);
+            }
+            else if (updated.IsFavorite)
+            {
+                _favoriteThemes.Add(updated);
+            }
+
+            _themes[_themes.IndexOf(previous)] = updated;
+        }
+
+        /// <summary>
+        /// Detaches a removed theme from the service's observable collections.
         /// </summary>
         private void UnregisterTheme(Theme theme)
         {
@@ -369,6 +502,9 @@ namespace Lexplosion.UI.WPF.Core.Services
 
             foreach (var md in App.Current.Resources.MergedDictionaries)
             {
+                if (ReferenceEquals(md, _previewResources))
+                    continue;
+
                 if (ReferenceEquals(md, _selectedThemeResourceDictionary) ||
                     md.TryGetValue<string, string>("__Type", out var result) && result == "_ColorTheme")
                 {
@@ -453,7 +589,7 @@ namespace Lexplosion.UI.WPF.Core.Services
 
         public void SelectedColorChanged(ActivityColor color, bool isSelected)
         {
-            if (!isSelected || color?.Brush == null || _updatingColorSelection)
+            if (IsPreviewActive || !isSelected || color?.Brush == null || _updatingColorSelection)
                 return;
 
             var value = color.Brush.Color;
@@ -481,7 +617,7 @@ namespace Lexplosion.UI.WPF.Core.Services
 
         public void SelectedThemeChanged(Theme theme, bool isSelected)
         {
-            if (!isSelected || theme == null || !_themes.Contains(theme) || ReferenceEquals(SelectedTheme, theme))
+            if (IsPreviewActive || !isSelected || theme == null || !_themes.Contains(theme) || ReferenceEquals(SelectedTheme, theme))
                 return;
 
             ChangeTheme(theme, theme.HasChangeAnimation);
@@ -583,7 +719,9 @@ namespace Lexplosion.UI.WPF.Core.Services
 
         private void OnApplicationExit(object sender, ExitEventArgs e)
         {
+            EndPreview();
             _themeReloadTimer.Stop();
+            _themeReloadTimer.Tick -= OnThemeReload;
             _themeWatcher?.Dispose();
             _themeWatcher = null;
             App.Current.Exit -= OnApplicationExit;
@@ -628,12 +766,25 @@ namespace Lexplosion.UI.WPF.Core.Services
             }
 
             var selected = SelectedTheme;
+            var loadedByPath = loaded.ToDictionary(theme => theme.CustomThemePath, StringComparer.OrdinalIgnoreCase);
+            var replacements = previous.Values
+                .Where(theme => loadedByPath.ContainsKey(theme.CustomThemePath) && !ReferenceEquals(theme, loadedByPath[theme.CustomThemePath]))
+                .Select(theme => (theme, loadedByPath[theme.CustomThemePath]));
+            bool settingsChanged = UpdateThemePreferences(replacements);
+
             foreach (var theme in previous.Values)
             {
                 if (loaded.Contains(theme))
                     continue;
 
-                UnregisterTheme(theme);
+                if (loadedByPath.TryGetValue(theme.CustomThemePath, out var updated))
+                {
+                    ReplaceTheme(theme, updated);
+                }
+                else
+                {
+                    UnregisterTheme(theme);
+                }
             }
 
             foreach (var theme in loaded)
@@ -642,19 +793,22 @@ namespace Lexplosion.UI.WPF.Core.Services
                     RegisterTheme(theme);
             }
 
-            if (selected?.CustomThemePath == null || loaded.Contains(selected))
-                return;
-
-            var replacement = loaded.FirstOrDefault(theme => string.Equals(theme.CustomThemePath, selected.CustomThemePath, StringComparison.OrdinalIgnoreCase))
-                ?? loaded.FirstOrDefault(theme => string.Equals(theme.Name, selected.Name, StringComparison.OrdinalIgnoreCase))
-                ?? _themes.First(theme => theme.Name == "Open Space");
-
-            ChangeTheme(replacement);
-            if (_settingsCore.ThemeName != replacement.Name)
+            if (selected?.CustomThemePath != null && !loaded.Contains(selected))
             {
-                _settingsCore.ThemeName = replacement.Name;
-                _serviceContainer.DataFilesService.SaveSettings(_settingsCore);
+                var replacement = loaded.FirstOrDefault(theme => string.Equals(theme.CustomThemePath, selected.CustomThemePath, StringComparison.OrdinalIgnoreCase))
+                    ?? loaded.FirstOrDefault(theme => string.Equals(theme.Name, selected.Name, StringComparison.OrdinalIgnoreCase))
+                    ?? _themes.First(theme => theme.Name == "Open Space");
+
+                ChangeTheme(replacement);
+                if (_settingsCore.ThemeName != replacement.Name)
+                {
+                    _settingsCore.ThemeName = replacement.Name;
+                    settingsChanged = true;
+                }
             }
+
+            if (settingsChanged)
+                _serviceContainer.DataFilesService.SaveSettings(_settingsCore);
         }
 
         protected virtual void LoadActivityColors()
