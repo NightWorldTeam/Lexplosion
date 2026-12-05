@@ -911,4 +911,18 @@
     <s:String x:Key="TrayServerOffline">NightWorld-Server nicht verfügbar</s:String>
     <s:String x:Key="TrayDownloadsTitle">Downloads</s:String>
     <s:String x:Key="TrayDownloadsActive">Downloads laufen</s:String>
+    <s:String x:Key="TraySettingsTitle">Infobereich-Einstellungen</s:String>
+    <s:String x:Key="TraySettingsDescription">Passen Sie das Menü im Infobereich an.</s:String>
+    <s:String x:Key="TrayShowRunningGameDescription">Zeigt die laufende Instanz und ihre Aktionen an.</s:String>
+    <s:String x:Key="TrayShowDownloadsDescription">Zeigt aktive Downloads und ihren Fortschritt an.</s:String>
+    <s:String x:Key="TrayShowRecentDescription">Zeigt zuletzt gestartete Instanzen an.</s:String>
+    <s:String x:Key="TrayShowFavoritesDescription">Zeigt favorisierte Instanzen für den Schnellstart an.</s:String>
+    <s:String x:Key="TrayShowRunningGame">Laufende Instanz</s:String>
+    <s:String x:Key="TrayShowDownloads">Downloads</s:String>
+    <s:String x:Key="TrayShowRecent">Letzte Instanzen</s:String>
+    <s:String x:Key="TrayShowFavorites">Favorisierte Instanzen</s:String>
+    <s:String x:Key="TrayLastInstance">Zuletzt gespielt</s:String>
+    <s:String x:Key="TrayLaunchInstance">Instanz starten</s:String>
+    <s:String x:Key="TrayRecentInstances">Letzte Instanzen</s:String>
+    <s:String x:Key="TrayFavoriteInstances">Favorisierte Instanzen</s:String>
 </ResourceDictionary>

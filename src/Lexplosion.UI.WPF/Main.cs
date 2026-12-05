@@ -421,13 +421,14 @@ namespace Lexplosion.UI.WPF
             menu.VerticalOffset = 0;
             TrayMenuPlacement.SetPointerGeometry(menu, null);
             menu.BeginAnimation(UIElement.OpacityProperty, null);
-            menu.Opacity = SystemParameters.ClientAreaAnimation ? 0 : 1;
+            var animate = AnimationPreferences.Enabled;
+            menu.Opacity = animate ? 0 : 1;
             menu.IsOpen = true;
             menu.UpdateLayout();
             TrayMenuPlacement.TrackSize(menu, anchor);
             TrayMenuPlacement.Position(menu, anchor);
 
-            if (SystemParameters.ClientAreaAnimation)
+            if (animate)
             {
                 menu.Opacity = 1;
                 menu.BeginAnimation(UIElement.OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(150))

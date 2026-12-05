@@ -227,7 +227,8 @@ namespace Lexplosion.UI.WPF.Mvvm.Models
         private void OnTrayInstancePropertyChanged(object sender, PropertyChangedEventArgs e)
         {
             if (e.PropertyName == nameof(InstanceModelBase.State) ||
-                e.PropertyName == nameof(InstanceModelBase.IsShareDownloading))
+                e.PropertyName == nameof(InstanceModelBase.IsShareDownloading) ||
+                e.PropertyName == nameof(InstanceModelBase.IsFavorite))
             {
                 TrayInstancesChanged?.Invoke();
             }
@@ -253,6 +254,19 @@ namespace Lexplosion.UI.WPF.Mvvm.Models
                 instance.State == StateType.DownloadInCancellation ||
                 instance.State == StateType.Launching ||
                 instance.IsShareDownloading).ToArray();
+        }
+
+        /// <summary>
+        /// Resolves quick-launch entries using persisted instance metadata across all library groups.
+        /// </summary>
+        internal InstanceModelBase[] FindTrayGames(bool favorites)
+        {
+            IEnumerable<InstanceClient> clients = _clientsManager.GetInstalledInstances();
+            clients = favorites
+                ? clients.Where(client => client.IsFavorite).OrderBy(client => client.Name)
+                : clients.Where(client => client.LastLaunchDate.HasValue).OrderByDescending(client => client.LastLaunchDate).Take(5);
+
+            return clients.Select(LibraryController.GetOrCreate).ToArray();
         }
 
         public void SetRunningGame(InstanceModelBase instanceModelBase)

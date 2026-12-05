@@ -34,5 +34,41 @@ namespace Lexplosion.UI.WPF.Properties {
                 this["EnableAnimations"] = value;
             }
         }
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("True")]
+        public bool TrayShowRunningGame
+        {
+            get => (bool)this["TrayShowRunningGame"];
+            set => this["TrayShowRunningGame"] = value;
+        }
+
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("True")]
+        public bool TrayShowDownloads
+        {
+            get => (bool)this["TrayShowDownloads"];
+            set => this["TrayShowDownloads"] = value;
+        }
+
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("True")]
+        public bool TrayShowRecent
+        {
+            get => (bool)this["TrayShowRecent"];
+            set => this["TrayShowRecent"] = value;
+        }
+
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("True")]
+        public bool TrayShowFavorites
+        {
+            get => (bool)this["TrayShowFavorites"];
+            set => this["TrayShowFavorites"] = value;
+        }
+
     }
 }

@@ -1207,4 +1207,18 @@
     <s:String x:Key="TrayServerOffline">Серверы NightWorld недоступны</s:String>
     <s:String x:Key="TrayDownloadsTitle">Загрузки</s:String>
     <s:String x:Key="TrayDownloadsActive">В процессе скачивания</s:String>
+    <s:String x:Key="TraySettingsTitle">Параметры системного трея</s:String>
+    <s:String x:Key="TraySettingsDescription">Настройте содержимое меню в области уведомлений.</s:String>
+    <s:String x:Key="TrayShowRunningGameDescription">Показывает запущенную сборку и действия с ней.</s:String>
+    <s:String x:Key="TrayShowDownloadsDescription">Показывает активные скачивания и их прогресс.</s:String>
+    <s:String x:Key="TrayShowRecentDescription">Показывает последние запущенные сборки.</s:String>
+    <s:String x:Key="TrayShowFavoritesDescription">Показывает избранные сборки для быстрого запуска.</s:String>
+    <s:String x:Key="TrayShowRunningGame">Запущенная сборка</s:String>
+    <s:String x:Key="TrayShowDownloads">Скачивания</s:String>
+    <s:String x:Key="TrayShowRecent">Недавние сборки</s:String>
+    <s:String x:Key="TrayShowFavorites">Избранные сборки</s:String>
+    <s:String x:Key="TrayLastInstance">Последняя сборка</s:String>
+    <s:String x:Key="TrayLaunchInstance">Запустить сборку</s:String>
+    <s:String x:Key="TrayRecentInstances">Недавние сборки</s:String>
+    <s:String x:Key="TrayFavoriteInstances">Избранные сборки</s:String>
 </ResourceDictionary>

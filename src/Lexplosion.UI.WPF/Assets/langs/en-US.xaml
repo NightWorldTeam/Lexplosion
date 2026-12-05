@@ -1207,4 +1207,18 @@
     <s:String x:Key="TrayServerOffline">NightWorld servers unavailable</s:String>
     <s:String x:Key="TrayDownloadsTitle">Downloads</s:String>
     <s:String x:Key="TrayDownloadsActive">Downloads in progress</s:String>
+    <s:String x:Key="TraySettingsTitle">System tray settings</s:String>
+    <s:String x:Key="TraySettingsDescription">Customize the notification area menu.</s:String>
+    <s:String x:Key="TrayShowRunningGameDescription">Shows the running instance and its actions.</s:String>
+    <s:String x:Key="TrayShowDownloadsDescription">Shows active downloads and their progress.</s:String>
+    <s:String x:Key="TrayShowRecentDescription">Shows recently launched instances.</s:String>
+    <s:String x:Key="TrayShowFavoritesDescription">Shows favorite instances for quick launch.</s:String>
+    <s:String x:Key="TrayShowRunningGame">Running instance</s:String>
+    <s:String x:Key="TrayShowDownloads">Downloads</s:String>
+    <s:String x:Key="TrayShowRecent">Recent instances</s:String>
+    <s:String x:Key="TrayShowFavorites">Favorite instances</s:String>
+    <s:String x:Key="TrayLastInstance">Last played</s:String>
+    <s:String x:Key="TrayLaunchInstance">Launch instance</s:String>
+    <s:String x:Key="TrayRecentInstances">Recent instances</s:String>
+    <s:String x:Key="TrayFavoriteInstances">Favorite instances</s:String>
 </ResourceDictionary>

@@ -585,4 +585,18 @@
     <s:String x:Key="TrayServerOffline">NightWorld 服务器不可用</s:String>
     <s:String x:Key="TrayDownloadsTitle">下载</s:String>
     <s:String x:Key="TrayDownloadsActive">正在下载</s:String>
+    <s:String x:Key="TraySettingsTitle">系统托盘设置</s:String>
+    <s:String x:Key="TraySettingsDescription">自定义通知区域菜单的内容。</s:String>
+    <s:String x:Key="TrayShowRunningGameDescription">显示运行中的整合包及其操作。</s:String>
+    <s:String x:Key="TrayShowDownloadsDescription">显示正在下载的整合包及进度。</s:String>
+    <s:String x:Key="TrayShowRecentDescription">显示最近启动的整合包。</s:String>
+    <s:String x:Key="TrayShowFavoritesDescription">显示收藏的整合包以便快速启动。</s:String>
+    <s:String x:Key="TrayShowRunningGame">运行中的整合包</s:String>
+    <s:String x:Key="TrayShowDownloads">下载</s:String>
+    <s:String x:Key="TrayShowRecent">最近运行的整合包</s:String>
+    <s:String x:Key="TrayShowFavorites">收藏的整合包</s:String>
+    <s:String x:Key="TrayLastInstance">上次运行</s:String>
+    <s:String x:Key="TrayLaunchInstance">启动整合包</s:String>
+    <s:String x:Key="TrayRecentInstances">最近运行的整合包</s:String>
+    <s:String x:Key="TrayFavoriteInstances">收藏的整合包</s:String>
 </ResourceDictionary>

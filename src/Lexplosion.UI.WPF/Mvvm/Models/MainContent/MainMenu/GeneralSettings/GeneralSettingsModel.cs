@@ -207,6 +207,58 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.MainContent.Content.GeneralSettings
             }
         }
 
+        public bool TrayShowRunningGame
+        {
+            get => Properties.Settings.Default.TrayShowRunningGame; set
+            {
+                if (Properties.Settings.Default.TrayShowRunningGame == value)
+                    return;
+
+                Properties.Settings.Default.TrayShowRunningGame = value;
+                Properties.Settings.Default.Save();
+                OnPropertyChanged();
+            }
+        }
+
+        public bool TrayShowDownloads
+        {
+            get => Properties.Settings.Default.TrayShowDownloads; set
+            {
+                if (Properties.Settings.Default.TrayShowDownloads == value)
+                    return;
+
+                Properties.Settings.Default.TrayShowDownloads = value;
+                Properties.Settings.Default.Save();
+                OnPropertyChanged();
+            }
+        }
+
+        public bool TrayShowRecent
+        {
+            get => Properties.Settings.Default.TrayShowRecent; set
+            {
+                if (Properties.Settings.Default.TrayShowRecent == value)
+                    return;
+
+                Properties.Settings.Default.TrayShowRecent = value;
+                Properties.Settings.Default.Save();
+                OnPropertyChanged();
+            }
+        }
+
+        public bool TrayShowFavorites
+        {
+            get => Properties.Settings.Default.TrayShowFavorites; set
+            {
+                if (Properties.Settings.Default.TrayShowFavorites == value)
+                    return;
+
+                Properties.Settings.Default.TrayShowFavorites = value;
+                Properties.Settings.Default.Save();
+                OnPropertyChanged();
+            }
+        }
+
 		public bool? IsHiddenMode
 		{
 			get => GlobalData.GeneralSettings.IsHiddenMode; set

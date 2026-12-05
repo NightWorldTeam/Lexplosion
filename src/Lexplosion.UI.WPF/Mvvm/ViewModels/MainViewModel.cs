@@ -171,6 +171,13 @@ namespace Lexplosion.UI.WPF.Mvvm.ViewModels
             RuntimeApp.TrayContextMenuOpened += InitTrayComponents;
             RuntimeApp.TrayContextMenuOpened += RefreshTrayServerStatus;
             Model.TrayInstancesChanged += OnTrayInstancesChanged;
+            Properties.Settings.Default.PropertyChanged += (_, args) =>
+            {
+                if (args.PropertyName?.StartsWith("TrayShow", StringComparison.Ordinal) == true)
+                {
+                    OnTrayInstancesChanged();
+                }
+            };
 
             //ModalNavigationStore.Open(new ErrorViewerViewModel(["test/test.org not found", "test-pc/test-pc.org not found"]));
         }
@@ -264,14 +271,7 @@ namespace Lexplosion.UI.WPF.Mvvm.ViewModels
         {
             App.Current.Dispatcher.Invoke(() =>
             {
-                var downloads = Model.FindDownloadingGames();
-                if (!TrayDownloads.SequenceEqual(downloads))
-                {
-                    TrayDownloads = downloads;
-                    OnPropertyChanged(nameof(TrayDownloads));
-                    OnPropertyChanged(nameof(TrayHasMultipleDownloads));
-                }
-                InitTrayComponentsInternal(Model.FindRunningGame());
+                RefreshTrayComponents(true);
             });
         }
 
@@ -292,20 +292,34 @@ namespace Lexplosion.UI.WPF.Mvvm.ViewModels
                 if (!RuntimeApp.IsTrayMenuOpen)
                     return;
 
-                var downloads = Model.FindDownloadingGames();
-                if (!TrayDownloads.SequenceEqual(downloads))
-                {
-                    TrayDownloads = downloads;
-                    OnPropertyChanged(nameof(TrayDownloads));
-                    OnPropertyChanged(nameof(TrayHasMultipleDownloads));
-                }
-
-                var running = Model.FindRunningGame();
-                if (!ReferenceEquals(TrayRunningGame, running))
-                {
-                    InitTrayComponentsInternal(running);
-                }
+                RefreshTrayComponents(false);
             }));
+        }
+
+        /// <summary>
+        /// Updates all tray sections from a single snapshot of active instances.
+        /// </summary>
+        private void RefreshTrayComponents(bool rebuildMenu)
+        {
+            var settings = Properties.Settings.Default;
+            var activeDownloads = Model.FindDownloadingGames();
+            var activeGame = Model.FindRunningGame();
+            var downloads = settings.TrayShowDownloads ? activeDownloads : Array.Empty<InstanceModelBase>();
+
+            if (!TrayDownloads.SequenceEqual(downloads))
+            {
+                TrayDownloads = downloads;
+                OnPropertyChanged(nameof(TrayDownloads));
+                OnPropertyChanged(nameof(TrayHasMultipleDownloads));
+            }
+
+            var running = settings.TrayShowRunningGame ? activeGame : null;
+            if (rebuildMenu || !ReferenceEquals(TrayRunningGame, running))
+            {
+                InitTrayComponentsInternal(running);
+            }
+
+            RefreshTrayQuickLaunch(activeGame == null && activeDownloads.Length == 0);
         }
 
         public ObservableCollection<TrayComponentBase> TrayComponents { get; } = new();
@@ -313,6 +327,67 @@ namespace Lexplosion.UI.WPF.Mvvm.ViewModels
         public InstanceModelBase[] TrayDownloads { get; private set; } = Array.Empty<InstanceModelBase>();
 
         public bool TrayHasMultipleDownloads => TrayDownloads.Length > 1;
+
+        public InstanceModelBase[] TrayRecentGames { get; private set; } = Array.Empty<InstanceModelBase>();
+        public InstanceModelBase[] TrayFavoriteGames { get; private set; } = Array.Empty<InstanceModelBase>();
+        public InstanceModelBase TrayLastGame => TrayRecentGames.FirstOrDefault();
+        public InstanceModelBase[] TrayOtherRecentGames => TrayRecentGames.Skip(1).ToArray();
+        public bool TrayHasRecentGames => TrayRecentGames.Length > 0;
+        public bool TrayHasOtherRecentGames => TrayRecentGames.Length > 1;
+        public bool TrayHasFavoriteGames => TrayFavoriteGames.Length > 0;
+        public bool TrayHasQuickLaunch => TrayHasRecentGames || TrayHasFavoriteGames;
+
+        /// <summary>
+        /// Keeps quick-launch controls out of the menu while an instance is busy,
+        /// even if its active status block is disabled in preferences.
+        /// </summary>
+        private void RefreshTrayQuickLaunch(bool idle)
+        {
+            var recent = idle && Properties.Settings.Default.TrayShowRecent ? Model.FindTrayGames(false) : Array.Empty<InstanceModelBase>();
+            var favorites = idle && Properties.Settings.Default.TrayShowFavorites ? Model.FindTrayGames(true) : Array.Empty<InstanceModelBase>();
+
+            if (!TrayRecentGames.SequenceEqual(recent))
+            {
+                TrayRecentGames = recent;
+                OnPropertyChanged(nameof(TrayRecentGames));
+                OnPropertyChanged(nameof(TrayLastGame));
+                OnPropertyChanged(nameof(TrayOtherRecentGames));
+                OnPropertyChanged(nameof(TrayHasRecentGames));
+                OnPropertyChanged(nameof(TrayHasOtherRecentGames));
+                OnPropertyChanged(nameof(TrayHasQuickLaunch));
+            }
+
+            if (!TrayFavoriteGames.SequenceEqual(favorites))
+            {
+                TrayFavoriteGames = favorites;
+                OnPropertyChanged(nameof(TrayFavoriteGames));
+                OnPropertyChanged(nameof(TrayHasFavoriteGames));
+                OnPropertyChanged(nameof(TrayHasQuickLaunch));
+            }
+        }
+
+        private RelayCommand _trayLaunchCommand;
+        public ICommand TrayLaunchCommand
+        {
+            get => RelayCommand.GetCommand<InstanceModelBase>(ref _trayLaunchCommand, LaunchTrayInstance);
+        }
+
+        private void LaunchTrayInstance(InstanceModelBase instance)
+        {
+            if (instance == null || !instance.InLibrary || instance.State != StateType.Default ||
+                instance.AnyProcessActive || Model.FindRunningGame() != null || Model.FindDownloadingGames().Length != 0)
+                return;
+
+            RuntimeApp.TrayMenuElementClickExecute();
+
+            if (!instance.IsInstalled)
+            {
+                instance.Download();
+                return;
+            }
+
+            instance.Run();
+        }
 
         private RelayCommand _cancelTrayDownloadCommand;
         public ICommand CancelTrayDownloadCommand

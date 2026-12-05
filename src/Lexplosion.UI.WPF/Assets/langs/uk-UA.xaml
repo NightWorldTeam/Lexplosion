@@ -912,4 +912,18 @@
     <s:String x:Key="TrayServerOffline">Сервери NightWorld недоступні</s:String>
     <s:String x:Key="TrayDownloadsTitle">Завантаження</s:String>
     <s:String x:Key="TrayDownloadsActive">Триває завантаження</s:String>
+    <s:String x:Key="TraySettingsTitle">Параметри системного трея</s:String>
+    <s:String x:Key="TraySettingsDescription">Налаштуйте вміст меню в області сповіщень.</s:String>
+    <s:String x:Key="TrayShowRunningGameDescription">Показує запущену збірку та дії з нею.</s:String>
+    <s:String x:Key="TrayShowDownloadsDescription">Показує активні завантаження та їхній прогрес.</s:String>
+    <s:String x:Key="TrayShowRecentDescription">Показує нещодавно запущені збірки.</s:String>
+    <s:String x:Key="TrayShowFavoritesDescription">Показує обрані збірки для швидкого запуску.</s:String>
+    <s:String x:Key="TrayShowRunningGame">Запущена збірка</s:String>
+    <s:String x:Key="TrayShowDownloads">Завантаження</s:String>
+    <s:String x:Key="TrayShowRecent">Нещодавні збірки</s:String>
+    <s:String x:Key="TrayShowFavorites">Обрані збірки</s:String>
+    <s:String x:Key="TrayLastInstance">Остання збірка</s:String>
+    <s:String x:Key="TrayLaunchInstance">Запустити збірку</s:String>
+    <s:String x:Key="TrayRecentInstances">Нещодавні збірки</s:String>
+    <s:String x:Key="TrayFavoriteInstances">Обрані збірки</s:String>
 </ResourceDictionary>
