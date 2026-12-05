@@ -882,6 +882,7 @@
     <s:String x:Key="ThemePreview">Vorschau</s:String>
     <s:String x:Key="ThemePreviewLauncher">Vorschau im Launcher</s:String>
     <s:String x:Key="ThemePreviewActive">Designvorschau · Nicht gespeichert</s:String>
+    <s:String x:Key="ThemePreviewUnsaved">Nicht gespeicherte Änderungen</s:String>
     <s:String x:Key="ThemePreviewReturn">Zurück (Esc)</s:String>
     <s:String x:Key="ThemeSaveSuccess">Design gespeichert: {0}</s:String>
     <s:String x:Key="ThemeSaveFailed">Das Design konnte nicht gespeichert werden. Datei und Name prüfen.</s:String>

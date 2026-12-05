@@ -883,6 +883,7 @@
     <s:String x:Key="ThemePreview">Попередній перегляд</s:String>
     <s:String x:Key="ThemePreviewLauncher">Перегляд у лаунчері</s:String>
     <s:String x:Key="ThemePreviewActive">Перегляд теми · Не збережено</s:String>
+    <s:String x:Key="ThemePreviewUnsaved">Зміни не збережено</s:String>
     <s:String x:Key="ThemePreviewReturn">Повернутися (Esc)</s:String>
     <s:String x:Key="ThemeSaveSuccess">Тему збережено: {0}</s:String>
     <s:String x:Key="ThemeSaveFailed">Не вдалося зберегти тему. Перевірте файл і назву.</s:String>

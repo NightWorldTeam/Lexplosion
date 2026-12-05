@@ -1178,6 +1178,7 @@
     <s:String x:Key="ThemePreview">Preview</s:String>
     <s:String x:Key="ThemePreviewLauncher">Preview in launcher</s:String>
     <s:String x:Key="ThemePreviewActive">Theme preview · Unsaved</s:String>
+    <s:String x:Key="ThemePreviewUnsaved">Unsaved changes</s:String>
     <s:String x:Key="ThemePreviewReturn">Return (Esc)</s:String>
     <s:String x:Key="ThemeSaveSuccess">Theme saved: {0}</s:String>
     <s:String x:Key="ThemeSaveFailed">Unable to save the theme. Check the file and name.</s:String>

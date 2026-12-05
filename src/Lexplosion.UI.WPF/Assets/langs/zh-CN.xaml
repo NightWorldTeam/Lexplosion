@@ -556,6 +556,7 @@
     <s:String x:Key="ThemePreview">预览</s:String>
     <s:String x:Key="ThemePreviewLauncher">在启动器中预览</s:String>
     <s:String x:Key="ThemePreviewActive">主题预览 · 未保存</s:String>
+    <s:String x:Key="ThemePreviewUnsaved">更改尚未保存</s:String>
     <s:String x:Key="ThemePreviewReturn">返回 (Esc)</s:String>
     <s:String x:Key="ThemeSaveSuccess">主题已保存：{0}</s:String>
     <s:String x:Key="ThemeSaveFailed">无法保存主题。请检查文件和名称。</s:String>

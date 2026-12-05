@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Windows.Data;
 using System.IO;
@@ -32,7 +31,7 @@ public sealed class ThemeEditorViewModel : ViewModelBase
     private readonly Dictionary<string, CustomThemeDefinition> _baseThemes;
 
     public IEnumerable<string> BaseThemes => _baseThemes.Keys;
-    public ObservableCollection<ThemeColorEntry> Colors { get; } = new();
+    public BulkObservableCollection<ThemeColorEntry> Colors { get; } = new();
     public ICollectionView GroupedColors { get; }
     public IEnumerable<ActivityColor> PaletteColors => _themeService.Colors;
 
@@ -138,13 +137,12 @@ public sealed class ThemeEditorViewModel : ViewModelBase
         _loadingPalette = true;
         try
         {
-            using var refresh = GroupedColors.DeferRefresh();
+            var entries = new List<ThemeColorEntry>();
             foreach (var entry in Colors)
             {
                 entry.PropertyChanged -= OnColorChanged;
             }
 
-            Colors.Clear();
             foreach (var key in CustomThemeStore.PaletteKeys)
             {
                 var groupKey = key switch
@@ -159,8 +157,10 @@ public sealed class ThemeEditorViewModel : ViewModelBase
                 var color = (Color)theme.ResourceDictionary[resourceKey];
                 var entry = new ThemeColorEntry(key, (string)_appCore.Resources["ThemeColor" + key], (string)_appCore.Resources[groupKey], color, color);
                 entry.PropertyChanged += OnColorChanged;
-                Colors.Add(entry);
+                entries.Add(entry);
             }
+
+            Colors.ReplaceAll(entries);
         }
         finally
         {

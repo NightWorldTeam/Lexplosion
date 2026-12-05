@@ -1178,6 +1178,7 @@
     <s:String x:Key="ThemePreview">Предпросмотр</s:String>
     <s:String x:Key="ThemePreviewLauncher">Предпросмотр в лаунчере</s:String>
     <s:String x:Key="ThemePreviewActive">Предпросмотр темы · Не сохранено</s:String>
+    <s:String x:Key="ThemePreviewUnsaved">Изменения не сохранены</s:String>
     <s:String x:Key="ThemePreviewReturn">Вернуться (Esc)</s:String>
     <s:String x:Key="ThemeSaveSuccess">Тема сохранена: {0}</s:String>
     <s:String x:Key="ThemeSaveFailed">Не удалось сохранить тему. Проверьте файл и название.</s:String>

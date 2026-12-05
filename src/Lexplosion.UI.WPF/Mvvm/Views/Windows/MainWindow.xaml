@@ -215,14 +215,14 @@
 
             <Border
                 Margin="16,44,16,0"
-                Padding="12,6"
+                Padding="12,10"
                 HorizontalAlignment="Center"
                 VerticalAlignment="Top"
                 Panel.ZIndex="1003"
                 Background="{DynamicResource PrimarySolidColorBrush}"
                 BorderBrush="{DynamicResource SeparateSolidColorBrush}"
                 BorderThickness="1"
-                CornerRadius="6">
+                CornerRadius="8">
                 <Border.Style>
                     <Style TargetType="Border">
                         <Setter Property="Visibility" Value="Collapsed" />
@@ -237,17 +237,56 @@
                         </Style.Triggers>
                     </Style>
                 </Border.Style>
-                <StackPanel Orientation="Horizontal">
-                    <TextBlock
-                        Margin="0,0,12,0"
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+
+                    <Border
+                        Width="34"
+                        Height="34"
+                        Margin="0,0,10,0"
                         VerticalAlignment="Center"
-                        Foreground="{DynamicResource PrimaryForegroundSolidColorBrush}"
-                        Text="{DynamicResource ThemePreviewActive}" />
+                        CornerRadius="7">
+                        <Border.Background>
+                            <SolidColorBrush Color="{DynamicResource ActivityColor}" Opacity="0.12" />
+                        </Border.Background>
+                        <Path
+                            Width="18"
+                            Height="18"
+                            HorizontalAlignment="Center"
+                            VerticalAlignment="Center"
+                            extensions:PathExtensions.StringData="{DynamicResource PDDisplay}"
+                            Fill="{DynamicResource ActivitySolidColorBrush}"
+                            Stretch="Uniform" />
+                    </Border>
+
+                    <StackPanel Grid.Column="1" Margin="0,0,24,0" VerticalAlignment="Center">
+                        <TextBlock
+                            FontSize="14"
+                            FontWeight="SemiBold"
+                            Foreground="{DynamicResource PrimaryForegroundSolidColorBrush}"
+                            Text="{DynamicResource ThemePreview}" />
+                        <TextBlock
+                            Margin="0,2,0,0"
+                            FontSize="12"
+                            Foreground="{DynamicResource SecondaryForegroundSolidColorBrush}"
+                            Text="{DynamicResource ThemePreviewUnsaved}" />
+                    </StackPanel>
+
                     <controls:AdvancedButton
+                        Grid.Column="2"
+                        Height="32"
+                        Padding="14,0"
+                        VerticalAlignment="Center"
                         Command="{Binding SuspendedThemeManager.ReturnPreviewCommand, Source={StaticResource MainViewModel}}"
+                        FontSize="13"
                         Text="{DynamicResource ThemePreviewReturn}"
-                        Style="{StaticResource DefaultAdvancedButton}" />
-                </StackPanel>
+                        Style="{StaticResource HalfOpacityAdvancedButton}"
+                        HorizontalContentAlignment="Center" />
+                </Grid>
             </Border>
 
             <!--  Theme transition snapshot  -->

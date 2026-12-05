@@ -2,6 +2,10 @@ using System;
 using System.IO;
 using System.Threading;
 using System.Windows.Media;
+using System.Windows.Data;
+using System.Linq;
+using Lexplosion.UI.WPF.Core;
+using Lexplosion.UI.WPF.Mvvm.ViewModels.Modal;
 using Lexplosion.UI.WPF.Core.Resources.Theme;
 using Lexplosion.Logic;
 using NUnit.Framework;
@@ -12,6 +16,35 @@ namespace Lexplosion.Tests;
 [Apartment(ApartmentState.STA)]
 public sealed class CustomThemeTests
 {
+    [Test]
+    public void GroupedPaletteCanBeReplacedAndEnumerated()
+    {
+        var colors = new BulkObservableCollection<ThemeColorEntry>();
+        var view = CollectionViewSource.GetDefaultView(colors);
+        view.GroupDescriptions.Add(new PropertyGroupDescription(nameof(ThemeColorEntry.Group)));
+
+        var first = new ThemeColorEntry("Primary", "Primary", "Surfaces", Colors.Black, Colors.Black);
+        var second = new ThemeColorEntry("Activity", "Activity", "Surfaces", Colors.Blue, Colors.Blue);
+        var replacement = new ThemeColorEntry("PrimaryForeground", "Text", "Text", Colors.White, Colors.White);
+
+        // A bound consumer may inspect the grouped view during notification.
+        int notifications = 0;
+        view.CollectionChanged += (sender, args) =>
+        {
+            _ = view.Cast<ThemeColorEntry>().ToArray();
+            notifications++;
+        };
+
+        colors.ReplaceAll(new[] { first, second });
+        Assert.That(view.Cast<ThemeColorEntry>(), Is.EqualTo(new[] { first, second }));
+        Assert.That(view.Groups.Count, Is.EqualTo(1));
+
+        colors.ReplaceAll(new[] { replacement });
+        Assert.That(view.Cast<ThemeColorEntry>(), Is.EqualTo(new[] { replacement }));
+        Assert.That(view.Groups.Count, Is.EqualTo(1));
+        Assert.That(notifications, Is.EqualTo(2));
+    }
+
     [Test]
     public void SavedThemeInheritsMissingResourcesAndPreservesAccent()
     {
