@@ -7,10 +7,10 @@ namespace Lexplosion.Tests;
 [TestFixture]
 public sealed class SkinCardSizeConverterTests
 {
-    [TestCase(0, 104)]
-    [TestCase(480, 104)]
-    [TestCase(680, 128)]
-    [TestCase(1200, 156)]
+    [TestCase(0, 124)]
+    [TestCase(480, 124)]
+    [TestCase(680, 160)]
+    [TestCase(1200, 184)]
     public void CardWidthStaysWithinCompactBounds(double viewportWidth, double expected)
     {
         var converter = new SkinCardSizeConverter();

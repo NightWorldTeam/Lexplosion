@@ -12,9 +12,12 @@ public sealed class SkinCardSizeConverter : IValueConverter
     public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
     {
         if (value is not double width || double.IsNaN(width) || double.IsInfinity(width))
-            return 104d;
+            width = 0;
 
-        return Math.Max(104, Math.Min(156, width / 5 - 8));
+        if (parameter is string mode && mode == "Preview")
+            return Math.Max(144, width * 1.18);
+
+        return Math.Max(124, Math.Min(184, width / 4 - 10));
     }
 
     public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture)
