@@ -10,7 +10,16 @@
                     <Grid ClipToBounds="True">
                         <ContentPresenter
                             x:Name="PART_FirstContent"
+                            Content="{x:Null}"
                             ClipToBounds="True"
+                            ContentTemplate="{TemplateBinding ContentTemplate}"
+                            ContentTemplateSelector="{TemplateBinding ContentTemplateSelector}"
+                            ContentStringFormat="{TemplateBinding ContentStringFormat}" />
+                        <ContentPresenter
+                            x:Name="PART_SecondContent"
+                            Content="{x:Null}"
+                            ClipToBounds="True"
+                            Visibility="Collapsed"
                             ContentTemplate="{TemplateBinding ContentTemplate}"
                             ContentTemplateSelector="{TemplateBinding ContentTemplateSelector}"
                             ContentStringFormat="{TemplateBinding ContentStringFormat}" />

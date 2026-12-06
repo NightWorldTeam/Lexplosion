@@ -236,6 +236,12 @@ namespace Lexplosion.UI.WPF.Controls
             {
                 switch (direction)
                 {
+                    case ContentControlAnimation.LiveSlideToLeft:
+                        direction = ContentControlAnimation.LiveSlideToRight;
+                        break;
+                    case ContentControlAnimation.LiveSlideToRight:
+                        direction = ContentControlAnimation.LiveSlideToLeft;
+                        break;
                     case ContentControlAnimation.SlideToLeft:
                         direction = ContentControlAnimation.SlideToRight;
                         break;
@@ -262,16 +268,18 @@ namespace Lexplosion.UI.WPF.Controls
                 return;
             }
 
-            if (_contentUpdatePending || ReferenceEquals(DisplayedContent, SelectedContent) || IsContentTransitionActive())
+            bool liveSlide = AnimatedContentControl.IsLiveSlide(ContentAnimation);
+            if (_contentUpdatePending || ReferenceEquals(DisplayedContent, SelectedContent) ||
+                (!liveSlide && IsContentTransitionActive()))
                 return;
 
             _contentUpdatePending = true;
             Dispatcher.BeginInvoke(new Action(() =>
             {
                 _contentUpdatePending = false;
-                if (IsLoaded && !IsContentTransitionActive())
+                if (IsLoaded && (AnimatedContentControl.IsLiveSlide(ContentAnimation) || !IsContentTransitionActive()))
                     ApplyDisplayedContent(SelectedContent);
-            }), DispatcherPriority.Background);
+            }), liveSlide ? DispatcherPriority.DataBind : DispatcherPriority.Background);
         }
 
         /// <summary>
@@ -292,15 +300,15 @@ namespace Lexplosion.UI.WPF.Controls
 
         private void ApplyDisplayedContent(object content)
         {
-            bool backwards = _displayedIndex >= 0 && SelectedIndex >= 0 && SelectedIndex < _displayedIndex;
-            UpdateContentDirection(backwards);
-            _displayedIndex = SelectedIndex;
-
             if (KeepContentAlive && _cachedContentHost != null)
                 ShowCachedContent(content);
 
             if (ReferenceEquals(DisplayedContent, content))
                 return;
+
+            bool backwards = _displayedIndex >= 0 && SelectedIndex >= 0 && SelectedIndex < _displayedIndex;
+            UpdateContentDirection(backwards);
+            _displayedIndex = SelectedIndex;
 
 #if DEBUG
             UiDebugTrace.Navigate(content);

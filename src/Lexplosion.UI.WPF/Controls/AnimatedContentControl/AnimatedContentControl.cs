@@ -22,15 +22,20 @@ namespace Lexplosion.UI.WPF.Controls
         SlideToRight,
         SlideToTop,
         SlideToBottom,
-        SoftReveal
+        SoftReveal,
+        LiveSlideToLeft,
+        LiveSlideToRight
     }
 
     [TemplatePart(Name = "PART_FirstContent", Type = typeof(ContentPresenter))]
     [TemplatePart(Name = "PART_PaintArea", Type = typeof(Rectangle))]
+    [TemplatePart(Name = "PART_SecondContent", Type = typeof(ContentPresenter))]
     public class AnimatedContentControl : ContentControl
     {
         private const double RevealOpacity = 0.25;
         private ContentPresenter _presenter;
+        private ContentPresenter _outgoingPresenter;
+        private DispatcherOperation _pendingLiveStart;
         private Rectangle _paintArea;
         private int _transitionVersion;
 
@@ -42,6 +47,29 @@ namespace Lexplosion.UI.WPF.Controls
             IsTransitioningPropertyKey.DependencyProperty;
 
         public bool IsTransitioning => (bool)GetValue(IsTransitioningProperty);
+
+        /// <summary>
+        /// Suppresses scrollbar rendering within a live page transition without
+        /// changing scroll visibility, viewport dimensions or scroll position.
+        /// </summary>
+        public static readonly DependencyProperty AreScrollBarsSuppressedProperty =
+            DependencyProperty.RegisterAttached("AreScrollBarsSuppressed", typeof(bool),
+                typeof(AnimatedContentControl), new FrameworkPropertyMetadata(false, FrameworkPropertyMetadataOptions.Inherits));
+
+        public static bool GetAreScrollBarsSuppressed(DependencyObject element)
+        {
+            return (bool)element.GetValue(AreScrollBarsSuppressedProperty);
+        }
+
+        public static void SetAreScrollBarsSuppressed(DependencyObject element, bool value)
+        {
+            element.SetValue(AreScrollBarsSuppressedProperty, value);
+        }
+
+        /// <summary>
+        /// Respects the application and operating system animation preferences.
+        /// </summary>
+        protected virtual bool AreAnimationsEnabled => AnimationPreferences.Enabled;
 
         internal event EventHandler TransitionCompleted;
 
@@ -87,6 +115,11 @@ namespace Lexplosion.UI.WPF.Controls
         public AnimatedContentControl()
         {
             Unloaded += (sender, args) => StopTransition();
+            IsVisibleChanged += (sender, args) =>
+            {
+                if (!IsVisible && IsTransitioning && IsLiveSlide(AnimationType))
+                    StopTransition();
+            };
         }
 
         public override void OnApplyTemplate()
@@ -95,6 +128,7 @@ namespace Lexplosion.UI.WPF.Controls
             base.OnApplyTemplate();
 
             _presenter = GetTemplateChild("PART_FirstContent") as ContentPresenter;
+            _outgoingPresenter = GetTemplateChild("PART_SecondContent") as ContentPresenter;
             _paintArea = GetTemplateChild("PART_PaintArea") as Rectangle;
             if (_presenter != null)
                 _presenter.Content = Content;
@@ -109,21 +143,30 @@ namespace Lexplosion.UI.WPF.Controls
 
             StopTransition();
             bool animate = IsLoaded && oldContent != null && newContent != null &&
-                AnimationType != ContentControlAnimation.None && AnimationPreferences.Enabled &&
+                AnimationType != ContentControlAnimation.None && AreAnimationsEnabled &&
                 TransitionDuration.HasTimeSpan && TransitionDuration.TimeSpan > TimeSpan.Zero;
 
             var animation = AnimationType;
             var duration = TransitionDuration;
+            if (animate && IsLiveSlide(animation))
+                duration = new Duration(TimeSpan.FromMilliseconds(Math.Min(380, duration.TimeSpan.TotalMilliseconds)));
+
             int version = _transitionVersion;
 
-            if (animate && IsSlide(animation))
+            if (animate && IsLiveSlide(animation))
+                animate = TryPrepareLiveSlide(animation);
+            else if (animate && IsSlide(animation))
                 animate = TryCaptureOutgoingPage();
 
             // Set the incoming visual state before publication so that the first
             // render cannot briefly show a fully revealed page.
             if (animate)
             {
-                PrepareEntrance(animation);
+                if (IsLiveSlide(animation))
+                    SetAreScrollBarsSuppressed(this, true);
+                else
+                    PrepareEntrance(animation);
+
                 SetValue(IsTransitioningPropertyKey, true);
             }
 
@@ -135,9 +178,21 @@ namespace Lexplosion.UI.WPF.Controls
                 _presenter.Content = newContent;
 
             if (!animate)
+            {
+#if DEBUG
+                if (IsLiveSlide(animation))
+                {
+                    string reason = !AreAnimationsEnabled ? "preferences" : !IsLoaded ? "unloaded" : "content-or-presenter";
+                    PerformanceTelemetry.Record("ui.tabs.live.skipped." + reason, 0);
+                }
+#endif
                 return;
+            }
 
-            Dispatcher.BeginInvoke(new Action(() => BeginEntrance(version, animation, duration)), DispatcherPriority.Loaded);
+            if (IsLiveSlide(animation))
+                ScheduleLiveSlide(version, duration);
+            else
+                Dispatcher.BeginInvoke(new Action(() => BeginEntrance(version, animation, duration)), DispatcherPriority.Loaded);
         }
 
         /// <summary>
@@ -188,6 +243,89 @@ namespace Lexplosion.UI.WPF.Controls
             return true;
         }
 
+        internal static bool IsLiveSlide(ContentControlAnimation animation)
+        {
+            return animation == ContentControlAnimation.LiveSlideToLeft ||
+                animation == ContentControlAnimation.LiveSlideToRight;
+        }
+
+        /// <summary>
+        /// Swaps the presenters without recreating the outgoing visual tree.
+        /// The incoming page is arranged offscreen before the shared motion starts.
+        /// </summary>
+        private bool TryPrepareLiveSlide(ContentControlAnimation animation)
+        {
+            if (_outgoingPresenter == null || !_presenter.IsVisible ||
+                _presenter.ActualWidth <= 0 || ContainsNativeWindow(_presenter))
+                return false;
+
+            double distance = _presenter.ActualWidth;
+            double offset = animation == ContentControlAnimation.LiveSlideToRight ? -distance : distance;
+            (_presenter, _outgoingPresenter) = (_outgoingPresenter, _presenter);
+            _outgoingPresenter.IsHitTestVisible = false;
+            _outgoingPresenter.RenderTransform = new TranslateTransform();
+            _presenter.RenderTransform = new TranslateTransform(offset, 0);
+            _presenter.Opacity = 0;
+            _presenter.Visibility = Visibility.Visible;
+            return true;
+        }
+
+        /// <summary>
+        /// Starts both clocks after the incoming content's initial layout pass.
+        /// Live bindings may continue to invalidate arrangement during activation.
+        /// </summary>
+        private void ScheduleLiveSlide(int version, Duration duration)
+        {
+            _pendingLiveStart = Dispatcher.BeginInvoke(new Action(() =>
+            {
+                _pendingLiveStart = null;
+                if (version != _transitionVersion)
+                    return;
+
+                if (!IsLoaded || !IsVisible || !AreAnimationsEnabled || ContainsNativeWindow(_presenter))
+                {
+#if DEBUG
+                    PerformanceTelemetry.Record("ui.tabs.live.skipped.activation", 0);
+#endif
+                    StopTransition();
+                    return;
+                }
+
+                BeginLiveSlide(version, duration);
+            }), DispatcherPriority.Loaded);
+        }
+
+        /// <summary>
+        /// Starts both render transforms in the same dispatcher operation.
+        /// Base values retain their final positions when the clocks stop.
+        /// </summary>
+        private void BeginLiveSlide(int version, Duration duration)
+        {
+            var incoming = (TranslateTransform)_presenter.RenderTransform;
+            var outgoing = (TranslateTransform)_outgoingPresenter.RenderTransform;
+            double offset = incoming.X;
+            var easing = new SineEase { EasingMode = EasingMode.EaseInOut };
+            var motion = Motion(offset, 0, duration, easing, version);
+            var fadeDuration = new Duration(TimeSpan.FromMilliseconds(Math.Min(350, duration.TimeSpan.TotalMilliseconds)));
+
+            _presenter.Opacity = 1;
+            _outgoingPresenter.Opacity = 0;
+            _presenter.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, fadeDuration) { FillBehavior = FillBehavior.Stop });
+            _outgoingPresenter.BeginAnimation(OpacityProperty, new DoubleAnimation(1, 0, fadeDuration) { FillBehavior = FillBehavior.Stop });
+
+            incoming.X = 0;
+            outgoing.X = -offset;
+            outgoing.BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(0, -offset, duration)
+            {
+                EasingFunction = easing,
+                FillBehavior = FillBehavior.Stop
+            }, HandoffBehavior.SnapshotAndReplace);
+            incoming.BeginAnimation(TranslateTransform.XProperty, motion, HandoffBehavior.SnapshotAndReplace);
+#if DEBUG
+            PerformanceTelemetry.Record("ui.tabs.live.started", 0);
+#endif
+        }
+
         private static bool IsSlide(ContentControlAnimation animation)
         {
             return animation == ContentControlAnimation.SlideToLeft ||
@@ -207,7 +345,7 @@ namespace Lexplosion.UI.WPF.Controls
             if (version != _transitionVersion || !IsLoaded || _presenter == null)
                 return;
 
-            if (!AnimationPreferences.Enabled || ContainsNativeWindow(_presenter))
+            if (!AreAnimationsEnabled || ContainsNativeWindow(_presenter))
             {
                 StopTransition();
                 return;
@@ -249,6 +387,21 @@ namespace Lexplosion.UI.WPF.Controls
         private void StopTransition()
         {
             ++_transitionVersion;
+            _pendingLiveStart?.Abort();
+            _pendingLiveStart = null;
+
+            if (_outgoingPresenter != null)
+            {
+                if (_outgoingPresenter.RenderTransform is TranslateTransform outgoingTransform)
+                    outgoingTransform.BeginAnimation(TranslateTransform.XProperty, null);
+
+                _outgoingPresenter.Visibility = Visibility.Collapsed;
+                _outgoingPresenter.BeginAnimation(OpacityProperty, null);
+                _outgoingPresenter.Opacity = 1;
+                _outgoingPresenter.Content = null;
+                _outgoingPresenter.RenderTransform = null;
+                _outgoingPresenter.IsHitTestVisible = true;
+            }
 
             if (_presenter != null)
             {
@@ -278,6 +431,7 @@ namespace Lexplosion.UI.WPF.Controls
                 _paintArea.Fill = null;
             }
 
+            ClearValue(AreScrollBarsSuppressedProperty);
             SetValue(IsTransitioningPropertyKey, false);
         }
 

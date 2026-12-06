@@ -67,8 +67,9 @@ namespace Lexplosion.Tests
             Assert.That(firstPresenter.Content, Is.SameAs(first));
         }
 
-        [Test]
-        public void RapidSelectionFinishesCurrentTransitionAndPublishesLatestTab()
+        [TestCase(ContentControlAnimation.SlideToLeft)]
+        [TestCase(ContentControlAnimation.LiveSlideToLeft)]
+        public void RapidSelectionPublishesLatestTab(ContentControlAnimation animation)
         {
             if (!AnimationPreferences.Enabled)
                 Assert.Ignore("Animations are disabled by the current environment.");
@@ -79,13 +80,19 @@ namespace Lexplosion.Tests
 
             var presenterGrid = new FrameworkElementFactory(typeof(Grid));
             presenterGrid.AppendChild(new FrameworkElementFactory(typeof(ContentPresenter), "PART_FirstContent"));
+            var secondPresenter = new FrameworkElementFactory(typeof(ContentPresenter), "PART_SecondContent");
+            secondPresenter.SetValue(UIElement.VisibilityProperty, Visibility.Collapsed);
+            presenterGrid.AppendChild(secondPresenter);
             var snapshot = new FrameworkElementFactory(typeof(Rectangle), "PART_PaintArea");
             snapshot.SetValue(UIElement.VisibilityProperty, Visibility.Collapsed);
             presenterGrid.AppendChild(snapshot);
 
             var animatedHost = new FrameworkElementFactory(typeof(AnimatedContentControl), "PART_AnimatedContent");
             animatedHost.SetValue(Control.TemplateProperty, new ControlTemplate(typeof(AnimatedContentControl)) { VisualTree = presenterGrid });
-            animatedHost.SetValue(AnimatedContentControl.AnimationTypeProperty, ContentControlAnimation.SlideToLeft);
+            animatedHost.SetBinding(AnimatedContentControl.AnimationTypeProperty, new Binding(nameof(UIUnderlineTabControl.EffectiveContentAnimation))
+            {
+                RelativeSource = new RelativeSource(RelativeSourceMode.TemplatedParent)
+            });
             animatedHost.SetValue(AnimatedContentControl.TransitionDurationProperty, new Duration(TimeSpan.FromMilliseconds(550)));
             animatedHost.SetBinding(ContentControl.ContentProperty, new Binding(nameof(UIUnderlineTabControl.DisplayedContent))
             {
@@ -94,6 +101,7 @@ namespace Lexplosion.Tests
 
             var tabs = new UIUnderlineTabControl
             {
+                ContentAnimation = animation,
                 Template = new ControlTemplate(typeof(UIUnderlineTabControl)) { VisualTree = animatedHost }
             };
 
@@ -126,6 +134,14 @@ namespace Lexplosion.Tests
                 Assert.That(tabs.SelectedContent, Is.SameAs(first));
                 Assert.That(tabs.DisplayedContent, Is.SameAs(second));
                 Assert.That(host.IsTransitioning, Is.True);
+
+                if (animation == ContentControlAnimation.LiveSlideToLeft)
+                {
+                    // Drain the selection publication before the next render;
+                    // it must not wait for the previous animation to complete.
+                    tabs.Dispatcher.Invoke(new Action(() => { }), DispatcherPriority.Render);
+                    Assert.That(tabs.DisplayedContent, Is.SameAs(first));
+                }
 
                 WaitUntil(() => ReferenceEquals(tabs.DisplayedContent, first) && !host.IsTransitioning);
                 Assert.That(published, Is.EqualTo(new[] { second, first }));
@@ -166,6 +182,21 @@ namespace Lexplosion.Tests
             }
 
             Assert.That(predicate(), Is.True, "The requested tab transition did not complete.");
+        }
+
+        [Test]
+        public void LiveSlideDirectionFollowsTabOrder()
+        {
+            var tabs = new UIUnderlineTabControl { ContentAnimation = ContentControlAnimation.LiveSlideToLeft };
+            tabs.Items.Add(new TabItem { Content = new object() });
+            tabs.Items.Add(new TabItem { Content = new object() });
+
+            tabs.SelectedIndex = 0;
+            tabs.SelectedIndex = 1;
+            Assert.That(tabs.EffectiveContentAnimation, Is.EqualTo(ContentControlAnimation.LiveSlideToLeft));
+
+            tabs.SelectedIndex = 0;
+            Assert.That(tabs.EffectiveContentAnimation, Is.EqualTo(ContentControlAnimation.LiveSlideToRight));
         }
 
         [Test]
