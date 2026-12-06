@@ -184,12 +184,31 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.MainContent.InstanceProfile.Settings
         /// </summary>
         public string JVMArgs
         {
-            get => InstanceSettings.JVMArgs; set 
+            get => _instanceSettingsCopy.JVMArgs ?? GlobalData.GeneralSettings.JVMArgs; set 
             {
                 InstanceSettings.JVMArgs = value;
                 _instanceSettingsCopy.JVMArgs = value;
                 _instanceModel.Settings = _instanceSettingsCopy;
+                OnPropertyChanged();
             }
+        }
+
+        public void OpenJvmArgsEditor()
+        {
+            var initialArgs = JVMArgs;
+            _instanceModel.OpenJvmArgsEditor(initialArgs, result =>
+            {
+                if (result != initialArgs)
+                    JVMArgs = result;
+            });
+        }
+
+        public void ResetJvmArgs()
+        {
+            _instanceSettingsCopy.JVMArgs = null;
+            InstanceSettings.JVMArgs = GlobalData.GeneralSettings.JVMArgs;
+            _instanceModel.Settings = _instanceSettingsCopy;
+            OnPropertyChanged(nameof(JVMArgs));
         }
 
 

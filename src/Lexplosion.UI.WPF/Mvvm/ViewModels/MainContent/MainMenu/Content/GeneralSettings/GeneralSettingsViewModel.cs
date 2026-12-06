@@ -69,7 +69,7 @@ namespace Lexplosion.UI.WPF.Mvvm.ViewModels.MainContent.MainMenu
         {
             get => RelayCommand.GetCommand(ref _openJvmArgsEditorCommand, obj =>
             {
-                var editorVm = new JvmArgsEditorViewModel(Model.JVMArgs, result => Model.JVMArgs = result);
+                var editorVm = new JvmArgsEditorViewModel(Model.JVMArgs, result => Model.JVMArgs = result, _appCore.MessageService);
                 _appCore.ModalNavigationStore.Open(editorVm);
             });
         }

@@ -490,13 +490,24 @@
                         </StackPanel>
 
                         <!--  Content  -->
-                        <controls:AdvancedTextBox
-                            Grid.Column="1"
-                            Width="300"
-                            Height="32"
-                            Margin="16,0,0,0"
-                            HorizontalAlignment="Right"
-                            Text="{Binding Model.JVMArgs, UpdateSourceTrigger=PropertyChanged}" />
+                        <StackPanel Grid.Column="1" Margin="16,0,0,0" HorizontalAlignment="Right" Orientation="Horizontal">
+                            <Button
+                                Command="{Binding ResetJvmArgsCommand}"
+                                Content="Reload"
+                                FontSize="16"
+                                Foreground="{DynamicResource ActivitySolidColorBrush}"
+                                Style="{StaticResource x32IconButtonActivityColor}"
+                                ToolTip="{DynamicResource Default}" />
+                            <Button
+                                Margin="8,0,0,0"
+                                Command="{Binding OpenJvmArgsEditorCommand}"
+                                Content="Edit"
+                                FontSize="16"
+                                Foreground="{DynamicResource ActivitySolidColorBrush}"
+                                Style="{StaticResource x32IconButtonActivityColor}"
+                                ToolTip="{DynamicResource JVMArgsEditor}"
+                                AutomationProperties.Name="{DynamicResource JVMArgsEditor}" />
+                        </StackPanel>
                     </Grid>
                 </Border>
             </StackPanel>

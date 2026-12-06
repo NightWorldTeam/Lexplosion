@@ -1,4 +1,5 @@
 using Lexplosion.UI.WPF.Core.ViewModel;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.RegularExpressions;
@@ -33,6 +34,8 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.Modal
         {
         }
 
+        internal string Separator { get; set; }
+
         public JvmArgEntry(string key, string value)
         {
             Key = key;
@@ -42,17 +45,24 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.Modal
 
     public sealed class JvmArgsEditorModel
     {
-        private static readonly Regex SplitArgsRegex = new(
-            @"[\""'].+?[\""']|[^\s]+", RegexOptions.Compiled);
 
-        private static readonly Regex XFlagRegex = new(
-            @"^(-X\w+?)(\d+[gGmMkKbB]?)$", RegexOptions.Compiled);
+        private static readonly Regex XFlagRegex = new(@"^(-X(?:mx|ms|mn|ss))(\d+[kKmMgGtT]?)$", RegexOptions.Compiled);
 
-        private static readonly Regex XEqRegex = new(
-            @"^(-X\w+)=(.+)$", RegexOptions.Compiled);
-
-        private static readonly Regex GenericEqRegex = new(
-            @"^(-[\w:]+)=(.+)$", RegexOptions.Compiled);
+        private static readonly HashSet<string> OptionsWithOperand = new(StringComparer.Ordinal)
+        {
+            "--add-opens",
+            "--add-exports",
+            "--add-reads",
+            "--add-modules",
+            "--limit-modules",
+            "--module-path",
+            "--upgrade-module-path",
+            "--patch-module",
+            "--class-path",
+            "-cp",
+            "-classpath",
+            "-p",
+        };
 
         public List<JvmArgEntry> Parse(string args)
         {
@@ -62,126 +72,167 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.Modal
             var tokens = SplitArgs(args);
             var entries = new List<JvmArgEntry>();
 
-            foreach (var token in tokens)
+            for (var i = 0; i < tokens.Count; i++)
             {
-                var entry = ParseToken(token);
-                if (entry != null)
-                    entries.Add(entry);
+                var token = tokens[i];
+
+                if (OptionsWithOperand.Contains(token) && i + 1 < tokens.Count && !tokens[i + 1].StartsWith("-", StringComparison.Ordinal))
+                {
+                    entries.Add(new JvmArgEntry(token, tokens[++i]) { Separator = " " });
+                    continue;
+                }
+
+                entries.Add(ParseToken(token));
             }
 
             return entries;
         }
 
+        /// <summary>
+        /// Splits the command line without discarding quotes or escaped quotes.
+        /// </summary>
         private List<string> SplitArgs(string args)
         {
             var result = new List<string>();
-            var matches = SplitArgsRegex.Matches(args);
+            var start = 0;
+            var quoted = false;
+            var backslashes = 0;
 
-            foreach (Match match in matches)
-                result.Add(match.Value);
+            for (var i = 0; i < args.Length; i++)
+            {
+                var character = args[i];
+
+                if (character == '"'
+                    && backslashes % 2 == 0)
+                {
+                    quoted = !quoted;
+                }
+
+                if (!quoted && char.IsWhiteSpace(character))
+                {
+                    if (i > start)
+                        result.Add(args.Substring(start, i - start));
+
+                    start = i + 1;
+                }
+
+                backslashes = character == '\\' ? backslashes + 1 : 0;
+            }
+
+            if (start < args.Length)
+                result.Add(args.Substring(start));
 
             return result;
         }
 
         private JvmArgEntry ParseToken(string token)
         {
-            token = token.Trim().Trim('"', '\'');
+            var equalsIndex = token.IndexOf('=');
 
-            if (string.IsNullOrEmpty(token))
-                return null;
+            if (token.StartsWith("-", StringComparison.Ordinal) && equalsIndex > 0 && token.IndexOf('"', 0, equalsIndex) < 0)
+                return new JvmArgEntry(token.Substring(0, equalsIndex), token.Substring(equalsIndex + 1)) { Separator = "=" };
 
-            if (token.StartsWith("-D"))
+            var match = XFlagRegex.Match(token);
+
+            if (match.Success)
+                return new JvmArgEntry(match.Groups[1].Value, match.Groups[2].Value) { Separator = string.Empty };
+
+            return new JvmArgEntry(token, string.Empty);
+        }
+
+        /// <summary>
+        /// Preserves explicit separators and quotes when serializing edited arguments.
+        /// </summary>
+        private static string BuildEntry(JvmArgEntry entry)
+        {
+            var key = entry.Key ?? string.Empty;
+            var value = entry.Value ?? string.Empty;
+
+            if (entry.Separator == "=" && value.Length == 0)
+                return key + "=";
+
+            if (value.Length == 0)
+                return key;
+
+            var separator = entry.Separator;
+
+            if (separator == null)
             {
-                if (token.Contains('='))
-                {
-                    var eqIndex = token.IndexOf('=');
-                    var key = token.Substring(0, eqIndex);
-                    var value = token.Substring(eqIndex + 1);
-                    return new JvmArgEntry(key, value);
-                }
-                return new JvmArgEntry(token, "");
+                if (OptionsWithOperand.Contains(key))
+                    separator = " ";
+                else
+                    separator = XFlagRegex.IsMatch(key + value) ? string.Empty : "=";
             }
 
-            if (token.StartsWith("-XX:"))
-            {
-                var eqIndex = token.IndexOf('=');
-                if (eqIndex > 0)
-                {
-                    var key = token.Substring(0, eqIndex);
-                    var value = token.Substring(eqIndex + 1);
-                    return new JvmArgEntry(key, value);
-                }
-                return new JvmArgEntry(token, "");
-            }
 
-            if (token.StartsWith("-X"))
-            {
-                var match = XFlagRegex.Match(token);
-                if (match.Success)
-                    return new JvmArgEntry(match.Groups[1].Value, match.Groups[2].Value);
-
-                var eqMatch = XEqRegex.Match(token);
-                if (eqMatch.Success)
-                    return new JvmArgEntry(eqMatch.Groups[1].Value, eqMatch.Groups[2].Value);
-            }
-
-            if (token.StartsWith("-"))
-            {
-                var eqMatch = GenericEqRegex.Match(token);
-                if (eqMatch.Success)
-                    return new JvmArgEntry(eqMatch.Groups[1].Value, eqMatch.Groups[2].Value);
-
-                return new JvmArgEntry(token, "");
-            }
-
-            return new JvmArgEntry(token, "");
+            return key + separator + value;
         }
 
         public string Rebuild(List<JvmArgEntry> entries)
         {
-            if (entries == null || entries.Count == 0)
-                return string.Empty;
+            return entries == null ? string.Empty : string.Join(" ", entries.Select(BuildEntry));
+        }
 
-            var parts = entries.Select(e =>
+        /// <summary>
+        /// Checks command line quoting without restricting JVM-specific options.
+        /// </summary>
+        public bool HasBalancedQuotes(string args)
+        {
+            var quoted = false;
+            var backslashes = 0;
+
+            foreach (var character in args ?? string.Empty)
             {
-                if (string.IsNullOrEmpty(e.Value))
-                    return e.Key;
+                if (character == '"' && backslashes % 2 == 0)
+                    quoted = !quoted;
 
-                if (e.Key.StartsWith("-X") && !string.IsNullOrEmpty(e.Value) && char.IsDigit(e.Value[0]))
-                    return $"{e.Key}{e.Value}";
+                backslashes = character == '\\' ? backslashes + 1 : 0;
+            }
 
-                return $"{e.Key}={e.Value}";
-            });
+            return !quoted;
+        }
 
-            return string.Join(" ", parts);
+        /// <summary>
+        /// Rejects plain text, unmatched quotes and missing operands before importing.
+        /// Unknown JVM switches remain supported.
+        /// </summary>
+        public bool IsArgumentList(string args)
+        {
+            if (string.IsNullOrWhiteSpace(args) || !HasBalancedQuotes(args))
+                return false;
+
+            var tokens = SplitArgs(args);
+
+            for (var i = 0; i < tokens.Count; i++)
+            {
+                var option = tokens[i].Trim('"');
+
+                if (option.Length < 2 || (!option.StartsWith("-", StringComparison.Ordinal) && !option.StartsWith("@", StringComparison.Ordinal)))
+                    return false;
+
+                if (OptionsWithOperand.Contains(option))
+                {
+                    if (++i >= tokens.Count || tokens[i].StartsWith("-", StringComparison.Ordinal))
+                        return false;
+                }
+            }
+
+            return true;
         }
 
         public List<JvmArgEntry> MergeAndDeduplicate(List<JvmArgEntry> existing, string bulkText)
         {
-            var dict = new Dictionary<string, JvmArgEntry>();
+            var result = new List<JvmArgEntry>(existing);
+            var known = new HashSet<string>(existing.Select(BuildEntry), System.StringComparer.Ordinal);
 
-            foreach (var entry in existing)
+            foreach (var entry in Parse(bulkText))
             {
-                var normalizedKey = NormalizeKey(entry.Key);
-                if (!dict.ContainsKey(normalizedKey))
-                    dict[normalizedKey] = entry;
+                if (known.Add(BuildEntry(entry)))
+                    result.Add(entry);
             }
 
-            var newEntries = Parse(bulkText);
-
-            foreach (var entry in newEntries)
-            {
-                var normalizedKey = NormalizeKey(entry.Key);
-                if (!dict.ContainsKey(normalizedKey))
-                    dict[normalizedKey] = entry;
-            }
-
-            return dict.Values.ToList();
+            return result;
         }
 
-        private string NormalizeKey(string key)
-        {
-            return key?.Trim().ToLowerInvariant() ?? string.Empty;
-        }
     }
 }
