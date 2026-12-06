@@ -206,6 +206,7 @@
                         <Grid.RowDefinitions>
                             <RowDefinition Height="*" />
                             <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
                         </Grid.RowDefinitions>
                         <controls:SkinPreview x:Name="Preview" Margin="8" Texture="{Binding PreviewTexture}" IsSlim="{Binding IsSlim}" />
                         <Border Grid.Row="1" Padding="6" BorderBrush="{DynamicResource SeparateSolidColorBrush}" BorderThickness="0,1,0,0">
@@ -245,6 +246,27 @@
                                     Style="{StaticResource TransparentAdvancedButton}" />
                             </Grid>
                         </Border>
+                        <StackPanel Grid.Row="2" Margin="8,2,8,8">
+                            <TextBlock Margin="0,0,0,6" HorizontalAlignment="Center"
+                                Foreground="{DynamicResource ActivitySolidColorBrush}" Text="{DynamicResource SkinInstalled}"
+                                Visibility="{Binding IsPreviewInstalled, Converter={StaticResource SkinVisibility}}" />
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <Button Height="32" Command="{Binding ApplySkinCommand}" Content="{DynamicResource SkinApply}"
+                                    ToolTip="{DynamicResource SkinApplyHint}" ToolTipService.ShowOnDisabled="True"
+                                    Visibility="{Binding IsSkinsTab, Converter={StaticResource SkinVisibility}}" />
+                                <Button Height="32" Command="{Binding ApplyCapeCommand}" Content="{DynamicResource SkinApplyCape}"
+                                    Visibility="{Binding IsCapesTab, Converter={StaticResource SkinVisibility}}" />
+                                <Button Grid.Column="1" Margin="6,0,0,0" Padding="10,0" Height="32" Command="{Binding ShowCurrentSkinCommand}"
+                                    Content="{DynamicResource SkinCurrent}" Style="{StaticResource GhostButton}" />
+                            </Grid>
+                            <TextBlock Margin="0,6,0,0" TextWrapping="Wrap" Text="{DynamicResource SkinApplyUnavailable}"
+                                Foreground="{DynamicResource SecondaryForegroundSolidColorBrush}"
+                                Visibility="{Binding IsApplyUnavailable, Converter={StaticResource SkinVisibility}}" />
+                        </StackPanel>
                     </Grid>
                 </Border>
 
@@ -261,7 +283,7 @@
                         <TabItem Header="SkinCapes" Style="{StaticResource UITabItem}" />
                     </controls:UIUnderlineTabControl>
 
-                    <Grid Grid.Row="1" Margin="0,8" Visibility="{Binding IsLocalTab, Converter={StaticResource SkinVisibility}}">
+                    <Grid Grid.Row="1" Margin="0,8" Visibility="{Binding IsSkinsTab, Converter={StaticResource SkinVisibility}}">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="Auto" />
@@ -270,16 +292,27 @@
                         </Grid.ColumnDefinitions>
                         <controls:SearchBox Height="32" Style="{StaticResource sm-searchbox-default}"
                             Placeholder="{DynamicResource SkinSearch}" Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}" />
-                        <Button Grid.Column="1" Margin="8,0,0,0" Command="{Binding ImportCommand}" Content="FileUpload"
+                        <Button Grid.Column="1" Margin="8,0,0,0" Visibility="{Binding IsLocalTab, Converter={StaticResource SkinVisibility}}" Command="{Binding ImportCommand}" Content="FileUpload"
                             Style="{StaticResource x32IconButtonActivityColor}" ToolTip="{DynamicResource SkinImport}" AutomationProperties.Name="{DynamicResource SkinImport}" />
-                        <Button Grid.Column="2" Margin="8,0,0,0" Command="{Binding OpenFolderCommand}" Content="Folder"
+                        <Button Grid.Column="2" Margin="8,0,0,0" Visibility="{Binding IsLocalTab, Converter={StaticResource SkinVisibility}}" Command="{Binding OpenFolderCommand}" Content="Folder"
                             Style="{StaticResource x32IconButtonActivityColor}" ToolTip="{DynamicResource SkinFolder}" AutomationProperties.Name="{DynamicResource SkinFolder}" />
-                        <Button Grid.Column="3" Margin="8,0,0,0" Command="{Binding RefreshCommand}" Content="Reload"
+                        <Button Grid.Column="3" Margin="8,0,0,0" Visibility="{Binding IsLocalTab, Converter={StaticResource SkinVisibility}}" Command="{Binding RefreshCommand}" Content="Reload"
                             Style="{StaticResource x32IconButtonActivityColor}" ToolTip="{DynamicResource SkinRefresh}" AutomationProperties.Name="{DynamicResource SkinRefresh}" />
                     </Grid>
 
-                    <Grid Grid.Row="2" Visibility="{Binding IsLocalTab, Converter={StaticResource SkinVisibility}}">
-                        <ListBox Margin="0,0,-10,0" Padding="0" ItemsSource="{Binding Skins}" SelectedItem="{Binding SelectedSkin, Mode=TwoWay}"
+                    <Grid Grid.Row="2" Visibility="{Binding IsSkinsTab, Converter={StaticResource SkinVisibility}}">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
+                        <Border Margin="0,0,0,10" Padding="10,8" CornerRadius="6" Background="{DynamicResource SecondarySolidColorBrush}"
+                            Visibility="{Binding IsCatalogTab, Converter={StaticResource SkinVisibility}}">
+                            <StackPanel>
+                                <TextBlock FontWeight="Medium" Text="{DynamicResource SkinBuiltInCatalog}" Foreground="{DynamicResource PrimaryForegroundSolidColorBrush}" />
+                                <TextBlock Margin="0,4,0,0" TextWrapping="Wrap" Text="{DynamicResource SkinCatalogHint}" Foreground="{DynamicResource SecondaryForegroundSolidColorBrush}" />
+                            </StackPanel>
+                        </Border>
+                        <ListBox Grid.Row="1" Margin="0,0,-10,0" Padding="0" ItemsSource="{Binding DisplayedSkins}" SelectedItem="{Binding SelectedSkin, Mode=TwoWay}"
                             Background="Transparent" BorderThickness="0" ItemContainerStyle="{StaticResource SkinCard}"
                             ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Visible"
                             ScrollViewer.CanContentScroll="True" VirtualizingPanel.IsVirtualizing="True"
@@ -317,20 +350,32 @@
                             <ListBox.ItemTemplate>
                                 <DataTemplate>
                                     <StackPanel>
-                                        <controls:SkinThumbnail Skin="{Binding}" Height="{Binding ActualWidth, RelativeSource={RelativeSource AncestorType=ListBoxItem}, Converter={StaticResource SkinCardSizeConverter}, ConverterParameter=Preview}" />
+                                        <Grid>
+                                            <controls:SkinThumbnail Skin="{Binding}" Height="{Binding ActualWidth, RelativeSource={RelativeSource AncestorType=ListBoxItem}, Converter={StaticResource SkinCardSizeConverter}, ConverterParameter=Preview}" />
+                                            <Border HorizontalAlignment="Right" VerticalAlignment="Top" CornerRadius="4" Padding="6,3"
+                                                Background="{DynamicResource ActivitySolidColorBrush}" ToolTip="{DynamicResource SkinInstalled}"
+                                                Visibility="{Binding IsInstalled, Converter={StaticResource SkinVisibility}}">
+                                                <Path Data="M2,7 L6,11 L14,2" Stroke="{DynamicResource BrandColorForegroundSolidColorBrush}" StrokeThickness="2"
+                                                    StrokeStartLineCap="Round" StrokeEndLineCap="Round" Width="12" Height="10" Stretch="Uniform" />
+                                            </Border>
+                                        </Grid>
                                         <TextBlock Margin="0,8,0,0" HorizontalAlignment="Center" Text="{Binding Name}" ToolTip="{Binding Name}" TextTrimming="CharacterEllipsis"
                                             Foreground="{DynamicResource PrimaryForegroundSolidColorBrush}" />
                                     </StackPanel>
                                 </DataTemplate>
                             </ListBox.ItemTemplate>
                         </ListBox>
-                        <TextBlock HorizontalAlignment="Center" VerticalAlignment="Center" TextWrapping="Wrap" Margin="16"
-                            Foreground="{DynamicResource SecondaryForegroundSolidColorBrush}" Text="{DynamicResource SkinEmpty}">
+                        <TextBlock Grid.Row="1" HorizontalAlignment="Center" VerticalAlignment="Center" TextWrapping="Wrap" Margin="16"
+                            Foreground="{DynamicResource SecondaryForegroundSolidColorBrush}">
                             <TextBlock.Style>
                                 <Style TargetType="TextBlock">
                                     <Setter Property="Visibility" Value="Collapsed" />
+                                    <Setter Property="Text" Value="{DynamicResource SkinEmpty}" />
                                     <Style.Triggers>
-                                        <DataTrigger Binding="{Binding Skins.IsEmpty}" Value="True">
+                                        <DataTrigger Binding="{Binding IsCatalogTab}" Value="True">
+                                            <Setter Property="Text" Value="{DynamicResource SkinCatalogEmpty}" />
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding DisplayedSkins.IsEmpty}" Value="True">
                                             <Setter Property="Visibility" Value="Visible" />
                                         </DataTrigger>
                                     </Style.Triggers>
@@ -338,19 +383,78 @@
                             </TextBlock.Style>
                         </TextBlock>
                     </Grid>
-                    <TextBlock Grid.Row="2" HorizontalAlignment="Center" VerticalAlignment="Center" TextWrapping="Wrap" Margin="16"
-                        Foreground="{DynamicResource SecondaryForegroundSolidColorBrush}" Text="{DynamicResource SkinOnlineUnavailable}">
-                        <TextBlock.Style>
-                            <Style TargetType="TextBlock">
-                                <Setter Property="Visibility" Value="Visible" />
-                                <Style.Triggers>
-                                    <DataTrigger Binding="{Binding IsLocalTab}" Value="True">
-                                        <Setter Property="Visibility" Value="Collapsed" />
-                                    </DataTrigger>
-                                </Style.Triggers>
-                            </Style>
-                        </TextBlock.Style>
-                    </TextBlock>
+                    <Grid Grid.Row="1" Grid.RowSpan="2" Margin="0,8,0,0" Visibility="{Binding IsCapesTab, Converter={StaticResource SkinVisibility}}">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
+                        <TextBlock Margin="0,0,0,10" TextWrapping="Wrap" Foreground="{DynamicResource SecondaryForegroundSolidColorBrush}" Text="{DynamicResource SkinCapesHint}" />
+                        <ListBox Grid.Row="1" ItemsSource="{Binding Capes}" SelectedItem="{Binding SelectedCape, Mode=TwoWay}"
+                            Background="Transparent" BorderThickness="0" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                            VirtualizingPanel.IsVirtualizing="True">
+                            <ListBox.ItemContainerStyle>
+                                <Style TargetType="ListBoxItem">
+                                    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                                    <Setter Property="Margin" Value="0,0,0,8" />
+                                    <Setter Property="Template">
+                                        <Setter.Value>
+                                            <ControlTemplate TargetType="ListBoxItem">
+                                                <Border x:Name="CapeCard" Padding="12" CornerRadius="6" BorderThickness="1"
+                                                    BorderBrush="{DynamicResource SeparateSolidColorBrush}" Background="{DynamicResource SecondarySolidColorBrush}">
+                                                    <ContentPresenter />
+                                                </Border>
+                                                <ControlTemplate.Triggers>
+                                                    <Trigger Property="IsSelected" Value="True">
+                                                        <Setter TargetName="CapeCard" Property="BorderBrush" Value="{DynamicResource ActivitySolidColorBrush}" />
+                                                    </Trigger>
+                                                    <Trigger Property="IsMouseOver" Value="True">
+                                                        <Setter TargetName="CapeCard" Property="Opacity" Value="0.9" />
+                                                    </Trigger>
+                                                </ControlTemplate.Triggers>
+                                            </ControlTemplate>
+                                        </Setter.Value>
+                                    </Setter>
+                                </Style>
+                            </ListBox.ItemContainerStyle>
+                            <ListBox.ItemTemplate>
+                                <DataTemplate>
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="72" />
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <Border Width="60" Height="78" HorizontalAlignment="Left" CornerRadius="5" Background="{DynamicResource PrimarySolidColorBrush}">
+                                            <Path Width="30" Height="44" Stretch="Uniform" Data="M6,2 H18 L22,30 L12,27 L2,30 Z"
+                                                StrokeThickness="1.5" Stroke="{DynamicResource SecondaryForegroundSolidColorBrush}" />
+                                        </Border>
+                                        <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                            <TextBlock FontWeight="Medium" Text="{Binding Name}" Foreground="{DynamicResource PrimaryForegroundSolidColorBrush}" />
+                                            <TextBlock Margin="0,5,0,0" Text="{DynamicResource SkinCapeMock}" Foreground="{DynamicResource SecondaryForegroundSolidColorBrush}"
+                                                Visibility="{Binding IsMock, Converter={StaticResource SkinVisibility}}" />
+                                        </StackPanel>
+                                        <TextBlock Grid.Column="2" VerticalAlignment="Center" Text="{DynamicResource SkinInstalled}" Foreground="{DynamicResource ActivitySolidColorBrush}"
+                                            Visibility="{Binding IsActive, Converter={StaticResource SkinVisibility}}" />
+                                    </Grid>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                        <StackPanel Grid.Row="1" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="20">
+                            <StackPanel.Style>
+                                <Style TargetType="StackPanel">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding HasCapes}" Value="False">
+                                            <Setter Property="Visibility" Value="Visible" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </StackPanel.Style>
+                            <Path Width="36" Height="50" Margin="0,0,0,12" Stretch="Uniform" Data="M6,2 H18 L22,30 L12,27 L2,30 Z"
+                                Stroke="{DynamicResource SecondaryForegroundSolidColorBrush}" StrokeThickness="1.5" />
+                            <TextBlock Text="{DynamicResource SkinNoCapes}" TextAlignment="Center" TextWrapping="Wrap" Foreground="{DynamicResource SecondaryForegroundSolidColorBrush}" />
+                        </StackPanel>
+                    </Grid>
                 </Grid>
             </Grid>
 

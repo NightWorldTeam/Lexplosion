@@ -627,4 +627,19 @@
     <s:String x:Key="SidebarAccountSettings">账户设置</s:String>
     <s:String x:Key="SidebarSwitchAccount">切换账户</s:String>
     <s:String x:Key="SkinNightWorldMock">NightWorld：模拟数据，尚未连接服务器。</s:String>
+    <s:String x:Key="SkinInstalled">已安装</s:String>
+    <s:String x:Key="SkinCurrent">当前</s:String>
+    <s:String x:Key="SkinApply">应用皮肤</s:String>
+    <s:String x:Key="SkinApplyCape">应用披风</s:String>
+    <s:String x:Key="SkinApplyHint">将选定的皮肤和模型应用于选定账户。</s:String>
+    <s:String x:Key="SkinApplyUnavailable">此账户类型尚不支持更换皮肤。</s:String>
+    <s:String x:Key="SkinBuiltInCatalog">内置收藏</s:String>
+    <s:String x:Key="SkinCatalogHint">预览默认皮肤。在线目录尚未连接。</s:String>
+    <s:String x:Key="SkinCapesHint">为此账户选择可用的披风。</s:String>
+    <s:String x:Key="SkinCapeMock">测试披风 · 纹理不可用</s:String>
+    <s:String x:Key="SkinNoCapes">没有可用披风或提供商尚未连接。</s:String>
+    <s:String x:Key="SkinApplied">更改已应用。</s:String>
+    <s:String x:Key="SkinApplySimulated">测试操作完成。账户未更改。</s:String>
+    <s:String x:Key="SkinApplyFailed">无法应用更改。</s:String>
+    <s:String x:Key="SkinCatalogEmpty">未找到匹配的皮肤。</s:String>
 </ResourceDictionary>

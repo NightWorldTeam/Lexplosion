@@ -38,6 +38,17 @@ public sealed class NightWorldSkinTests
     }
 
     [Test]
+    public async Task UnsupportedAccountDoesNotReportSuccessfulApplication()
+    {
+        var manager = new Lexplosion.Logic.Management.SkinsManager(null);
+
+        Assert.That(manager.CanSetSkin(null), Is.False);
+        Assert.That(await manager.SetSkinAsync(null, null), Is.EqualTo(SkinOperationResult.Unsupported));
+        Assert.That(await manager.GetCapesAsync(null), Is.Empty);
+        Assert.That(await manager.SetCapeAsync(null, "mock-cape"), Is.EqualTo(SkinOperationResult.Unsupported));
+    }
+
+    [Test]
     public void MockHonorsCancellation()
     {
         var api = new NightWorldApi(null);

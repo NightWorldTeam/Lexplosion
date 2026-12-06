@@ -1,3 +1,5 @@
+using System;
+using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Lexplosion.Logic.DTO;
@@ -24,5 +26,40 @@ public sealed class SkinsManager(IAuthServicesContainer services)
             default:
                 return Task.FromResult<SkinData>(null);
         }
+    }
+
+    /// <summary>
+    /// Only NightWorld's explicitly simulated write is connected at present.
+    /// </summary>
+    public bool CanSetSkin(Account account)
+    {
+        return account?.AccountType == AccountType.NightWorld;
+    }
+
+    public Task<SkinOperationResult> SetSkinAsync(Account account, SkinData skin, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (!CanSetSkin(account))
+            return Task.FromResult(SkinOperationResult.Unsupported);
+
+        return services.NwApi.SetSkinAsync(account.UUID, account.SessionToken, skin, cancellationToken);
+    }
+
+    public Task<IReadOnlyList<CapeData>> GetCapesAsync(Account account, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (account?.AccountType == AccountType.NightWorld)
+            return services.NwApi.GetCapesAsync(account.UUID, account.SessionToken, cancellationToken);
+
+        return Task.FromResult<IReadOnlyList<CapeData>>(Array.Empty<CapeData>());
+    }
+
+    public Task<SkinOperationResult> SetCapeAsync(Account account, string capeId, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (account?.AccountType != AccountType.NightWorld)
+            return Task.FromResult(SkinOperationResult.Unsupported);
+
+        return services.NwApi.SetCapeAsync(account.UUID, account.SessionToken, capeId, cancellationToken);
     }
 }

@@ -978,4 +978,19 @@
     <s:String x:Key="SidebarAccountSettings">Налаштування акаунта</s:String>
     <s:String x:Key="SidebarSwitchAccount">Зміна акаунта</s:String>
     <s:String x:Key="SkinNightWorldMock">NightWorld: тестові дані, сервер не підключено.</s:String>
+    <s:String x:Key="SkinInstalled">Встановлено</s:String>
+    <s:String x:Key="SkinCurrent">Поточний</s:String>
+    <s:String x:Key="SkinApply">Застосувати скін</s:String>
+    <s:String x:Key="SkinApplyCape">Застосувати плащ</s:String>
+    <s:String x:Key="SkinApplyHint">Застосувати вибраний скін і модель до облікового запису.</s:String>
+    <s:String x:Key="SkinApplyUnavailable">Встановлення скінів для цього типу облікового запису ще не підключено.</s:String>
+    <s:String x:Key="SkinBuiltInCatalog">Вбудована колекція</s:String>
+    <s:String x:Key="SkinCatalogHint">Перегляд стандартних скінів. Онлайн-каталог ще не підключено.</s:String>
+    <s:String x:Key="SkinCapesHint">Виберіть доступний плащ для цього облікового запису.</s:String>
+    <s:String x:Key="SkinCapeMock">Тестовий плащ · текстура недоступна</s:String>
+    <s:String x:Key="SkinNoCapes">Немає доступних плащів або постачальник ще не підключений.</s:String>
+    <s:String x:Key="SkinApplied">Зміни застосовано.</s:String>
+    <s:String x:Key="SkinApplySimulated">Тестову операцію завершено. Обліковий запис не змінено.</s:String>
+    <s:String x:Key="SkinApplyFailed">Не вдалося застосувати зміни.</s:String>
+    <s:String x:Key="SkinCatalogEmpty">Скіни не знайдено.</s:String>
 </ResourceDictionary>

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.IO;
 using System.Linq;
 using System.Windows.Media.Imaging;
@@ -112,13 +113,29 @@ public sealed class LocalSkinStore(string directory)
     }
 }
 
-public sealed class LocalSkin(string path, BitmapSource texture, bool? builtInSlim = null)
+public sealed class LocalSkin(string path, BitmapSource texture, bool? builtInSlim = null) : INotifyPropertyChanged
 {
     public string Path { get; } = path;
     public string Name { get; } = System.IO.Path.GetFileNameWithoutExtension(path);
     public bool? BuiltInSlim { get; } = builtInSlim;
     public BitmapSource Texture { get; } = texture;
     public bool CanModify => !BuiltInSlim.HasValue;
+
+    public event PropertyChangedEventHandler? PropertyChanged;
+
+    private bool _isInstalled;
+    public bool IsInstalled
+    {
+        get => _isInstalled;
+        set
+        {
+            if (_isInstalled == value)
+                return;
+
+            _isInstalled = value;
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsInstalled)));
+        }
+    }
 
     private WeakReference<BitmapSource>? _thumbnail;
 
