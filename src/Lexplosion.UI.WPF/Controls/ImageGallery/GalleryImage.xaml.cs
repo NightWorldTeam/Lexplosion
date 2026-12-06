@@ -128,8 +128,7 @@ namespace Lexplosion.UI.WPF.Controls
                 if (ReferenceEquals(_request, request))
                 {
                     _request = null;
-                    LoadingPanel.Visibility = Visibility.Collapsed;
-                    Spinner.IsActive = false;
+                    HideLoading();
                 }
 
                 request.Dispose();
@@ -190,9 +189,14 @@ namespace Lexplosion.UI.WPF.Controls
             if (clearImage)
                 PreviewImage.Source = null;
 
+            HideLoading();
+            ErrorText.Visibility = Visibility.Collapsed;
+        }
+
+        private void HideLoading()
+        {
             LoadingPanel.Visibility = Visibility.Collapsed;
             Spinner.IsActive = false;
-            ErrorText.Visibility = Visibility.Collapsed;
         }
     }
 }

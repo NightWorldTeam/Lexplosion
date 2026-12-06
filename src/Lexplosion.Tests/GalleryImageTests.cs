@@ -30,6 +30,17 @@ namespace Lexplosion.Tests
             Assert.That(ReferenceEquals(first, second), Is.EqualTo(cached));
         }
 
+        [TestCase(3840, 2160, 1920, 1080)]
+        [TestCase(1080, 1920, 607, 1080)]
+        [TestCase(640, 480, 640, 480)]
+        public async Task PreviewIsBoundedWithoutUpscaling(int width, int height, int expectedWidth, int maximumHeight)
+        {
+            var image = await GalleryImageLoader.LoadAsync(CreateImage(width, height), 0, CancellationToken.None);
+
+            Assert.That(image.PixelWidth, Is.EqualTo(expectedWidth));
+            Assert.That(image.PixelHeight, Is.LessThanOrEqualTo(maximumHeight));
+        }
+
         [Test]
         public void CancelledRequestDoesNotReturnCachedImage()
         {
@@ -200,9 +211,9 @@ namespace Lexplosion.Tests
             Assert.That(condition(), Is.True, "Image did not load.");
         }
 
-        private static byte[] CreateImage(int width)
+        private static byte[] CreateImage(int width, int height = 1)
         {
-            var bitmap = BitmapSource.Create(width, 1, 96, 96, PixelFormats.Bgra32, null, new byte[width * 4], width * 4);
+            var bitmap = BitmapSource.Create(width, height, 96, 96, PixelFormats.Bgra32, null, new byte[width * height * 4], width * 4);
             var encoder = new PngBitmapEncoder();
             encoder.Frames.Add(BitmapFrame.Create(bitmap));
 

@@ -20,7 +20,9 @@ namespace Lexplosion.UI.WPF.Core.Tools
             Timeout = TimeSpan.FromSeconds(30),
             MaxResponseContentBufferSize = 32 * 1024 * 1024
         };
-        private static readonly SemaphoreSlim _thumbnailSlots = new(4, 4);
+        private const int MaximumPreviewWidth = 1920;
+        private const int MaximumPreviewHeight = 1080;
+        private static readonly SemaphoreSlim _thumbnailSlots = new(2, 2);
         private static readonly SemaphoreSlim _previewSlot = new(1, 1);
         private static readonly ConditionalWeakTable<object, Dictionary<int, BitmapSource>> _thumbnails = new();
 
@@ -32,8 +34,8 @@ namespace Lexplosion.UI.WPF.Core.Tools
         }
 
         /// <summary>
-        /// A zero decode width requests the original image. Other widths
-        /// decode directly to the requested size rather than resizing a full bitmap.
+        /// A zero decode width requests a preview bounded to Full HD without upscaling.
+        /// Other widths decode directly to the requested thumbnail size.
         /// Preview requests do not wait behind queued thumbnail requests.
         /// </summary>
         public static async Task<BitmapSource> LoadAsync(object source, int decodeWidth, CancellationToken cancellationToken)
@@ -118,11 +120,20 @@ namespace Lexplosion.UI.WPF.Core.Tools
         {
             using (var stream = new MemoryStream(bytes, false))
             {
+                var decoder = BitmapDecoder.Create(stream, BitmapCreateOptions.DelayCreation, BitmapCacheOption.None);
+                var frame = decoder.Frames[0];
+                int originalWidth = frame.PixelWidth;
+                int originalHeight = frame.PixelHeight;
+                double scale = width > 0
+                    ? Math.Min(1, (double)width / originalWidth)
+                    : Math.Min(1, Math.Min((double)MaximumPreviewWidth / originalWidth, (double)MaximumPreviewHeight / originalHeight));
+                stream.Position = 0;
+
                 var image = new BitmapImage();
                 image.BeginInit();
                 image.CacheOption = BitmapCacheOption.OnLoad;
-                if (width > 0)
-                    image.DecodePixelWidth = width;
+                if (scale < 1)
+                    image.DecodePixelWidth = Math.Max(1, (int)Math.Floor(originalWidth * scale));
 
                 image.StreamSource = stream;
                 image.EndInit();

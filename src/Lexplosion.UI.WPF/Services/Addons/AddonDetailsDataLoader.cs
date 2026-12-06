@@ -42,7 +42,7 @@ namespace Lexplosion.UI.WPF.Services.Addons
                     modloaders = project.Loaders;
                 }
 
-                images = project.Images?.Select(item => item != null && item.TryGetValue("url", out var image) ? image : null)
+                images = project.Images?.Select(AddonPageData.GetModrinthGalleryImageUrl)
                     ?? Enumerable.Empty<string>();
             }
             else if (addon.Source == ProjectSource.Curseforge)

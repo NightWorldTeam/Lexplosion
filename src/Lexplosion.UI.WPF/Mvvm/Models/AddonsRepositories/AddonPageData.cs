@@ -53,6 +53,21 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.AddonsRepositories
         }
 
         /// <summary>
+        /// Prefers the original Modrinth gallery image over its optimized derivative.
+        /// Falls back to the display URL if the original is missing or invalid.
+        /// </summary>
+        public static string? GetModrinthGalleryImageUrl(IReadOnlyDictionary<string, string>? image)
+        {
+            if (image == null)
+                return null;
+
+            if (image.TryGetValue("raw_url", out var original) && IsGalleryImageUrl(original))
+                return original;
+
+            return image.TryGetValue("url", out var preview) && IsGalleryImageUrl(preview) ? preview : null;
+        }
+
+        /// <summary>
         /// Only HTTPS image URLs without embedded credentials are accepted from addon providers.
         /// </summary>
         private static bool IsGalleryImageUrl(string? value)
