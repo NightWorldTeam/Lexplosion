@@ -28,7 +28,8 @@ public sealed class SkinPreview : Grid
     private readonly AxisAngleRotation3D _pitch = new(new Vector3D(1, 0, 0), 8);
     private readonly OrthographicCamera _camera = new(new Point3D(0, 0, 64), new Vector3D(0, 0, -1), new Vector3D(0, 1, 0), 40);
     private readonly AxisAngleRotation3D[] _limbs = new AxisAngleRotation3D[4];
-    private bool _walking;
+    private int _motion;
+    private bool _showOuterLayer = true;
     private Point _lastPoint;
     private double _zoom = 1;
 
@@ -65,9 +66,10 @@ public sealed class SkinPreview : Grid
         Children.Add(viewport);
         SizeChanged += (sender, args) => UpdateCamera();
         Rebuild();
+        Loaded += (sender, args) => ApplyMotion();
         Unloaded += (sender, args) =>
         {
-            SetWalking(false);
+            StopMotion();
             ReleaseMouseCapture();
         };
         IsVisibleChanged += (sender, args) =>
@@ -155,30 +157,60 @@ public sealed class SkinPreview : Grid
         _limbs[1] = BuildPart(texture, 32, 48, 48, 48, 4 + arm / 2d, 2, arm, 12, 4, 0.25);
         _limbs[2] = BuildPart(texture, 0, 16, 0, 32, -2, -10, 4, 12, 4, 0.25);
         _limbs[3] = BuildPart(texture, 16, 48, 0, 48, 2, -10, 4, 12, 4, 0.25);
-        SetWalking(_walking);
+        ApplyMotion();
     }
 
     /// <summary>
     /// Animates the four limb joints without rebuilding the skin geometry.
     /// </summary>
-    public void SetWalking(bool walking)
+    public void SetMotion(int motion)
     {
-        _walking = walking;
-        for (int i = 0; i < _limbs.Length; i++)
+        _motion = motion;
+        ApplyMotion();
+    }
+
+    public void SetOuterLayerVisible(bool visible)
+    {
+        if (_showOuterLayer == visible)
+            return;
+
+        _showOuterLayer = visible;
+        Rebuild();
+    }
+
+    private void StopMotion()
+    {
+        foreach (var rotation in _limbs)
         {
-            var rotation = _limbs[i];
             if (rotation == null)
                 continue;
 
             rotation.BeginAnimation(AxisAngleRotation3D.AngleProperty, null);
             rotation.Angle = 0;
-            if (!walking)
+        }
+    }
+
+    private void ApplyMotion()
+    {
+        StopMotion();
+        if (!IsLoaded || !IsVisible || _motion == 0)
+            return;
+
+        double amplitude = _motion == 1 ? 4 : _motion == 2 ? 28 : 48;
+        double seconds = _motion == 1 ? 3 : _motion == 2 ? 1 : 0.55;
+        for (int i = 0; i < _limbs.Length; i++)
+        {
+            if (_motion == 1 && i >= 2)
                 continue;
 
-            double angle = i == 0 || i == 3 ? 28 : -28;
+            var rotation = _limbs[i];
+            if (rotation == null)
+                continue;
+
+            double angle = i == 0 || i == 3 ? amplitude : -amplitude;
             var animation = new DoubleAnimationUsingKeyFrames
             {
-                Duration = new Duration(TimeSpan.FromSeconds(1)),
+                Duration = new Duration(TimeSpan.FromSeconds(seconds)),
                 RepeatBehavior = RepeatBehavior.Forever
             };
             animation.KeyFrames.Add(new LinearDoubleKeyFrame(0, KeyTime.FromPercent(0)));
@@ -192,7 +224,9 @@ public sealed class SkinPreview : Grid
     private AxisAngleRotation3D BuildPart(BitmapSource texture, int u, int v, int layerU, int layerV, double x, double y, int width, int height, int depth, double inflation)
     {
         AddPart(texture, u, v, x, y, width, height, depth);
-        AddPart(texture, layerU, layerV, x, y, width, height, depth, inflation);
+        if (_showOuterLayer)
+            AddPart(texture, layerU, layerV, x, y, width, height, depth, inflation);
+
         var rotation = new AxisAngleRotation3D(new Vector3D(1, 0, 0), 0);
         var part = new Model3DGroup
         {

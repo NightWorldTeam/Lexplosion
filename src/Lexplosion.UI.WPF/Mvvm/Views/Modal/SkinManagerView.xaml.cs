@@ -13,13 +13,20 @@ public partial class SkinManagerView : UserControl
 
     private void ResetPreview(object sender, RoutedEventArgs e)
     {
-        WalkToggle.IsChecked = false;
+        MotionSelector.SelectedIndex = 0;
         Preview.ResetView();
     }
 
-    private void OnWalkingChanged(object sender, RoutedEventArgs e)
+    private void OnMotionChanged(object sender, SelectionChangedEventArgs e)
     {
-        Preview?.SetWalking(WalkToggle.IsChecked == true);
+        if (sender is ComboBox selector)
+            Preview?.SetMotion(selector.SelectedIndex);
+    }
+
+    private void OnLayerChanged(object sender, RoutedEventArgs e)
+    {
+        if (sender is CheckBox toggle)
+            Preview?.SetOuterLayerVisible(toggle.IsChecked == true);
     }
 
     private void OnDragOver(object sender, DragEventArgs e)

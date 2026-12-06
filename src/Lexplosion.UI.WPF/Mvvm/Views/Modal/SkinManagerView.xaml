@@ -93,6 +93,7 @@
                             <RowDefinition Height="*" />
                             <RowDefinition Height="Auto" />
                             <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
                         </Grid.RowDefinitions>
                         <controls:SkinPreview x:Name="Preview" Margin="8" Texture="{Binding PreviewTexture}" IsSlim="{Binding IsSlim}" />
                         <TextBlock Grid.Row="1" Margin="12,0,12,8" HorizontalAlignment="Center"
@@ -103,20 +104,31 @@
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*" />
                                     <ColumnDefinition Width="Auto" />
-                                    <ColumnDefinition Width="Auto" />
                                 </Grid.ColumnDefinitions>
                                 <ComboBox Height="32" Width="180" HorizontalAlignment="Left" SelectedIndex="{Binding ModelIndex, Mode=TwoWay}" ToolTip="{DynamicResource SkinModel}">
                                     <ComboBoxItem Content="Classic (Steve)" />
                                     <ComboBoxItem Content="Slim (Alex)" />
                                 </ComboBox>
-                                <ToggleButton x:Name="WalkToggle" Grid.Column="1" Width="32" Height="32" Margin="4,0,0,0" Checked="OnWalkingChanged" Unchecked="OnWalkingChanged"
-                                    Content="▶" ToolTip="{DynamicResource SkinWalk}" AutomationProperties.Name="{DynamicResource SkinWalk}" />
-                                <controls:AdvancedButton Grid.Column="2" Margin="4,0,0,0" Padding="6"
+                                <controls:AdvancedButton Grid.Column="1" Margin="4,0,0,0" Padding="6"
                                     Click="ResetPreview" IconData="{DynamicResource PDReload}"
                                     ToolTip="{DynamicResource SkinResetView}" AutomationProperties.Name="{DynamicResource SkinResetView}"
                                     Style="{StaticResource TransparentAdvancedButton}" />
                             </Grid>
                         </Border>
+                        <Grid Grid.Row="3" Margin="8,0,8,8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <ComboBox x:Name="MotionSelector" Height="32" SelectedIndex="0" SelectionChanged="OnMotionChanged">
+                                <ComboBoxItem Content="{DynamicResource SkinMotionNone}" />
+                                <ComboBoxItem Content="{DynamicResource SkinMotionIdle}" />
+                                <ComboBoxItem Content="{DynamicResource SkinWalk}" />
+                                <ComboBoxItem Content="{DynamicResource SkinMotionRun}" />
+                            </ComboBox>
+                            <CheckBox Grid.Column="1" Margin="8,0,0,0" VerticalAlignment="Center" IsChecked="True"
+                                Checked="OnLayerChanged" Unchecked="OnLayerChanged" Content="{DynamicResource SkinOuterLayer}" />
+                        </Grid>
                     </Grid>
                 </Border>
 

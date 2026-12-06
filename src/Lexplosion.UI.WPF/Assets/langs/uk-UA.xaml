@@ -944,4 +944,8 @@
     <s:String x:Key="SkinImportFailed">Не вдалося імпортувати файлів: {0}. Використовуйте коректні PNG 64 × 64.</s:String>
     <s:String x:Key="SkinFolderFailed">Не вдалося відкрити папку скінів.</s:String>
     <s:String x:Key="SkinWalk">Анімація ходьби</s:String>
+    <s:String x:Key="SkinMotionNone">Без анімації</s:String>
+    <s:String x:Key="SkinMotionIdle">Очікування</s:String>
+    <s:String x:Key="SkinMotionRun">Біг</s:String>
+    <s:String x:Key="SkinOuterLayer">Зовнішній шар</s:String>
 </ResourceDictionary>

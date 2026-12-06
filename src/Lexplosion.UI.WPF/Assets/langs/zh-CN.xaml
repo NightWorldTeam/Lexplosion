@@ -617,4 +617,8 @@
     <s:String x:Key="SkinImportFailed">无法导入 {0} 个文件。请使用有效的 64 × 64 PNG 皮肤。</s:String>
     <s:String x:Key="SkinFolderFailed">无法访问皮肤文件夹。</s:String>
     <s:String x:Key="SkinWalk">行走动画</s:String>
+    <s:String x:Key="SkinMotionNone">无动画</s:String>
+    <s:String x:Key="SkinMotionIdle">待机</s:String>
+    <s:String x:Key="SkinMotionRun">奔跑</s:String>
+    <s:String x:Key="SkinOuterLayer">外层</s:String>
 </ResourceDictionary>

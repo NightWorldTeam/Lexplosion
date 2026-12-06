@@ -1239,4 +1239,8 @@
     <s:String x:Key="SkinImportFailed">Could not import {0} file(s). Use valid 64 × 64 PNG skins.</s:String>
     <s:String x:Key="SkinFolderFailed">Could not access the skins folder.</s:String>
     <s:String x:Key="SkinWalk">Walking animation</s:String>
+    <s:String x:Key="SkinMotionNone">No animation</s:String>
+    <s:String x:Key="SkinMotionIdle">Idle</s:String>
+    <s:String x:Key="SkinMotionRun">Running</s:String>
+    <s:String x:Key="SkinOuterLayer">Outer layer</s:String>
 </ResourceDictionary>

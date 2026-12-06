@@ -943,4 +943,8 @@
     <s:String x:Key="SkinImportFailed">{0} Datei(en) konnten nicht importiert werden. Gültige PNG-Skins (64 × 64) verwenden.</s:String>
     <s:String x:Key="SkinFolderFailed">Der Skin-Ordner konnte nicht geöffnet werden.</s:String>
     <s:String x:Key="SkinWalk">Gehanimation</s:String>
+    <s:String x:Key="SkinMotionNone">Keine Animation</s:String>
+    <s:String x:Key="SkinMotionIdle">Leerlauf</s:String>
+    <s:String x:Key="SkinMotionRun">Laufen</s:String>
+    <s:String x:Key="SkinOuterLayer">Äußere Schicht</s:String>
 </ResourceDictionary>
