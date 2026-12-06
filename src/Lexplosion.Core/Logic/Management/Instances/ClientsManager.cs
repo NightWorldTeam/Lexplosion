@@ -9,6 +9,7 @@ using Lexplosion.Logic.Objects.CommonClientData;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using System;
+using System.Collections;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.IO;
@@ -16,6 +17,7 @@ using System.Linq;
 using System.Runtime.CompilerServices;
 using System.Text.RegularExpressions;
 using System.Threading;
+using System.Threading.Tasks;
 
 namespace Lexplosion.Logic.Management.Instances
 {
@@ -25,17 +27,21 @@ namespace Lexplosion.Logic.Management.Instances
 		public event Action<InstancesGroup> GroupDeleted;
 
 		private ConcurrentDictionary<string, InstanceClient> _installedInstances = new();
+		private readonly object _libraryLock = new object();
+		private readonly InstalledInstancesFormat _unloadedInstances = new();
+		private bool _libraryReadFailed;
+		private bool _groupsReadFailed;
 		private List<InstancesGroup> _existsGroups = new(); //первая группа всегда all
 
 		/// <summary>
 		/// Содержит пары состоящие из внешнего и внутреннего id.
 		/// </summary>
 		private Dictionary<string, string> _idsPairs = new();
-		private readonly AllServicesContainer _services;
+		private readonly AppServiceContainer _services;
 
 		public int LibrarySize { get => _installedInstances.Count; }
 
-		internal ClientsManager(AllServicesContainer services)
+		internal ClientsManager(AppServiceContainer services)
 		{
 			_services = services;
 		}
@@ -119,20 +125,32 @@ namespace Lexplosion.Logic.Management.Instances
 		/// </summary>
 		public void SaveInstalledInstancesList()
 		{
-			// деаем список всех установленных сборок
-			var list = new InstalledInstancesFormat();
-			foreach (var inst in _installedInstances.Keys)
+			lock (_libraryLock)
 			{
-				list[inst] = new InstalledInstance
+				if (_libraryReadFailed)
 				{
-					Name = _installedInstances[inst].Name,
-					Type = _installedInstances[inst].Type,
-					IsInstalled = _installedInstances[inst].IsInstalled,
-				};
-			}
+					Runtime.DebugWrite("Сохранение библиотеки пропущено: не удалось прочитать исходный реестр сборок.");
+					return;
+				}
 
-			// сохраняем этот список
-			_services.DataFilesService.SaveFile(_services.DirectoryService.DirectoryPath + "/instanesList.json", JsonConvert.SerializeObject(list));
+				var list = new InstalledInstancesFormat();
+				foreach (var entry in _unloadedInstances)
+				{
+					list[entry.Key] = entry.Value;
+				}
+
+				foreach (var entry in _installedInstances)
+				{
+					list[entry.Key] = new InstalledInstance
+					{
+						Name = entry.Value.Name,
+						Type = entry.Value.Type,
+						IsInstalled = entry.Value.IsInstalled
+					};
+				}
+
+				_services.DataFilesService.SaveFileWithBackup(_services.DirectoryService.DirectoryPath + "/instanesList.json", JsonConvert.SerializeObject(list));
+			}
 		}
 
 		/// <summary>
@@ -140,18 +158,34 @@ namespace Lexplosion.Logic.Management.Instances
 		/// </summary>
 		internal void DefineInstalledInstances()
 		{
-			var list = _services.DataFilesService.GetFile<InstalledInstancesFormat>(_services.DirectoryService.DirectoryPath + "/instanesList.json");
+			InstalledInstancesFormat list;
+			try
+			{
+				list = _services.DataFilesService.ReadJsonWithBackup<InstalledInstancesFormat>(_services.DirectoryService.DirectoryPath + "/instanesList.json");
+			}
+			catch (Exception ex)
+			{
+				_libraryReadFailed = true;
+				Runtime.DebugWrite("Не удалось загрузить реестр сборок: " + ex);
+				return;
+			}
 
 			if (list != null)
 			{
 				foreach (string localId in list.Keys)
 				{
-					VersionManifest instanceManifest = _services.DataFilesService.GetManifest(localId, false);
+					_unloadedInstances[localId] = list[localId];
+					if (list[localId] == null || string.IsNullOrWhiteSpace(localId) || localId == "." || localId == ".." || ForbiddenIsCharsExists(localId))
+					{
+						Runtime.DebugWrite("Некорректная запись реестра сборок: " + localId);
+						continue;
+					}
+
+					VersionManifest instanceManifest = _services.DataFilesService.ReadLibraryManifest(localId);
 					bool manifestIsCorrect =
 						(instanceManifest != null && instanceManifest.version != null && instanceManifest.version.GameVersion != null);
 
-					//проверяем имеется ли манифест, не содержит ли его id запрещенных символов
-					if (manifestIsCorrect && !ForbiddenIsCharsExists(localId))
+					if (manifestIsCorrect)
 					{
 						IInstanceSource sourceFactory = CreateSourceFactory(list[localId].Type);
 						if (sourceFactory == null)
@@ -179,6 +213,11 @@ namespace Lexplosion.Logic.Management.Instances
 						instance.UpdateInfo(list[localId].Name, instanceManifest.version?.GameVersionInfo, logo, instanceVersion, list[localId].IsInstalled);
 
 						_installedInstances[localId] = instance;
+						_unloadedInstances.Remove(localId);
+					}
+					else
+					{
+						Runtime.DebugWrite("Не удалось загрузить манифест сборки: " + localId);
 					}
 				}
 			}
@@ -186,7 +225,20 @@ namespace Lexplosion.Logic.Management.Instances
 
 		internal void DefineExistsGroups()
 		{
-			var groups = _services.DataFilesService.GetGroups();
+			HashSet<InstalledInstancesGroup> groups;
+			try
+			{
+				groups = _services.DataFilesService.ReadGroups();
+			}
+			catch (Exception ex)
+			{
+				_groupsReadFailed = true;
+				Runtime.DebugWrite("Не удалось загрузить группы сборок: " + ex);
+				groups = new();
+			}
+
+			// Если реестр не прочитан, нельзя отличить недоступную сборку от удалённой.
+			bool PreserveUnloaded(string id) => _libraryReadFailed || _unloadedInstances.ContainsKey(id);
 
 			using (var enumerator = groups.GetEnumerator())
 			{
@@ -202,12 +254,12 @@ namespace Lexplosion.Logic.Management.Instances
 				{
 					// если первая группа не all, то сначала добавляем группу all, а потом текущую группу
 					_existsGroups.Add(new InstancesGroup(_installedInstances.Values, _services));
-					_existsGroups.Add(new InstancesGroup(groupInfo, _installedInstances, _services));
+					_existsGroups.Add(new InstancesGroup(groupInfo, _installedInstances, _services, PreserveUnloaded));
 				}
 				else
 				{
 					//если первая группа all, то добавляем в нее сборки, которых не хватает, и закидываем группу в список
-					var group = new InstancesGroup(groupInfo, _installedInstances, _services);
+					var group = new InstancesGroup(groupInfo, _installedInstances, _services, PreserveUnloaded);
 					group.AddIfNotExists(_installedInstances.Values);
 					_existsGroups.Add(group);
 				}
@@ -217,7 +269,7 @@ namespace Lexplosion.Logic.Management.Instances
 				{
 					groupInfo = enumerator.Current;
 					if (groupInfo.Id == InstancesGroup.AllInctancesGroupId) continue; // группу all мы уже добавили в начале
-					_existsGroups.Add(new InstancesGroup(groupInfo, _installedInstances, _services));
+					_existsGroups.Add(new InstancesGroup(groupInfo, _installedInstances, _services, PreserveUnloaded));
 				}
 			}
 		}
@@ -240,6 +292,7 @@ namespace Lexplosion.Logic.Management.Instances
 		/// Возвращает список модпаков для каталога.
 		/// </summary>
 		/// <returns>Список внешних модпаков.</returns>
+		[Obsolete("Use GetOutsideInstancesAsync for asynchronous catalog data loading.")]
 		public CatalogResult<InstanceClient> GetOutsideInstances(InstanceSource type, ISearchParams searchParams)
 		{
 			Runtime.DebugWrite("UploadInstances " + searchParams.PageIndex);
@@ -247,7 +300,7 @@ namespace Lexplosion.Logic.Management.Instances
 			IInstanceSource source = CreateSourceFactory(type);
 
 			var instances = new List<InstanceClient>();
-			CatalogResult<InstanceInfo> catalog = source.GetCatalog(type, searchParams);
+			CatalogResult<InstanceInfo> catalog = source.GetCatalog(searchParams);
 
 			foreach (var instance in catalog)
 			{
@@ -274,6 +327,114 @@ namespace Lexplosion.Logic.Management.Instances
 			}
 
 			return new(instances, catalog.TotalCount);
+		}
+
+		public async Task<CatalogResult<InstanceClient>> GetSuggestedInstancesAsync(CancellationToken cancellationToken = default)
+		{
+			cancellationToken.ThrowIfCancellationRequested();
+
+			IInstanceSource curseforgeSource = CreateSourceFactory(InstanceSource.Curseforge);
+			IInstanceSource modrinthSource = CreateSourceFactory(InstanceSource.Modrinth);
+
+			var cfParams = new CurseforgeSearchParams(null, null, [], 20, 0, CfSortField.LastUpdated);
+			CatalogResult<InstanceInfo> curseforge = await curseforgeSource.GetCatalogAsync(cfParams, cancellationToken).ConfigureAwait(false);
+
+			var mdParams = new ModrinthSearchParams(null, null, [], 20, 0, ModrinthSortField.Updated);
+			CatalogResult<InstanceInfo> modrinth = await modrinthSource.GetCatalogAsync(mdParams, cancellationToken).ConfigureAwait(false);
+
+			var catalog = new List<(InstanceInfo info, IInstanceSource source)>(curseforge.Select(x => (x, curseforgeSource)));
+			catalog.AddRange(modrinth.Select(x => (x, modrinthSource)));
+			catalog.Sort((a, b) => b.info.DownloadCounts.CompareTo(a.info.DownloadCounts));
+			if (catalog.Count > 12)
+				catalog.RemoveRange(12, catalog.Count - 12);
+
+			// Recommendations are published together, after their logos are ready.
+			// The regular paginated catalog continues loading logos progressively.
+			return await Task.Run(async delegate
+			{
+				var instances = new List<InstanceClient>();
+				var logoTasks = new List<Task>();
+				foreach (var instance in catalog)
+				{
+					var res = InstanceInfoToInstanceClient(instance.source, instance.info, cancellationToken, out var logoTask);
+					if (res == null) continue;
+					instances.Add(res);
+					logoTasks.Add(logoTask);
+				}
+
+				await Task.WhenAll(logoTasks).ConfigureAwait(false);
+				cancellationToken.ThrowIfCancellationRequested();
+
+				return new CatalogResult<InstanceClient>(instances, instances.Count);
+			}, cancellationToken).ConfigureAwait(false);
+		}
+
+		public async Task<CatalogResult<InstanceClient>> GetOutsideInstancesAsync(InstanceSource type, ISearchParams searchParams,
+			CancellationToken cancellationToken = default)
+		{
+			Runtime.DebugWrite("UploadInstances async " + searchParams.PageIndex);
+			cancellationToken.ThrowIfCancellationRequested();
+
+			IInstanceSource source = CreateSourceFactory(type);
+
+			CatalogResult<InstanceInfo> catalog = await source.GetCatalogAsync(searchParams, cancellationToken).ConfigureAwait(false);
+
+			cancellationToken.ThrowIfCancellationRequested();
+
+			// InstanceClient creation remains synchronous; logo requests are bounded async I/O.
+			return await Task.Run(delegate
+			{
+				var instances = new List<InstanceClient>();
+				foreach (var instance in catalog)
+				{
+					var res = InstanceInfoToInstanceClient(source, instance, cancellationToken);
+					if (res == null) continue;
+					instances.Add(res);
+				}
+
+				return new CatalogResult<InstanceClient>(instances, catalog.TotalCount);
+			}, cancellationToken).ConfigureAwait(false);
+		}
+
+
+		private InstanceClient? InstanceInfoToInstanceClient(IInstanceSource source, InstanceInfo instance, CancellationToken cancellationToken)
+		{
+			return InstanceInfoToInstanceClient(source, instance, cancellationToken, out _);
+		}
+
+		/// <summary>
+		/// Converts catalog metadata and exposes the existing logo download task
+		/// for callers that require fully prepared recommendations.
+		/// </summary>
+		private InstanceClient? InstanceInfoToInstanceClient(IInstanceSource source, InstanceInfo instance, CancellationToken cancellationToken, out Task logoTask)
+		{
+			cancellationToken.ThrowIfCancellationRequested();
+			if (string.IsNullOrWhiteSpace(instance.ExternalId))
+			{
+				logoTask = Task.CompletedTask;
+				return null;
+			}
+
+			InstanceClient instanceClient;
+			if (_idsPairs.ContainsKey(instance.ExternalId))
+			{
+				instanceClient = _installedInstances[_idsPairs[instance.ExternalId]];
+				instanceClient.CheckUpdates();
+				instanceClient.UpdateInfo(instance.Name, null, instance.Categories, instance.Summary, instance.Description, instance.Author, instance.WebsiteUrl);
+				logoTask = instanceClient.DownloadLogoAsync(instance.LogoUrl, instanceClient.SaveAssets, cancellationToken);
+			}
+			else
+			{
+				instanceClient = new InstanceClient(instance.Name, source, _services, SaveInstalledInstancesList,
+					instance.GameVersion, instance.ExternalId, null);
+				instanceClient.UpdateInfo(instance.Name, null, instance.Categories, instance.Summary, instance.Description, instance.Author, instance.WebsiteUrl);
+				logoTask = instanceClient.DownloadLogoAsync(instance.LogoUrl, null, cancellationToken);
+			}
+
+			instanceClient.DownloadCounts = instance.DownloadCounts;
+
+			return instanceClient;
+
 		}
 
 		/// <summary>
@@ -314,6 +475,9 @@ namespace Lexplosion.Logic.Management.Instances
 
 		public void SaveAllGroups()
 		{
+			if (_groupsReadFailed)
+				return;
+
 			_services.DataFilesService.RewriteGroupsInfo(_existsGroups.Select(x => x.BuildInstalledInstanceGroup()));
 		}
 
@@ -375,47 +539,33 @@ namespace Lexplosion.Logic.Management.Instances
 
 			if (ForbiddenIsCharsExists(instanceId))
 			{
-				int j = 0;
-				while (j < instanceId.Length)
+				foreach (char ch in instanceId)
 				{
-					if (ForbiddenIsCharsExists(instanceId[j].ToString()))
-					{
-						instanceId = instanceId.Replace(instanceId[j], '_');
-					}
-					j++;
-				}
-
-				if (_installedInstances.ContainsKey(instanceId) || DirectoryIsExists(_services.DirectoryService.GetInstancePath(instanceId)))
-				{
-					string instanceId_ = instanceId;
-					int i = 0;
-					do
-					{
-						if (i > 0)
-						{
-							instanceId_ = instanceId + " (" + i + ")";
-						}
-						i++;
-					}
-					while (_installedInstances.ContainsKey(instanceId_) || DirectoryIsExists(_services.DirectoryService.GetInstancePath(instanceId_)));
-					instanceId = instanceId_;
+					if (ForbiddenIsCharsExists(ch.ToString()))
+						instanceId = instanceId.Replace(ch, '_');
 				}
 			}
-			else if (_installedInstances.ContainsKey(instanceId) || DirectoryIsExists(_services.DirectoryService.GetInstancePath(instanceId)))
+
+			instanceId = instanceId.Trim().TrimEnd('.', ' ');
+			if (string.IsNullOrWhiteSpace(instanceId))
+				instanceId = "instance";
+
+			lock (_libraryLock)
 			{
-				string instanceId_ = instanceId;
-				int i = 0;
-				do
+				string name = instanceId;
+				int index = 1;
+				while (_installedInstances.Keys.Contains(instanceId, StringComparer.OrdinalIgnoreCase) ||
+					_unloadedInstances.Keys.Contains(instanceId, StringComparer.OrdinalIgnoreCase) ||
+					Directory.Exists(_services.DirectoryService.GetInstancePath(instanceId)) ||
+					Directory.Exists(_services.DirectoryService.DirectoryPath + "/instances-assets/" + instanceId))
 				{
-					instanceId_ = instanceId + " (" + i + ")";
-					i++;
+					instanceId = name + " (" + index++ + ")";
 				}
-				while (_installedInstances.ContainsKey(instanceId_) || DirectoryIsExists(_services.DirectoryService.GetInstancePath(instanceId_)));
 
-				instanceId = instanceId_;
+				// Резервируем папку до выхода из блокировки: параллельный импорт получит другой идентификатор.
+				Directory.CreateDirectory(_services.DirectoryService.GetInstancePath(instanceId));
+				return instanceId;
 			}
-
-			return instanceId.Trim();
 		}
 
 		private void Import(in InstanceClient client, string fileAddr, bool fileAddrIsLocal, ImportData importData)
@@ -453,6 +603,7 @@ namespace Lexplosion.Logic.Management.Instances
 			}
 
 			_installedInstances[localId] = client;
+			AddToDefaultGroup(client);
 			SaveInstalledInstancesList();
 
 			client.CompleteInitialization(InstanceInit.Successful);
@@ -640,6 +791,7 @@ namespace Lexplosion.Logic.Management.Instances
 			newClient.DeployLocally(baseData.Modloader, baseData.IsNwClient, null, baseData.ModloaderVersion, baseData.OptifineVersion, false);
 
 			_installedInstances[id] = newClient;
+			AddToDefaultGroup(newClient);
 			SaveInstalledInstancesList();
 
 			new Thread(() =>
@@ -737,6 +889,7 @@ namespace Lexplosion.Logic.Management.Instances
 			newClient.DeployLocally(clientType, baseData.IsNwClient, null, modloaderVersion, baseData.OptifineVersion, false);
 
 			_installedInstances[id] = newClient;
+			AddToDefaultGroup(newClient);
 			SaveInstalledInstancesList();
 
 			new Thread(() =>

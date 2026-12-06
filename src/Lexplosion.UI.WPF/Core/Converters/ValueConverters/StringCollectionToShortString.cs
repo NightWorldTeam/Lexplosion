@@ -17,7 +17,17 @@ namespace Lexplosion.UI.WPF.Core.Converters
 
             if (value is IEnumerable<string> items) 
             {
-                return $"{items.FirstOrDefault()} + {items.Count() - 1}";
+                var labels = items.Where(item => !string.IsNullOrWhiteSpace(item)).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+                if (labels.Length == 0)
+                    return string.Empty;
+
+                int limit = int.TryParse(parameter as string, out var count) && count > 0 ? count : 1;
+                string visible = string.Join(", ", labels.Take(limit));
+
+                if (labels.Length <= limit)
+                    return visible;
+
+                return $"{visible} + {labels.Length - limit}";
             }
 
             Runtime.DebugWrite("[Error] Wrong string collection format.", color: ConsoleColor.Red);

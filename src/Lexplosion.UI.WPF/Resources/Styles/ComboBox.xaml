@@ -2,7 +2,9 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:converters="clr-namespace:Lexplosion.UI.WPF.Core.Converters"
-    xmlns:extensions="clr-namespace:Lexplosion.UI.WPF.Extensions">
+    xmlns:extensions="clr-namespace:Lexplosion.UI.WPF.Extensions"
+    xmlns:core="clr-namespace:Lexplosion.UI.WPF.Core"
+    xmlns:controls="clr-namespace:Lexplosion.UI.WPF.Controls">
 
     <ControlTemplate x:Key="ComboBoxTextBox" TargetType="{x:Type TextBox}">
         <Border
@@ -110,41 +112,67 @@
                             Style="{x:Null}"
                             Template="{StaticResource ComboBoxTextBox}"
                             Visibility="Hidden" />
+                        <TextBox x:Name="PART_Search" Margin="16,0,36,0" Padding="0"
+                                 VerticalContentAlignment="Center" FontSize="14"
+                                 Background="Transparent" BorderThickness="0"
+                                 Foreground="{TemplateBinding Foreground}" CaretBrush="{TemplateBinding Foreground}"
+                                 Visibility="Collapsed">
+                            <TextBox.Template>
+                                <ControlTemplate TargetType="TextBox">
+                                    <ScrollViewer x:Name="PART_ContentHost" />
+                                </ControlTemplate>
+                            </TextBox.Template>
+                        </TextBox>
                         <Popup
-                            x:Name="Popup"
+                            x:Name="PART_Popup"
+                            core:WindowToolTipPlacement.ConstrainDropDown="True"
+                            Placement="Bottom"
+                            VerticalOffset="2"
+                            PlacementTarget="{Binding RelativeSource={RelativeSource TemplatedParent}}"
                             AllowsTransparency="True"
                             Focusable="False"
                             IsOpen="{TemplateBinding IsDropDownOpen}"
-                            Placement="Bottom"
-                            PopupAnimation="Slide"
-                            VerticalOffset="4">
+                            PopupAnimation="Fade">
                             <Grid
                                 x:Name="DropDown"
-                                MinWidth="{TemplateBinding ActualWidth}"
+                                Width="{TemplateBinding ActualWidth}"
                                 MaxHeight="{TemplateBinding MaxDropDownHeight}"
                                 SnapsToDevicePixels="True">
                                 <Border
                                     x:Name="DropDownBorder"
                                     Background="{DynamicResource PrimarySolidColorBrush}"
-                                    BorderBrush="{DynamicResource SeparateSolidColorBrush}"
                                     BorderThickness="1"
-                                    CornerRadius="5" />
-                                <ScrollViewer Margin="1,3,1,1" SnapsToDevicePixels="True">
+                                    CornerRadius="6">
+                                    <Border.BorderBrush>
+                                        <SolidColorBrush Color="{DynamicResource SecondaryForegroundColor}" Opacity="0.35" />
+                                    </Border.BorderBrush>
+                                </Border>
+                                <ScrollViewer x:Name="PART_ResultsScroll" Margin="5" HorizontalScrollBarVisibility="Disabled"
+                                              VerticalScrollBarVisibility="Auto" CanContentScroll="False">
                                     <StackPanel IsItemsHost="True" KeyboardNavigation.DirectionalNavigation="Contained" />
                                 </ScrollViewer>
+                                <TextBlock x:Name="PART_NoResults" Margin="10,8" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                           Text="{DynamicResource SearchNoResults}" TextWrapping="Wrap" TextAlignment="Center"
+                                           Foreground="{DynamicResource SecondaryForegroundSolidColorBrush}" Visibility="Collapsed" IsHitTestVisible="False" />
                             </Grid>
                         </Popup>
                     </Grid>
                     <ControlTemplate.Triggers>
+                        <MultiTrigger>
+                            <MultiTrigger.Conditions>
+                                <Condition Property="controls:AdvancedComboBox.IsSearchEnabled" Value="True" />
+                                <Condition Property="IsDropDownOpen" Value="True" />
+                            </MultiTrigger.Conditions>
+                            <Setter TargetName="PART_Search" Property="Visibility" Value="Visible" />
+                            <Setter TargetName="ContentSite" Property="Visibility" Value="Hidden" />
+                            <Setter TargetName="ToggleButton" Property="IsTabStop" Value="False" />
+                            <Setter TargetName="DropDown" Property="MinHeight" Value="100" />
+                        </MultiTrigger>
                         <Trigger Property="HasItems" Value="false">
-                            <Setter TargetName="DropDownBorder" Property="MinHeight" Value="95" />
+                            <Setter TargetName="PART_NoResults" Property="Visibility" Value="Visible" />
                         </Trigger>
                         <Trigger Property="IsGrouping" Value="true">
                             <Setter Property="ScrollViewer.CanContentScroll" Value="false" />
-                        </Trigger>
-                        <Trigger SourceName="Popup" Property="AllowsTransparency" Value="true">
-                            <Setter TargetName="DropDownBorder" Property="CornerRadius" Value="4" />
-                            <Setter TargetName="DropDownBorder" Property="Margin" Value="0,2,0,0" />
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
@@ -166,9 +194,10 @@
                     <Grid Background="Transparent">
                         <Border
                             x:Name="Border"
-                            Padding="16,8,4,8"
+                            Padding="12,6,4,6"
                             HorizontalAlignment="Stretch"
-                            Background="{DynamicResource PrimarySolidColorBrush}"
+                            Background="Transparent"
+                            CornerRadius="4"
                             SnapsToDevicePixels="true">
                             <Grid>
                                 <Grid.ColumnDefinitions>
@@ -179,7 +208,7 @@
                                 <Border
                                     x:Name="Marker"
                                     Width="3"
-                                    Margin="-16,-8"
+                                    Margin="-12,-6"
                                     HorizontalAlignment="Left"
                                     VerticalAlignment="Stretch"
                                     Background="{DynamicResource ActivitySolidColorBrush}"
@@ -208,12 +237,12 @@
                         <Trigger Property="IsMouseOver" Value="True">
                             <Setter Property="TextBlock.Foreground" Value="{DynamicResource ActivitySolidColorBrush}" />
                             <Setter Property="TextBlock.FontWeight" Value="Medium" />
-                            <Setter TargetName="Border" Property="CornerRadius" Value="5" />
+                            <Setter TargetName="Border" Property="Background" Value="{DynamicResource SeparateSolidColorBrush}" />
                         </Trigger>
                         <Trigger Property="IsSelected" Value="True">
                             <Setter TargetName="Check" Property="Visibility" Value="Visible" />
                             <Setter TargetName="Marker" Property="Visibility" Value="Visible" />
-                            <Setter TargetName="Border" Property="CornerRadius" Value="5" />
+                            <Setter TargetName="Border" Property="Background" Value="{DynamicResource SeparateSolidColorBrush}" />
                             <Setter Property="Cursor" Value="Arrow" />
                             <Setter Property="FontWeight" Value="Medium" />
                         </Trigger>

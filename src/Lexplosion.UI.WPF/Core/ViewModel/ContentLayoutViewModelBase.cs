@@ -2,12 +2,15 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.Collections.Specialized;
 using System.Linq;
 
 namespace Lexplosion.UI.WPF.Core
 {
     public abstract class ContentLayoutViewModelBase : ViewModelBase
     {
+        private readonly HashSet<TabItemModel> _subscribedTabs = new();
+
         #region Properties
 
 
@@ -23,14 +26,11 @@ namespace Lexplosion.UI.WPF.Core
             set => RaiseAndSetIfChanged(ref _headerKey, value);
         }
 
-        private TabItemModel _selectedItem;
-        public TabItemModel SelectedItem
+        private TabItemModel? _selectedItem;
+        public TabItemModel? SelectedItem
         {
-            get => _selectedItem; set
-            {
-                _selectedItem = value;
-                OnPropertyChanged();
-            }
+            get => _selectedItem;
+            set => RaiseAndSetIfChanged(ref _selectedItem, value);
         }
 
 
@@ -43,13 +43,6 @@ namespace Lexplosion.UI.WPF.Core
         protected void AddTabItem(TabItemModel tabItemModel)
         {
             _tabs.Add(tabItemModel);
-            tabItemModel.SelectedChanged += (value, state) =>
-            {
-                if (state)
-                {
-                    SelectedItem = value;
-                }
-            };
         }
 
         public TabItemModel GetByTypeOfContent(Type type) 
@@ -59,57 +52,39 @@ namespace Lexplosion.UI.WPF.Core
 
         public ContentLayoutViewModelBase()
         {
-            _tabs.CollectionChanged += _tabs_CollectionChanged; 
+            _tabs.CollectionChanged += OnTabsChanged;
         }
 
-        private void _tabs_CollectionChanged(object sender, System.Collections.Specialized.NotifyCollectionChangedEventArgs e)
+        /// <summary>
+        /// Keeps exactly one selection subscription per current tab, including
+        /// collection resets which do not report removed items.
+        /// </summary>
+        private void OnTabsChanged(object sender, NotifyCollectionChangedEventArgs e)
         {
-            var tabItem = sender as Collection<TabItemModel>;
-            
-            if (tabItem.Count == 0 || tabItem[0] == null)
-                return;
-
-            switch (e.Action) 
+            foreach (var tab in _subscribedTabs.Except(_tabs).ToArray())
             {
-                case System.Collections.Specialized.NotifyCollectionChangedAction.Add:
-                    {
-                        tabItem[0].SelectedChanged += OnSelectedItemChanged;
-                        if (tabItem[0].IsSelected)
-                            OnSelectedItemChanged(tabItem[0]);
-                    }
-                    break;
-                case System.Collections.Specialized.NotifyCollectionChangedAction.Remove:
-                    {
-                        tabItem[0].SelectedChanged -= OnSelectedItemChanged;
-                    }
-                    break;
-                case System.Collections.Specialized.NotifyCollectionChangedAction.Replace: 
-                    {
-                        (e.OldItems[0] as TabItemModel).SelectedChanged -= OnSelectedItemChanged;
-                        var newItem = (e.NewItems[0] as TabItemModel);
-                        newItem.SelectedChanged += OnSelectedItemChanged;
-                        if (newItem.IsSelected)
-                            OnSelectedItemChanged(newItem);
-                    }
-                    break;
-                case System.Collections.Specialized.NotifyCollectionChangedAction.Move:
-                    { }
-                    break;
-                case System.Collections.Specialized.NotifyCollectionChangedAction.Reset:
-                    {
-                        foreach (var oldItem in e.OldItems) 
-                        {
-                            (oldItem as TabItemModel).SelectedChanged -= OnSelectedItemChanged;
-                        }
-                    }
-                    break;
+                tab.SelectedChanged -= OnSelectedItemChanged;
+                _subscribedTabs.Remove(tab);
+            }
+
+            if (SelectedItem != null && !_tabs.Contains(SelectedItem))
+                SelectedItem = null;
+
+            foreach (var tab in _tabs)
+            {
+                if (!_subscribedTabs.Add(tab))
+                    continue;
+
+                tab.SelectedChanged += OnSelectedItemChanged;
+                if (tab.IsSelected)
+                    OnSelectedItemChanged(tab);
             }
         }
 
-        protected void OnSelectedItemChanged(TabItemModel tabItemModel, bool state = true) 
+        protected void OnSelectedItemChanged(TabItemModel tabItemModel, bool state = true)
         {
-            SelectedItem = tabItemModel;
-            OnPropertyChanged(nameof(SelectedItem));
+            if (state)
+                SelectedItem = tabItemModel;
         }
 
 

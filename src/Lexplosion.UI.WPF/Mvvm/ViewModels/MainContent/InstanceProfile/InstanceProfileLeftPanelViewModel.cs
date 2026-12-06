@@ -29,7 +29,7 @@ namespace Lexplosion.UI.WPF.Mvvm.ViewModels.MainContent.InstanceProfile
         { }
     }
 
-    public class InstanceProfileLeftPanelViewModel : LeftPanelViewModel
+    public class InstanceProfileLeftPanelViewModel : LeftPanelViewModelBase
     {
         private readonly AppCore _appCore;
 
@@ -151,6 +151,16 @@ namespace Lexplosion.UI.WPF.Mvvm.ViewModels.MainContent.InstanceProfile
             GenerateAdditionalInfo();
         }
 
+        internal void Detach()
+        {
+            _instanceModel.NameChanged -= OnNameChanged;
+            _instanceModel.LogoChanged -= OnLogoChanged;
+            _instanceModel.GameVersionChanged -= OnVersionChanged;
+            _instanceModel.ModloaderChanged -= OnModloaderChanged;
+            _instanceModel.StateChanged -= OnStateChanged;
+            _instanceModel.DownloadProgressChanged -= OnDownloadProgressChanged;
+        }
+
         private void OnDownloadProgressChanged(StateType type, ProgressHandlerArguments progressArgs)
         {
             if (IsInstalled)
@@ -171,12 +181,6 @@ namespace Lexplosion.UI.WPF.Mvvm.ViewModels.MainContent.InstanceProfile
 
         private void GenerateAdditionalInfo()
         {
-            InstanceData additionalInfo = null;
-
-            if (!_instanceModel.IsInstalled)
-            {
-            }
-
             _appCore.UIThread.Invoke(() =>
             {
                 _additionalInfo.Clear();
@@ -189,11 +193,8 @@ namespace Lexplosion.UI.WPF.Mvvm.ViewModels.MainContent.InstanceProfile
                 }
                 else
                 {
-                    _additionalInfo.Add(new InstanceFieldInfo<long>("DownloadCount:", () =>
-                    {
-                        additionalInfo = _instanceModel.AdditionalData;
-                        return additionalInfo.TotalDownloads.LongToString();
-                    }));
+                    var downloads = _instanceModel.HasTotalDownloads ? _instanceModel.TotalDownloads : "—";
+                    _additionalInfo.Add(new LeftPanelFieldInfo("DownloadCount:", downloads));
                 }
             });
         }
@@ -230,7 +231,7 @@ namespace Lexplosion.UI.WPF.Mvvm.ViewModels.MainContent.InstanceProfile
 
         private void OnStateChanged()
         {
-            App.Current.Dispatcher.Invoke(() =>
+            _appCore.UiDispatcher.Invoke(() =>
             {
                 GenerateAdditionalInfo();
             });

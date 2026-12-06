@@ -43,12 +43,14 @@ namespace Lexplosion.Logic.Objects
 
 	public abstract class InstanceAssetsBase
 	{
-		public string Description { get; set; }
+		public string? Description { get; set; }
 		public string Author { get; set; }
-		public List<string> Images { get; set; }
+		public List<string>? Images { get; set; }
 		public string Xmx { get; set; }
 		public string Xms { get; set; }
-		public string Summary { get; set; }
+		public string? Summary { get; set; }
+		public DateTime? LastLaunchDate { get; set; }
+		public bool IsFavorite { get; set;  }
 	}
 
 	/// <summary>
@@ -143,7 +145,16 @@ namespace Lexplosion.Logic.Objects
 			{
 				try
 				{
-					Directory.Delete(instancePath + ActualPath, true);
+					if (string.IsNullOrWhiteSpace(ActualPath))
+						return;
+
+					string saves = System.IO.Path.GetFullPath(System.IO.Path.Combine(instancePath, "saves"));
+					string path = System.IO.Path.GetFullPath(System.IO.Path.Combine(instancePath, ActualPath.TrimStart('\\', '/'))).TrimEnd('\\', '/');
+					// Старые записи карт могут указывать на всю папку saves.
+					if (!string.Equals(System.IO.Path.GetDirectoryName(path), saves, StringComparison.OrdinalIgnoreCase))
+						return;
+
+					Directory.Delete(path, true);
 				}
 				catch { }
 			}

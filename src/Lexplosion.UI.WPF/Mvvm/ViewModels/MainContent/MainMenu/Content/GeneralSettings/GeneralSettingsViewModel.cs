@@ -1,7 +1,6 @@
 ﻿using Lexplosion.Core.Tools;
 using Lexplosion.UI.WPF.Commands;
 using Lexplosion.UI.WPF.Core;
-using Lexplosion.UI.WPF.Core.ViewModel;
 using Lexplosion.UI.WPF.Mvvm.Models.MainContent.Content.GeneralSettings;
 using Lexplosion.UI.WPF.Mvvm.ViewModels.Modal;
 using System.IO;
@@ -64,18 +63,16 @@ namespace Lexplosion.UI.WPF.Mvvm.ViewModels.MainContent.MainMenu
             }));
         }
 
+
         private RelayCommand _openJvmArgsEditorCommand;
         public ICommand OpenJvmArgsEditorCommand
         {
             get => RelayCommand.GetCommand(ref _openJvmArgsEditorCommand, obj =>
             {
-                var editorVm = new JvmArgsEditorViewModel(
-                    Model.JVMArgs,
-                    result => Model.JVMArgs = result);
+                var editorVm = new JvmArgsEditorViewModel(Model.JVMArgs, result => Model.JVMArgs = result);
                 _appCore.ModalNavigationStore.Open(editorVm);
             });
         }
-
 
         #endregion Commands
 
@@ -93,21 +90,21 @@ namespace Lexplosion.UI.WPF.Mvvm.ViewModels.MainContent.MainMenu
 
         private void OnModelNotify(object obj)
         {
-          if (obj is JavaPathCheckResult javaPathCheckResult) 
+            if (obj is JavaPathCheckResult javaPathCheckResult)
             {
                 JavaPathCheckResultHandler(javaPathCheckResult);
             }
 
-            if (obj is string stringError) 
+            if (obj is string stringError)
             {
-                if (stringError == "EmptyOrHasInvalidPathChars") 
+                if (stringError == "EmptyOrHasInvalidPathChars")
                 {
                     _appCore.MessageService.Error("GamePathEmptyOrHasInvalidChars", true, string.Join(" ", Path.GetInvalidFileNameChars()));
                 }
             }
         }
 
-        private void JavaPathCheckResultHandler(JavaPathCheckResult javaPathCheckResult) 
+        private void JavaPathCheckResultHandler(JavaPathCheckResult javaPathCheckResult)
         {
             switch (javaPathCheckResult)
             {

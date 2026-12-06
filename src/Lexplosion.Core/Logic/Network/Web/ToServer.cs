@@ -24,6 +24,16 @@ namespace Lexplosion.Logic.Network
 {
     public class ToServer
     {
+        // Never log request query values, fragments, credentials or paths:
+        // sessionToken and other credentials can be passed in URL parameters.
+        private static string SafeRequestHost(string url)
+        {
+            if (Uri.TryCreate(url, UriKind.Absolute, out var uri))
+                return uri.Scheme + "://" + uri.Host + (uri.IsDefaultPort ? "" : ":" + uri.Port);
+
+            return "[invalid URL]";
+        }
+
         private HttpClient _httpClient;
 
         private const string USER_AGENT = "Mozilla/5.0 Lexplosion/1.0.2.4";
@@ -92,7 +102,7 @@ namespace Lexplosion.Logic.Network
 
                 try
                 {
-                    Runtime.DebugWrite(url);
+                    Runtime.DebugWrite("Request host: " + SafeRequestHost(url));
                     string answer = HttpPost(url, data, timeout: timeout);
 
                     if (answer != null && answer != "")
@@ -118,7 +128,7 @@ namespace Lexplosion.Logic.Network
                 }
                 catch (Exception ex)
                 {
-                    Runtime.DebugWrite(ex);
+                    Runtime.DebugWrite("Protected request failed: " + ex.GetType().Name);
                     return default;
                 }
             }
@@ -166,7 +176,7 @@ namespace Lexplosion.Logic.Network
                 try
                 {
                     answer = HttpPost(url, fullData);
-                    Runtime.DebugWrite(answer);
+                    Runtime.DebugWrite("Protected request response received");
 
                     if (answer == null)
                     {
@@ -205,14 +215,14 @@ namespace Lexplosion.Logic.Network
             }
         }
 
-        public string HttpPost(string url, IDictionary<string, string> data = null, IDictionary<string, string> headers = null, int timeout = 0)
+        public string HttpPost(string url, IDictionary<string, string> data = null, IReadOnlyDictionary<string, string> headers = null, int timeout = 0)
         {
             return HttpPostAsync(url, data, headers, timeout).Result;
         }
 
-        public async Task<string> HttpPostAsync(string url, IDictionary<string, string> data = null, IDictionary<string, string> headers = null, int timeout = 0)
+        public async Task<string> HttpPostAsync(string url, IDictionary<string, string> data = null, IReadOnlyDictionary<string, string> headers = null, int timeout = 0)
         {
-            Runtime.DebugWrite($"Request url: {url}");
+            Runtime.DebugWrite("Request host: " + SafeRequestHost(url));
 
             var httpClient = _httpClient;
             HttpResponseMessage response;
@@ -248,7 +258,45 @@ namespace Lexplosion.Logic.Network
             }
             catch (Exception ex)
             {
-                Runtime.DebugWrite($"url: {url}, Exception: {ex}, stack trace: {new System.Diagnostics.StackTrace()}");
+                Runtime.DebugWrite("Request failed: " + SafeRequestHost(url) + ", error: " + ex.GetType().Name);
+                return null;
+            }
+        }
+
+        public async Task<string> HttpPostAsync(string url, CancellationToken cancellationToken, IDictionary<string, string> data = null, IReadOnlyDictionary<string, string> headers = null, int timeout = 0)
+        {
+            Runtime.DebugWrite("Request host: " + SafeRequestHost(url));
+            var httpClient = _httpClient;
+
+            try
+            {
+                using (var request = new HttpRequestMessage(HttpMethod.Post, url))
+                using (var timeoutCancellation = timeout > 0 ? CancellationTokenSource.CreateLinkedTokenSource(cancellationToken) : null)
+                {
+                    request.Content = data != null ? new FormUrlEncodedContent(data) : new FormUrlEncodedContent(Enumerable.Empty<KeyValuePair<string, string>>());
+                    request.Content.Headers.ContentType = new MediaTypeHeaderValue("application/x-www-form-urlencoded");
+                    AddHeaders(request, headers);
+
+                    if (timeoutCancellation != null)
+                        timeoutCancellation.CancelAfter(TimeSpan.FromMilliseconds(timeout));
+
+                    var token = timeoutCancellation != null ? timeoutCancellation.Token : cancellationToken;
+                    using (var response = await httpClient.SendAsync(request, token).ConfigureAwait(false))
+                    {
+                        if (!response.IsSuccessStatusCode)
+                            return null;
+
+                        return await response.Content.ReadAsStringAsync().ConfigureAwait(false);
+                    }
+                }
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                throw;
+            }
+            catch (Exception ex)
+            {
+                Runtime.DebugWrite("Request failed: " + SafeRequestHost(url) + ", error: " + ex.GetType().Name);
                 return null;
             }
         }
@@ -260,16 +308,16 @@ namespace Lexplosion.Logic.Network
             return task.Result.Content;
         }
 
-        public RequestResult HttpGetWithFullResult(string url, Dictionary<string, string> headers = null, int timeout = 0)
+        public RequestResult HttpGetWithFullResult(string url, IReadOnlyDictionary<string, string> headers = null, int timeout = 0)
         {
             var task = Task.Run(() => HttpGetAsync(url, headers, timeout));
             task.Wait();
             return task.Result;
         }
 
-        public async Task<RequestResult> HttpGetAsync(string url, IDictionary<string, string> headers = null, int timeout = 0)
+        public async Task<RequestResult> HttpGetAsync(string url, IReadOnlyDictionary<string, string> headers = null, int timeout = 0)
         {
-            Runtime.DebugWrite($"Request url: {url}");
+            Runtime.DebugWrite("Request host: " + SafeRequestHost(url));
 
             var httpClient = _httpClient;
             try
@@ -292,7 +340,7 @@ namespace Lexplosion.Logic.Network
 
                 if (!response.IsSuccessStatusCode)
                 {
-                    Runtime.DebugWrite($"url: {url}, Error Status Code {response.StatusCode}, stack trace: {new System.Diagnostics.StackTrace()}");
+                    Runtime.DebugWrite("Request returned " + response.StatusCode + " from " + SafeRequestHost(url));
                     return RequestResult.Error(response.StatusCode);
                 }
 
@@ -301,7 +349,47 @@ namespace Lexplosion.Logic.Network
             }
             catch (Exception ex)
             {
-                Runtime.DebugWrite($"url: {url}, Exception: {ex}, stack trace: {new System.Diagnostics.StackTrace()}");
+                Runtime.DebugWrite("Request failed: " + SafeRequestHost(url) + ", error: " + ex.GetType().Name);
+                return RequestResult.Error();
+            }
+        }
+
+        public async Task<RequestResult> HttpGetAsync(string url, CancellationToken cancellationToken, IReadOnlyDictionary<string, string> headers = null, int timeout = 0)
+        {
+            Runtime.DebugWrite("Request host: " + SafeRequestHost(url));
+            var httpClient = _httpClient;
+
+            try
+            {
+                using (var request = new HttpRequestMessage(HttpMethod.Get, url))
+                using (var timeoutCancellation = timeout > 0 ? CancellationTokenSource.CreateLinkedTokenSource(cancellationToken) : null)
+                {
+                    AddHeaders(request, headers);
+
+                    if (timeoutCancellation != null)
+                        timeoutCancellation.CancelAfter(TimeSpan.FromMilliseconds(timeout));
+
+                    var token = timeoutCancellation != null ? timeoutCancellation.Token : cancellationToken;
+                    using (var response = await httpClient.SendAsync(request, token).ConfigureAwait(false))
+                    {
+                        if (!response.IsSuccessStatusCode)
+                        {
+                            Runtime.DebugWrite("Request returned " + response.StatusCode + " from " + SafeRequestHost(url));
+                            return RequestResult.Error(response.StatusCode);
+                        }
+
+                        var result = await response.Content.ReadAsStringAsync().ConfigureAwait(false);
+                        return RequestResult.Success(result, response.StatusCode);
+                    }
+                }
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                throw;
+            }
+            catch (Exception ex)
+            {
+                Runtime.DebugWrite("Request failed: " + SafeRequestHost(url) + ", error: " + ex.GetType().Name);
                 return RequestResult.Error();
             }
         }
@@ -314,14 +402,14 @@ namespace Lexplosion.Logic.Network
             return (request.GetResponse().ContentType.StartsWith("text/html"));
         }
 
-        public RequestResult HttpPostJson(string url, string data, IDictionary<string, string> headers = null)
+        public RequestResult HttpPostJson(string url, string data, IReadOnlyDictionary<string, string> headers = null)
         {
             return HttpPostJsonAsync(url, data, headers).ConfigureAwait(false).GetAwaiter().GetResult();
         }
 
-        public async Task<RequestResult> HttpPostJsonAsync(string url, string data, IDictionary<string, string> headers = null)
+        public async Task<RequestResult> HttpPostJsonAsync(string url, string data, IReadOnlyDictionary<string, string> headers = null)
         {
-            Runtime.DebugWrite($"Request url: {url}");
+            Runtime.DebugWrite("Request host: " + SafeRequestHost(url));
             HttpStatusCode? httpStatus = null;
 
             var httpClient = _httpClient;
@@ -359,7 +447,7 @@ namespace Lexplosion.Logic.Network
             }
             catch (Exception ex)
             {
-                Runtime.DebugWrite($"url: {url}, Exception: {ex}, stack trace: {new System.Diagnostics.StackTrace()}");
+                Runtime.DebugWrite("Request failed: " + SafeRequestHost(url) + ", error: " + ex.GetType().Name);
             }
 
             return RequestResult.Error(httpStatus);
@@ -374,7 +462,7 @@ namespace Lexplosion.Logic.Network
 
         public async Task<byte[]> LoadCertificateAsync(string url)
         {
-            Runtime.DebugWrite($"Load certificate for {url}");
+            Runtime.DebugWrite("Load certificate from " + SafeRequestHost(url));
 
             try
             {
@@ -409,12 +497,19 @@ namespace Lexplosion.Logic.Network
             }
         }
 
-        public async Task<HttpResponseMessage> GetResponse(string url, HttpCompletionOption completionOption, CancellationToken token)
-        {
-            return await _httpClient.GetAsync(url, completionOption, token);
-        }
+		public async Task<HttpResponseMessage> GetResponse(string url, HttpCompletionOption completionOption, CancellationToken token, IReadOnlyDictionary<string, string> headers = null)
+		{
+			var request = new HttpRequestMessage(HttpMethod.Get, url);
 
-        private void AddHeaders(HttpRequestMessage request, IDictionary<string, string> headers)
+			if (headers != null)
+			{
+				AddHeaders(request, headers);
+			}
+
+			return await _httpClient.SendAsync(request, completionOption, token);
+		}
+
+		private void AddHeaders(HttpRequestMessage request, IReadOnlyDictionary<string, string> headers)
         {
             if (headers != null)
             {

@@ -1,253 +1,169 @@
-﻿using Lexplosion.UI.WPF.Tools;
-using Lexplosion.UI.WPF.Mvvm.ViewModels;
+﻿using Lexplosion.Global;
+using Lexplosion.UI.WPF.Core;
+using Lexplosion.UI.WPF.Core.Services;
+using Lexplosion.UI.WPF.WindowComponents.Header;
 using System;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using Lexplosion.UI.WPF.Mvvm.ViewModels.Modal;
+using Lexplosion.UI.WPF.Mvvm.Views.Pages.AddonDetails;
+using Lexplosion.UI.WPF.Mvvm.ViewModels.AddonsRepositories;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Media.Imaging;
-using System.Linq;
-using System.Collections;
-using Lexplosion.UI.WPF.Core.Objects;
-using Lexplosion.UI.WPF.WindowComponents.Header;
-using Lexplosion.UI.WPF.Core;
-using Lexplosion.UI.WPF.Core.Tools;
-using Lexplosion.Global;
 
 namespace Lexplosion.UI.WPF.Mvvm.Views.Windows
 {
-    public interface IScalable
-    {
-        double ActualWidth { get; }
-        double ActualHeight { get; }
-        double ScalingFactor { get; }
-    }
-
     /// <summary>
     /// Логика взаимодействия для MainWindow.xaml
     /// </summary>
-    public partial class MainWindow : Window, IScalable
+    public partial class MainWindow : Window
     {
-        private readonly DoubleAnimation _defaultChangeThemeAnimation = new DoubleAnimation()
-        {
-            From = 1700,
-            To = 0,
-            Duration = TimeSpan.FromSeconds(0.35 * 3),
-            EasingFunction = new SineEase
-            { EasingMode = EasingMode.EaseInOut }
-        };
+        private int _themeTransitionVersion;
 
         private readonly AppCore _appCore;
-        private bool _isScalled = false;
-        private Gallery _gallery;
-
-
-        public string currentLang = "ru";
-
-        public double ScalingKeff { get; private set; } = 1;
-        public double ScalingFactor { get; private set; } = 1;
+        private ScalingService _scalingService;
 
         public MainWindow(AppCore appCore)
         {
-            InitializeComponent();
-
             _appCore = appCore;
+            _appCore.Resources["ScalingFactorValue"] = _appCore.Settings.Core.ZoomLevel;
+
+            InitializeComponent();
+            MouseDown += delegate { try { DragMove(); } catch { } };
+            this.Closing += OmWindowClosing;
 
             PrepareAnimationForThemeService();
 
-            MouseDown += delegate { try { DragMove(); } catch { } };
-			this.Closing += Close;
-
-			HeaderContainer.DataContext = new WindowHeaderArgs(GlobalData.GeneralSettings.AppHeaderTemplateName, Close, Maximized, Minimized);
-
+            HeaderContainer.DataContext = new WindowHeaderArgs(GlobalData.GeneralSettings.AppHeaderTemplateName, Close, Maximized, Minimized);
             _appCore.Settings.ThemeService.AppHeaderTemplateNameChanged += () =>
             {
                 HeaderContainer.DataContext = new WindowHeaderArgs(_appCore.Settings.ThemeService.SelectedAppHeaderTemplateName, Close, Maximized, Minimized);
             };
 
-            _gallery = appCore.GalleryManager;
-            InitGallery();
+            ImageViewer.DataContext = appCore.GalleryManager;
+
+            Loaded += MainWindow_Loaded;
+            PreviewKeyDown += OnEscapeKeyDown;
+        }
+
+        private void OnEscapeKeyDown(object sender, KeyEventArgs e)
+        {
+            if (e.Key != Key.Escape || _appCore.ModalNavigationStore.CurrentViewModel != null || _appCore.GalleryManager.HasSelectedImage)
+                return;
+
+            if (_appCore.ModalNavigationStore.SuspendedViewModel is ThemeManagerViewModel manager)
+            {
+                e.Handled = true;
+                manager.ReturnFromPreview();
+                return;
+            }
+
+            if (_appCore.NavigationStore.CurrentViewModel is not LexplosionAddonsRepositoryViewModel repository || !repository.IsAddonDetailsOpen)
+                return;
+
+            var details = FindVisibleAddonDetails(ContainerGrid);
+            if (details?.TryCloseFromEscape() == true)
+                e.Handled = true;
+        }
+
+        /// <summary>
+        /// Searches only realized, visible visuals without applying control templates.
+        /// </summary>
+        private static AddonDetailsView FindVisibleAddonDetails(DependencyObject element)
+        {
+            if (element is UIElement uiElement && !uiElement.IsVisible)
+                return null;
+
+            if (element is AddonDetailsView details)
+                return details;
+
+            int count = VisualTreeHelper.GetChildrenCount(element);
+            for (int i = 0; i < count; i++)
+            {
+                var child = FindVisibleAddonDetails(VisualTreeHelper.GetChild(element, i));
+                if (child != null)
+                    return child;
+            }
+
+            return null;
+        }
+
+        private void MainWindow_Loaded(object sender, RoutedEventArgs e)
+        {
+            if (_scalingService != null) return;
+
+            _scalingService = new ScalingService(_appCore, this, ContainerGrid);
+            _scalingService.ChangeNoFactorSizeValues(Width, Height);
+            _scalingService.Rescale(this, ContainerGrid);
         }
 
         private void PrepareAnimationForThemeService()
         {
             var themeService = _appCore.Settings.ThemeService;
-
-            _defaultChangeThemeAnimation.Completed += (sender, e) =>
-            {
-                PaintArea.Visibility = Visibility.Hidden;
-            };
-
-            themeService.BeforeAnimations.Add(() =>
-            {
-                PaintArea.Opacity = 1;
-                PaintArea.Visibility = Visibility.Visible;
-                PaintArea.Background = CreateBrushFromVisual(this);
-            });
-
-            themeService.Animations.Add(() =>
-            {
-                PaintArea.BeginAnimation(OpacityProperty, _defaultChangeThemeAnimation);
-                CircleReveal.BeginAnimation(EllipseGeometry.RadiusXProperty, _defaultChangeThemeAnimation);
-                CircleReveal.BeginAnimation(EllipseGeometry.RadiusYProperty, _defaultChangeThemeAnimation);
-            });
-
-            /// 
-            /// Анимации для welcomepage
-            /// 
-
-            var welcomePageChangeThemeAnimation = new DoubleAnimation()
-            {
-                From = 1700,
-                To = 0,
-                Duration = TimeSpan.FromSeconds(0.35 * 4),
-                EasingFunction = new SineEase
-                { EasingMode = EasingMode.EaseInOut }
-            };
-
-            themeService.BeforeAnimationsList["welcome-page"] = () =>
-            {
-                CircleReveal.Center = new Point(309, 261);
-                PaintArea.Opacity = 1;
-                PaintArea.Visibility = Visibility.Visible;
-                PaintArea.Background = CreateBrushFromVisual(this);
-            };
-
-            themeService.AnimationsList["welcome-page"] = (complete) =>
-            {
-                welcomePageChangeThemeAnimation.Completed += (sender, e) => 
-                {
-                    CircleReveal.Center = new Point(101, 22);
-                    complete?.Invoke();
-                };
-                PaintArea.BeginAnimation(OpacityProperty, welcomePageChangeThemeAnimation);
-                CircleReveal.BeginAnimation(EllipseGeometry.RadiusXProperty, welcomePageChangeThemeAnimation);
-                CircleReveal.BeginAnimation(EllipseGeometry.RadiusYProperty, welcomePageChangeThemeAnimation);
-            };
+            themeService.BeforeAnimations.Add(CaptureTheme);
+            themeService.Animations.Add(() => AnimateTheme(TimeSpan.FromMilliseconds(350), null));
+            themeService.BeforeAnimationsList["welcome-page"] = CaptureTheme;
+            themeService.AnimationsList["welcome-page"] = complete => AnimateTheme(TimeSpan.FromMilliseconds(350), complete);
         }
 
-        private void InitGallery()
+        /// <summary>
+        /// Captures the current theme before the dictionary swap, excluding the previous transition.
+        /// </summary>
+        private void CaptureTheme()
         {
-            ImageViewer.Visibility = _gallery.HasSelectedImage ? Visibility.Visible : Visibility.Collapsed;
+            ClearThemeTransition();
 
-            _gallery.StateChanged += OnGalleryStateChanged;
+            if (!IsLoaded || ContainerGrid.ActualWidth <= 0 || ContainerGrid.ActualHeight <= 0)
+                return;
 
-            CloseImage.Click += OnCloseImageClicked;
-            //NextImage.Click += OnNextImageClicked;
-            //PrevImage.Click += OnPrevImageClicked;
-
-            //// Создаем привязку
-            //Binding hasPrevBinding = new Binding("HasPrev")
-            //{
-            //    Source = _gallery, // Источник данных
-            //    Mode = BindingMode.OneWay, // Режим привязки (двусторонний)
-            //    UpdateSourceTrigger = UpdateSourceTrigger.PropertyChanged // Обновление источника при изменении текста
-            //};
-
-            //// Создаем привязку
-            //Binding hasNextBinding = new Binding("HasNext")
-            //{
-            //    Source = _gallery, // Источник данных
-            //    Mode = BindingMode.OneWay, // Режим привязки (двусторонний)
-            //    UpdateSourceTrigger = UpdateSourceTrigger.PropertyChanged // Обновление источника при изменении текста
-            //};
-
-            //// Устанавливаем привязку для свойства Text
-            //PrevImage.SetBinding(FrameworkElement.IsEnabledProperty, hasPrevBinding);
-            //NextImage.SetBinding(FrameworkElement.IsEnabledProperty, hasNextBinding);
+            PaintArea.Background = CreateBrushFromVisual(ContainerGrid);
+            PaintArea.Opacity = 1;
+            PaintArea.Visibility = Visibility.Visible;
         }
 
-        private void OnGalleryStateChanged()
+        /// <summary>
+        /// Fades the old snapshot out over the live new theme without capturing a second bitmap.
+        /// </summary>
+        private void AnimateTheme(TimeSpan duration, Action complete)
         {
-            ImageViewer.Visibility = _gallery.HasSelectedImage ? Visibility.Visible : Visibility.Collapsed;
-
-            if (!_gallery.HasSelectedImage)
-                Image.ImageSource = null;
-            if (Image.ImageSource == null || Image.ImageSource.ToString() == "pack://Application:,,,/Assets/images/icons/non_image.png")
+            if (PaintArea.Background == null)
             {
-                BitmapImage image = null;
-
-                Runtime.TaskRun(() =>
-                {
-                    if (_gallery.SelectedImageSource is byte[] byteImage)
-                    {
-                        image = ImageTools.ToImage(byteImage) ?? image;
-                    }
-                    else if (_gallery.SelectedImageSource is string stringImage)
-                    {
-                        image = new BitmapImage(new Uri(stringImage)) ?? image;
-                    }
-
-                    App.Current.Dispatcher.Invoke(() =>
-                    {
-                        Image.ImageSource = image;
-                    });
-                });
-
-            }
-        }
-
-        #region Image Viewer
-
-
-        private void OnPrevImageClicked(object sender, RoutedEventArgs e)
-        {
-            throw new NotImplementedException();
-        }
-
-        private void OnNextImageClicked(object sender, RoutedEventArgs e)
-        {
-            throw new NotImplementedException();
-        }
-
-        private void OnCloseImageClicked(object sender, RoutedEventArgs e)
-        {
-            _gallery.CloseImage();
-        }
-
-
-        #endregion ImageViewer
-
-
-        private void Scalling()
-        {
-            double factor = 0.25;
-            var yScale = factor + 1;
-
-            if (_isScalled)
-            {
-                factor *= -1;
-                yScale = 1;
+                complete?.Invoke();
+                return;
             }
 
-            ContainerGrid.LayoutTransform = new ScaleTransform(yScale, yScale);
-            this.Width += Width * factor;
-            this.Height += Height * factor;
-            ScalingFactor = factor;
-            // Bring window center screen
-            var screenHeight = System.Windows.SystemParameters.PrimaryScreenHeight;
-            var screenWidth = System.Windows.SystemParameters.PrimaryScreenWidth;
-            Top = (screenHeight - Height) / 2;
-            Left = (screenWidth - Width) / 2;
+            int version = _themeTransitionVersion;
+            var animation = new DoubleAnimation(1, 0, duration)
+            {
+                EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut },
+                FillBehavior = FillBehavior.HoldEnd
+            };
+            animation.Completed += (sender, args) =>
+            {
+                if (version != _themeTransitionVersion)
+                    return;
 
-            _isScalled = !_isScalled;
+                ClearThemeTransition();
+                complete?.Invoke();
+            };
+
+            PaintArea.BeginAnimation(OpacityProperty, animation);
         }
 
-        private void Close(object sender, System.ComponentModel.CancelEventArgs e)
+        private void ClearThemeTransition()
+        {
+            _themeTransitionVersion++;
+            PaintArea.Visibility = Visibility.Hidden;
+            PaintArea.Background = null;
+            PaintArea.BeginAnimation(OpacityProperty, null);
+            PaintArea.Opacity = 1;
+        }
+
+        private void OmWindowClosing(object sender, System.ComponentModel.CancelEventArgs e)
         {
             Runtime.Exit();
-        }
-
-
-        private void Grid_MouseEnter(object sender, MouseEventArgs e)
-        {
-            var grid = (Grid)sender;
-
-            for (int i = 0; i < grid.ColumnDefinitions.Count; i++)
-            {
-                //Runtime.DebugWrite(i.ToString() + " " + grid.ColumnDefinitions[i].ActualWidth.ToString());
-            }
         }
 
 
@@ -277,79 +193,8 @@ namespace Lexplosion.UI.WPF.Mvvm.Views.Windows
             this.WindowState = WindowState.Minimized;
         }
 
-        private void CloseWindow_Click(object sender, RoutedEventArgs e)
-        {
-            App.Current.MainWindow.Close();
-        }
-
-        private void MaximazedWindow_Click(object sender, RoutedEventArgs e)
-        {
-            if (this.WindowState == WindowState.Maximized)
-            {
-                this.WindowState = WindowState.Normal;
-                Runtime.DebugWrite(this.ActualWidth.ToString() + " x " + this.ActualHeight.ToString());
-            }
-            else
-            {
-                this.WindowState = WindowState.Maximized;
-            }
-        }
-
-        private void MinimazedWindow_Click(object sender, RoutedEventArgs e)
-        {
-            this.WindowState = WindowState.Minimized;
-        }
-
 
         #endregion Window State
-
-
-        private void Button_Click_2(object sender, RoutedEventArgs e)
-        {
-            //App.Current.Resources.MergedDictionaries.Clear();
-
-            App.Current.Resources.MergedDictionaries.Clear();
-
-            App.Current.Resources.MergedDictionaries.Add(new ResourceDictionary()
-            {
-                Source = new Uri("pack://application:,,,/Resources/Fonts.xaml")
-            });
-            App.Current.Resources.MergedDictionaries.Add(new ResourceDictionary()
-            {
-                Source = new Uri("pack://application:,,,/Resources/Icons.xaml")
-            });
-            App.Current.Resources.MergedDictionaries.Add(new ResourceDictionary()
-            {
-                Source = new Uri("pack://application:,,,/Resources/Styles/TextBlock.xaml")
-            });
-            App.Current.Resources.MergedDictionaries.Add(new ResourceDictionary()
-            {
-                Source = new Uri("pack://application:,,,/Resources/Styles/Buttons.xaml")
-            });
-            App.Current.Resources.MergedDictionaries.Add(new ResourceDictionary()
-            {
-                Source = new Uri("pack://application:,,,/Resources/Styles/TextBox.xaml")
-            });
-            App.Current.Resources.MergedDictionaries.Add(new ResourceDictionary()
-            {
-                Source = new Uri("pack://application:,,,/Resources/Styles/CheckBox.xaml")
-            });
-
-            if (currentLang == "ru")
-            {
-                App.Current.Resources.MergedDictionaries.Add(new ResourceDictionary()
-                {
-                    Source = new Uri("pack://application:,,,/Assets/langs/ru-RU.xaml")
-                });
-            }
-            else
-            {
-                App.Current.Resources.MergedDictionaries.Add(new ResourceDictionary()
-                {
-                    Source = new Uri("pack://application:,,,/Assets/langs/en-US.xaml")
-                });
-            }
-        }
 
 
         // TODO : Сделать для подобных махинаций отдельный класс
@@ -363,163 +208,16 @@ namespace Lexplosion.UI.WPF.Mvvm.Views.Windows
             if (v == null)
                 throw new ArgumentNullException("v");
 
-            var _dpi = System.Windows.Media.VisualTreeHelper.GetDpi(this);
-
-            var target = new RenderTargetBitmap((int)(this.ActualWidth * _dpi.DpiScaleX), (int)(this.ActualHeight * _dpi.DpiScaleY),
-                                                _dpi.PixelsPerInchX, _dpi.PixelsPerInchY, PixelFormats.Default);
+            var dpi = VisualTreeHelper.GetDpi(v);
+            var size = ((FrameworkElement)v).RenderSize;
+            var target = new RenderTargetBitmap(Math.Max(1, (int)Math.Ceiling(size.Width * dpi.DpiScaleX)),
+                Math.Max(1, (int)Math.Ceiling(size.Height * dpi.DpiScaleY)),
+                dpi.PixelsPerInchX, dpi.PixelsPerInchY, PixelFormats.Pbgra32);
             target.Render(v);
             var brush = new ImageBrush(target);
             brush.Freeze();
             return brush;
         }
 
-
-        public static bool Contains(ICollection collection, string key)
-        {
-            if (collection == null || collection.Count == 0)
-                return false;
-
-            foreach (var item in collection)
-            {
-                if (item is string str)
-                {
-                    if (str.Contains(key))
-                    {
-                        return true;
-                    }
-                }
-            }
-            return false;
-        }
-
-        private void ChangeTheme_MouseDown(object sender, MouseButtonEventArgs e)
-        {
-            var themeService = _appCore.Settings.ThemeService;
-            Theme selectedTheme = null;
-            //if (themeService.SelectedTheme.Name == "Open Space")
-            //{
-            //    var resourceLoader = new ResourcesLoader();
-            //    var newTheme = resourceLoader.LoadThemeFromPath("D:\\EmptyFolder\\Theme1.xml");
-            //    themeService.AddAndActiveTheme(newTheme.Item2);
-            //    return;
-            //}
-            //else 
-            if (themeService.SelectedTheme.Name == "Light Punch")
-            {
-                selectedTheme = themeService.Themes.FirstOrDefault(t => t.Name == "Open Space");
-            }
-            else
-            {
-                selectedTheme = themeService.Themes.FirstOrDefault(t => t.Name == "Light Punch");
-            }
-
-            themeService.ChangeTheme(selectedTheme);
-        }
-
-        private void Dba_Completed(object sender, EventArgs e, Border border)
-        {
-            PaintArea.Visibility = Visibility.Hidden;
-            border.IsEnabled = true;
-            // TODO: !IMPORTANT! Придумать как от этого избавиться. 
-            //GC.Collect();
-        }
-
-        private void ChangeLanguage_MouseDown(object sender, MouseButtonEventArgs e)
-        {
-            if (currentLang == "ru")
-            {
-                App.Current.Resources.MergedDictionaries.Add(new ResourceDictionary()
-                {
-                    Source = new Uri("pack://application:,,,/Assets/langs/en-US.xaml")
-                });
-                currentLang = "en";
-            }
-            else
-            {
-                App.Current.Resources.MergedDictionaries.Add(new ResourceDictionary()
-                {
-                    Source = new Uri("pack://application:,,,/Assets/langs/ru-RU.xaml")
-                });
-                currentLang = "ru";
-            }
-        }
-
-        private void Border_MouseDown_2(object sender, MouseButtonEventArgs e)
-        {
-            ChangeWHPHorizontalOrintationAnimation();
-        }
-
-
-        private void ChangeWHPHorizontalOrintationAnimation()
-        {
-            //var opacityAdditionalFuncsHideAnimation = new DoubleAnimation()
-            //{
-            //    Duration = TimeSpan.FromSeconds(0.35 / 2),
-            //    To = 0
-            //};
-
-            //var opacityHideAnimation = new DoubleAnimation()
-            //{
-            //    Duration = TimeSpan.FromSeconds(0.35 / 2),
-            //    To = 0
-            //};
-
-            //var opacityShowAnimation = new DoubleAnimation()
-            //{
-            //    Duration = TimeSpan.FromSeconds(0.35 / 2),
-            //    To = 1
-            //};
-
-            //// перемещаем кнопки и панель в нужную сторону.
-            //opacityHideAnimation.Completed += (object sender, EventArgs e) =>
-            //{
-            //    ChangeWHPHorizontalOrintation();
-            //    WindowHeaderPanelButtonsGrid.BeginAnimation(OpacityProperty, opacityShowAnimation);
-            //    AddtionalFuncs.BeginAnimation(OpacityProperty, opacityShowAnimation);
-            //};
-
-            //// скрываем 
-            //WindowHeaderPanelButtonsGrid.BeginAnimation(OpacityProperty, opacityHideAnimation);
-            //AddtionalFuncs.BeginAnimation(OpacityProperty, opacityAdditionalFuncsHideAnimation);
-        }
-
-        private void ChangeWHPHorizontalOrintation()
-        {
-            //if (WindowHeaderPanelButtonsGrid.HorizontalAlignment == HorizontalAlignment.Left)
-            //{
-            //    WindowHeaderPanelButtons.RenderTransform = new RotateTransform(180);
-            //    WindowHeaderPanelButtonsGrid.HorizontalAlignment = HorizontalAlignment.Right;
-
-            //    AddtionalFuncs.HorizontalAlignment = HorizontalAlignment.Left;
-
-            //    Grid.SetColumn(DebugPanel, 0);
-            //    Grid.SetColumn(WindowHeaderPanelButtons, 1);
-
-            //    RuntimeApp.HeaderState = HeaderState.Right;
-            //}
-            //else
-            //{
-            //    WindowHeaderPanelButtons.RenderTransform = new RotateTransform(360);
-            //    WindowHeaderPanelButtonsGrid.HorizontalAlignment = HorizontalAlignment.Left;
-
-            //    AddtionalFuncs.HorizontalAlignment = HorizontalAlignment.Right;
-
-            //    Grid.SetColumn(DebugPanel, 1);
-            //    Grid.SetColumn(WindowHeaderPanelButtons, 0);
-
-            //    RuntimeApp.HeaderState = HeaderState.Left;
-            //}
-        }
-
-        private void ScaleFit_MouseDown(object sender, MouseButtonEventArgs e)
-        {
-            Scalling();
-        }
-
-        private void Grid_MouseDown(object sender, MouseButtonEventArgs e)
-        {
-            var grid = (Grid)sender;
-            //Runtime.DebugWrite(grid.ActualWidth.ToString() + "x" + grid.ActualHeight.ToString());
-        }
     }
 }

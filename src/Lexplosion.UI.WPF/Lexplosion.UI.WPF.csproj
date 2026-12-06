@@ -8,8 +8,8 @@
     <UseWindowsForms>true</UseWindowsForms>
     <StartupObject>Lexplosion.UI.WPF.RuntimeApp</StartupObject>
     <ApplicationIcon>Assets\images\icons\logo.ico</ApplicationIcon>
-    <AssemblyVersion>1.0.3.1</AssemblyVersion>
-    <FileVersion>1.0.3.1</FileVersion>
+    <AssemblyVersion>1.0.3.2</AssemblyVersion>
+    <FileVersion>1.0.3.2</FileVersion>
     <GenerateAssemblyInfo>true</GenerateAssemblyInfo>
   </PropertyGroup>
 
@@ -53,6 +53,7 @@
     <PackageReference Include="Hardcodet.NotifyIcon.Wpf" />
     <PackageReference Include="MarkdownWPF" />
     <PackageReference Include="MarkdownWPF.Html" />
+    <PackageReference Include="Microsoft.Web.WebView2" />
     <PackageReference Include="Newtonsoft.Json" />
     <PackageReference Include="System.Linq.Dynamic.Core" />
     <PackageReference Include="VirtualizingWrapPanel" />
@@ -60,6 +61,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Lexplosion.Core\Lexplosion.Core.csproj" />
+    <ProjectReference Include="..\Lexplosion.QA\Lexplosion.QA.csproj" Condition="'$(Configuration)' == 'Debug'" />
   </ItemGroup>
 
   <ItemGroup>
@@ -77,7 +79,8 @@
     </EmbeddedResource>
   </ItemGroup>
 
-  <Target Name="CopyCoreZip" BeforeTargets="PreBuildEvent">
-    <Copy SourceFiles="$(SolutionDir)DLL\Lexplosion.Core.zip" DestinationFolder="$(ProjectDir)Resources\Libraries" SkipUnchangedFiles="true" />
+  <!-- Project references must build Core (and create the ZIP) before this copy. -->
+  <Target Name="CopyCoreZip" AfterTargets="ResolveProjectReferences" Condition="'$(DesignTimeBuild)' != 'true'">
+    <Copy SourceFiles="$(LexplosionArchiveDirectory)Lexplosion.Core.zip" DestinationFolder="$(MSBuildProjectDirectory)\Resources\Libraries" SkipUnchangedFiles="true" />
   </Target>
 </Project>

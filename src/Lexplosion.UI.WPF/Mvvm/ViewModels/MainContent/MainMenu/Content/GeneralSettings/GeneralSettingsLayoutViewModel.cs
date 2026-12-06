@@ -1,6 +1,5 @@
 ﻿using Lexplosion.UI.WPF.Core;
 using Lexplosion.UI.WPF.Core.Objects;
-using System.Linq;
 
 namespace Lexplosion.UI.WPF.Mvvm.ViewModels.MainContent.MainMenu
 {
@@ -24,7 +23,6 @@ namespace Lexplosion.UI.WPF.Mvvm.ViewModels.MainContent.MainMenu
         private void InitDefaultSettingsTabMenu()
         {
             AddTabItem(new TabItemModel("General", _generalSettingsViewModel, true));
-            SelectedItem = Tabs.First();
             AddTabItem(new TabItemModel("Appearance", _appearanceViewModel));
             AddTabItem(new TabItemModel("Language", _languageViewModel));
             AddTabItem(new TabItemModel("Accounts", _accountsViewModel));

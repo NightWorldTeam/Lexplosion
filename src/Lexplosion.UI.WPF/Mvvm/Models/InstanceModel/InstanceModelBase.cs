@@ -4,13 +4,17 @@ using Lexplosion.Logic.Management.Import;
 using Lexplosion.Logic.Management.Instances;
 using Lexplosion.Logic.Objects;
 using Lexplosion.UI.WPF.Core;
+using Lexplosion.UI.Core.Threading;
 using Lexplosion.UI.WPF.Core.Notifications;
 using Lexplosion.UI.WPF.Core.Objects;
+using Lexplosion.UI.WPF.Core.Tools;
 using Lexplosion.UI.WPF.Extensions;
 using Lexplosion.UI.WPF.Mvvm.ViewModels.Modal;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
 
 namespace Lexplosion.UI.WPF.Mvvm.Models.Mvvm.InstanceModel
 {
@@ -41,6 +45,21 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.Mvvm.InstanceModel
         /// Эвент для контроллеров для удаление из библиотеки.
         /// </summary>
         public static event Action<InstanceModelBase> GlobalDeletedEvent;
+
+        /// <summary>
+        /// Allows the visible library to prepare its deletion animation before removal is requested.
+        /// </summary>
+        internal static event Action<InstanceModelBase> GlobalDeletingEvent;
+
+        /// <summary>
+        /// Tracks the visual deletion only; core deletion does not wait for it.
+        /// </summary>
+        internal Task DeletionAnimation { get; set; } = Task.CompletedTask;
+
+        /// <summary>
+        /// Releases the hidden card after its collection entry has been removed.
+        /// </summary>
+        internal Action? DeletionAnimationCleanup { get; set; }
         /// <summary>
         /// Эвент для контроллеров для удаление из группы.
         /// </summary>
@@ -129,6 +148,19 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.Mvvm.InstanceModel
         public InstanceClient InstanceClient { get => _instanceClient; }
 
         public string LocalId { get => _instanceClient.LocalId; }
+        public bool IsFavorite => _instanceClient.IsFavorite;
+        public DateTime? LastLaunchDate => _instanceClient.LastLaunchDate;
+
+        /// <summary>
+        /// Persists a favorite without modifying the instance or its groups.
+        /// </summary>
+        internal void ToggleFavorite()
+        {
+            if (!InLibrary || string.IsNullOrEmpty(LocalId))
+                return;
+
+            _instanceClient.MakeFavorite(!IsFavorite);
+        }
         public string WebsiteUrl { get => _instanceClient.WebsiteUrl; }
 
 
@@ -207,14 +239,57 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.Mvvm.InstanceModel
             get => _instanceClient.GetBaseData;
         }
 
-        private InstanceData _addionalData;
-        public InstanceData AdditionalData
+        private readonly object _fullInfoLock = new object();
+        private Task<InstanceData> _fullInfoTask;
+        private int _fullInfoVersion;
+
+        // Share the in-flight request, not just its completed result.
+        // A failed or empty response can be retried on the next request.
+        public Task<InstanceData> GetFullInfoAsync()
         {
-            get
+            lock (_fullInfoLock)
             {
-                return _addionalData ?? (_addionalData = _instanceClient.GetFullInfo());
+                _fullInfoVersion++;
+                if (_fullInfoTask == null || _fullInfoTask.IsFaulted ||
+                    _fullInfoTask.IsCanceled ||
+                    (_fullInfoTask.Status == TaskStatus.RanToCompletion && _fullInfoTask.Result == null))
+                {
+                    _fullInfoTask = Task.Run(() => _instanceClient.GetFullInfo());
+                }
+
+                return _fullInfoTask;
             }
         }
+
+        /// <summary>
+        /// Releases the cached full response when its profile is permanently closed.
+        /// In-flight consumers retain their own task reference.
+        /// </summary>
+        internal void ReleaseFullInfo()
+        {
+            lock (_fullInfoLock)
+            {
+                int version = ++_fullInfoVersion;
+                var task = _fullInfoTask;
+                if (task == null || task.IsCompleted)
+                {
+                    _fullInfoTask = null;
+                    return;
+                }
+
+                task.ContinueWith(completed =>
+                {
+                    lock (_fullInfoLock)
+                    {
+                        if (version == _fullInfoVersion && ReferenceEquals(_fullInfoTask, completed))
+                            _fullInfoTask = null;
+                    }
+                }, CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
+            }
+        }
+
+        // Preserve the existing synchronous API for background consumers.
+        public InstanceData AdditionalData => GetFullInfoAsync().GetAwaiter().GetResult();
 
 
         #region Processes
@@ -320,13 +395,14 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.Mvvm.InstanceModel
                 IsShareDownloading = true;
             }
 
+            System.ComponentModel.PropertyChangedEventManager.AddHandler(_instanceClient, OnInstanceFavoriteChanged, nameof(InstanceClient.IsFavorite));
             _instanceClient.NameChanged += OnNameChanged;
             _instanceClient.LogoChanged += OnLogoChanged;
             _instanceClient.DownloadHandler += OnDownloadProgressChanged;
             _instanceClient.BuildFinished += OnBuildFinished;
 
-            _clientsManager.GroupAdded += OnInstancesGroupAdded;
-            _clientsManager.GroupDeleted += OnInstancesGroupDeleted;
+            _clientsManager.GroupAdded += OnInstancesGroupsChanged;
+            _clientsManager.GroupDeleted += OnInstancesGroupsChanged;
 
             Logo = _instanceClient.Logo;
             TotalDownloads = _instanceClient.DownloadCounts.LongToString();
@@ -335,6 +411,17 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.Mvvm.InstanceModel
             var tags = _instanceClient.Categories.ToList() ?? new List<CategoryBase>();
             tags.Insert(0, versionTag);
             Tags = tags;
+        }
+
+        /// <summary>
+        /// Forwards favorite changes from the core to the UI model.
+        /// </summary>
+        private void OnInstanceFavoriteChanged(object sender, System.ComponentModel.PropertyChangedEventArgs e)
+        {
+            if (e.PropertyName == nameof(InstanceClient.IsFavorite))
+            {
+                _appCore.UiDispatcher.Invoke(() => OnPropertyChanged(nameof(IsFavorite)));
+            }
         }
 
         private void OnStateChanged(StateType stageType)
@@ -385,16 +472,13 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.Mvvm.InstanceModel
             OnPropertyChanged(string.Empty);
         }
 
-        /// <summary>Add commentMore actions
-        /// Завершнение скачивание файлов
+        /// <summary>
+        /// Publishes download completion and reports the result unless an import owns the notification.
         /// </summary>
-        /// <param name="init"></param>
-        /// <param name="errors"></param>
-        /// <param name="isRun"></param>
         private void OnDownloadCompleted(InstanceInit init, IEnumerable<string> errors, bool isRun)
         {
-            Runtime.DebugWrite(Id, color: ConsoleColor.Red);
             IsDownloading = false;
+            DownloadCancelling = false;
 
             if (IsPrepare)
             {
@@ -410,6 +494,7 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.Mvvm.InstanceModel
             DownloadingData = null;
             OnPropertyChanged(nameof(DownloadingData));
             OnPropertyChanged(nameof(IsDownloading));
+            OnPropertyChanged(nameof(IsInstalled));
             DownloadComplited?.Invoke(init, errors, isRun);
             DataChanged?.Invoke();
 
@@ -428,8 +513,8 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.Mvvm.InstanceModel
                 case InstanceInit.DownloadFilesError:
                     {
                         // TODO: В будещем переделать ToastMessage на работу с ключами
-                        var title = _appCore.Resources("FailedToDownloadSomeFiles") as string;
-                        var notifyContent = _appCore.Resources("FailedToDownloadFollowingFiles:_") as string;
+                        var title = _appCore.Resources["FailedToDownloadSomeFiles"] as string;
+                        var notifyContent = _appCore.Resources["FailedToDownloadFollowingFiles:_"] as string;
                         if (errors.Count() > 0)
                         {
                             notifyContent = string.Format(notifyContent, errors.Cast<object>().ToArray());
@@ -439,81 +524,36 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.Mvvm.InstanceModel
                     }
                     break;
                 case InstanceInit.CurseforgeIdError:
-                    {
-                        var title = _appCore.Resources("CurseforgeErrorTitle") as string;
-                        var notifyContent = _appCore.Resources("ExternalIdIncorrect") as string;
-
-                        _appCore.NotificationService.Notify(new SimpleNotification(title, notifyContent, type: NotificationType.Error));
-                    }
+                    NotifyDownloadError("CurseforgeErrorTitle", "ExternalIdIncorrect");
                     break;
                 case InstanceInit.NightworldIdError:
-                    {
-                        var title = _appCore.Resources("NightWorldErrorTitle") as string;
-                        var notifyContent = _appCore.Resources("ExternalIdIncorrect") as string;
-
-                        _appCore.NotificationService.Notify(new SimpleNotification(title, notifyContent, type: NotificationType.Error));
-                    }
+                    NotifyDownloadError("NightWorldErrorTitle", "ExternalIdIncorrect");
                     break;
                 case InstanceInit.ServerError:
-                    {
-                        var title = _appCore.Resources("ServerError") as string;
-                        var notifyContent = _appCore.Resources("FailedToGetDataFromServer") as string;
-
-                        _appCore.NotificationService.Notify(new SimpleNotification(title, notifyContent, type: NotificationType.Error));
-                    }
+                    NotifyDownloadError("ServerError", "FailedToGetDataFromServer");
                     break;
                 case InstanceInit.GuardError:
-                    {
-                        var title = _appCore.Resources("GuardErrorTitle") as string;
-                        var notifyContent = _appCore.Resources("FileVerificationFailed") as string;
-
-                        _appCore.NotificationService.Notify(new SimpleNotification(title, notifyContent, type: NotificationType.Error));
-                    }
+                    NotifyDownloadError("GuardErrorTitle", "FileVerificationFailed");
                     break;
                 case InstanceInit.VersionError:
-                    {
-                        var title = _appCore.Resources("VersionErrorTitle") as string;
-                        var notifyContent = _appCore.Resources("VersionVerificationFailed") as string;
-
-                        _appCore.NotificationService.Notify(new SimpleNotification(title, notifyContent, type: NotificationType.Error));
-                    }
+                    NotifyDownloadError("VersionErrorTitle", "VersionVerificationFailed");
                     break;
                 case InstanceInit.ForgeVersionError:
-                    {
-                        var title = _appCore.Resources("ForgeVersionErrorTitle") as string;
-                        var notifyContent = _appCore.Resources("ModloaderVerificationFailed") as string;
-
-                        _appCore.NotificationService.Notify(new SimpleNotification(title, notifyContent, type: NotificationType.Error));
-                    }
+                    NotifyDownloadError("ForgeVersionErrorTitle", "ModloaderVerificationFailed");
                     break;
                 case InstanceInit.GamePathError:
-                    {
-                        var title = _appCore.Resources("GamePathErrorTitle") as string;
-                        var notifyContent = _appCore.Resources("InvalidGameDirectory") as string;
-
-                        _appCore.NotificationService.Notify(new SimpleNotification(title, notifyContent, type: NotificationType.Error));
-                    }
+                    NotifyDownloadError("GamePathErrorTitle", "InvalidGameDirectory");
                     break;
                 case InstanceInit.ManifestError:
-                    {
-                        var title = _appCore.Resources("ManifestErrorTitle") as string;
-                        var notifyContent = _appCore.Resources("FailedLoadInstanceManifest") as string;
-
-                        _appCore.NotificationService.Notify(new SimpleNotification(title, notifyContent, type: NotificationType.Error));
-                    }
+                    NotifyDownloadError("ManifestErrorTitle", "FailedLoadInstanceManifest");
                     break;
                 case InstanceInit.JavaDownloadError:
-                    {
-                        var title = _appCore.Resources("JavaDownloadErrorTitle") as string;
-                        var notifyContent = _appCore.Resources("TrySetCustomJavaPath") as string;
-
-                        _appCore.NotificationService.Notify(new SimpleNotification(title, notifyContent, type: NotificationType.Error));
-                    }
+                    NotifyDownloadError("JavaDownloadErrorTitle", "TrySetCustomJavaPath");
                     break;
                 case InstanceInit.IsCancelled:
                     {
-                        var title = _appCore.Resources("InstanceDownloadCanceledSuccessfully") as string;
-                        var notifyContent = string.Format(_appCore.Resources("InstanceName:_") as string, Name);
+                        var title = _appCore.Resources["InstanceDownloadCanceledSuccessfully"] as string;
+                        var notifyContent = string.Format(_appCore.Resources["InstanceName:_"] as string, Name);
 
                         _appCore.NotificationService.Notify(new SimpleNotification(title, notifyContent, type: NotificationType.Error));
 
@@ -521,14 +561,19 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.Mvvm.InstanceModel
                         break;
                     }
                 default:
-                    {
-                        var title = _appCore.Resources("UnknownErrorTitle") as string;
-                        var notifyContent = _appCore.Resources("UnknownErrorTryRestartLauncher") as string;
-
-                        _appCore.NotificationService.Notify(new SimpleNotification(title, notifyContent, type: NotificationType.Error));
-                    }
+                    NotifyDownloadError("UnknownErrorTitle", "UnknownErrorTryRestartLauncher");
                     break;
             }
+        }
+
+        /// <summary>
+        /// Reports a download failure using localized notification resources.
+        /// </summary>
+        private void NotifyDownloadError(string titleKey, string descriptionKey)
+        {
+            var title = _appCore.Resources[titleKey] as string;
+            var description = _appCore.Resources[descriptionKey] as string;
+            _appCore.NotificationService.Notify(new SimpleNotification(title, description, type: NotificationType.Error));
         }
 
         private void RunGame()
@@ -582,12 +627,7 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.Mvvm.InstanceModel
             IsSelectedGroupDefault = group.IsDefaultGroup;
         }
 
-        private void OnInstancesGroupDeleted(InstancesGroup group)
-        {
-            OnPropertyChanged(nameof(AvailableGroupsForAdding));
-        }
-
-        private void OnInstancesGroupAdded(InstancesGroup group)
+        private void OnInstancesGroupsChanged(InstancesGroup group)
         {
             OnPropertyChanged(nameof(AvailableGroupsForAdding));
         }
@@ -651,7 +691,12 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.Mvvm.InstanceModel
         /// </summary>
         public void CancelDownload()
         {
-            Runtime.TaskRun(() => _instanceClient.CancelDownload());
+            Runtime.TaskRun(() =>
+            {
+                var state = _instanceClient.State;
+                if (state == StateType.DownloadPrepare || state == StateType.DownloadClient || state == StateType.DownloadJava)
+                    _instanceClient.CancelDownload();
+            });
         }
 
         /// <summary>
@@ -785,11 +830,17 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.Mvvm.InstanceModel
         public void Delete()
         {
             _appCore.ModalNavigationStore.Open(new ConfirmActionViewModel(
-                    _appCore.Resources("DeletingInstance") as string,
-                    string.Format(_appCore.Resources("DeletingInstanceDescription") as string, Name),
-                    _appCore.Resources("YesIWantDeleteInstance") as string,
+                    _appCore.Resources["DeletingInstance"] as string,
+                    string.Format(_appCore.Resources["DeletingInstanceDescription"] as string, Name),
+                    _appCore.Resources["YesIWantDeleteInstance"] as string,
                     (obj) =>
                     {
+                        if (!DeletionAnimation.IsCompleted)
+                            return;
+
+                        DeletionAnimation = Task.CompletedTask;
+                        DeletionAnimationCleanup = null;
+                        GlobalDeletingEvent?.Invoke(this);
                         GlobalDeletedEvent?.Invoke(this);
                         Runtime.TaskRun(() => 
                         {
@@ -826,21 +877,19 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.Mvvm.InstanceModel
         {
             Runtime.TaskRun(() =>
             {
-                PageData = _instanceClient.GetFullInfo();
-                PageData.TotalDownloads.ToString();
-                OnPropertyChanged(nameof(TotalDownloads));
+                PageData = AdditionalData;
+                if (PageData != null)
+                {
+                    OnPropertyChanged(nameof(PageData));
+                    OnPropertyChanged(nameof(TotalDownloads));
+                }
             });
         }
 
 
         public bool Equals(InstanceClient other)
         {
-            if (other == null || other == null)
-            {
-                return false;
-            }
-
-            return _instanceClient == other;
+            return other != null && _instanceClient == other;
         }
 
 
@@ -909,6 +958,10 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.Mvvm.InstanceModel
 
         private void OnDownloadProgressChanged(ProgressHandlerArguments progressHandlerArguments)
         {
+            if (DownloadCancelling || State == StateType.Default || State == StateType.DownloadInCancellation ||
+                State == StateType.Launching || State == StateType.GameRunning)
+                return;
+
             if (!IsDownloading)
             {
                 IsDownloading = true;
@@ -948,7 +1001,25 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.Mvvm.InstanceModel
 
         private void OnLogoChanged()
         {
-            Logo = _instanceClient.Logo;
+            var logo = _instanceClient.Logo;
+            if (!_appCore.UiDispatcher.CheckAccess())
+            {
+                // Decode before posting the result. Only the latest logo may
+                // be published if several downloads finish close together.
+                ImageTools.ToImage(logo);
+                _appCore.UiDispatcher.Post(() => PublishLogo(logo), UiDispatchPriority.Background);
+                return;
+            }
+
+            PublishLogo(logo);
+        }
+
+        private void PublishLogo(byte[] logo)
+        {
+            if (!ReferenceEquals(logo, _instanceClient.Logo))
+                return;
+
+            Logo = logo;
             OnPropertyChanged(nameof(Logo));
             LogoChanged?.Invoke();
             DataChanged?.Invoke();

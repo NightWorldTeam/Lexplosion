@@ -14,6 +14,8 @@ using Lexplosion.UI.WPF.Mvvm.ViewModels.Modal;
 using Lexplosion.UI.WPF.Mvvm.ViewModels.Modal.InstanceTransfer;
 using System;
 using System.Collections.Generic;
+using System.ComponentModel;
+using System.Linq;
 using static Lexplosion.Logic.Management.Import.ImportInterruption;
 
 namespace Lexplosion.UI.WPF.Mvvm.Models
@@ -37,10 +39,13 @@ namespace Lexplosion.UI.WPF.Mvvm.Models
         #region Properties
 
 
+        internal event Action TrayInstancesChanged;
+
         public InstanceModelBase RunningGame { get; private set; }
         private HashSet<object> ExportingInstances { get; } = new HashSet<object>();
 
         public IInstanceController CatalogController { get; }
+        public IInstanceController FeaturedCatalogController { get; }
         public ILibraryInstanceController LibraryController { get; }
         public InstanceSharesController InstanceSharesController { get; }
 
@@ -53,6 +58,7 @@ namespace Lexplosion.UI.WPF.Mvvm.Models
             _appCore = appCore;
             LibraryController = new LibraryController(appCore, clientsManager, Export, SetRunningGame, GetInstanceModelByInstanceClient, AddInstanceModelByInstanceClient);
             CatalogController = new CatalogController(appCore, Export, SetRunningGame, GetInstanceModelByInstanceClient, AddInstanceModelByInstanceClient);
+            FeaturedCatalogController = new CatalogController(appCore, Export, SetRunningGame, GetInstanceModelByInstanceClient, AddInstanceModelByInstanceClient);
             InstanceSharesController = new InstanceSharesController();
 
             OnPropertyChanged(nameof(NotificationService));
@@ -152,6 +158,12 @@ namespace Lexplosion.UI.WPF.Mvvm.Models
         public void AddInstanceModelByInstanceClient(InstanceModelBase instanceModel)
         {
             _instanceModelByInstanceClient.Add(instanceModel.InstanceClient, instanceModel);
+            instanceModel.PropertyChanged += OnTrayInstancePropertyChanged;
+
+            if (instanceModel.State != StateType.Default || instanceModel.IsShareDownloading)
+            {
+                TrayInstancesChanged?.Invoke();
+            }
         }
 
         /// <summary>
@@ -206,6 +218,55 @@ namespace Lexplosion.UI.WPF.Mvvm.Models
             };
 
             _appCore.ModalNavigationStore.Open(leftmenu);
+        }
+
+        /// <summary>
+        /// Notifies tray consumers only about changes affecting active instance membership.
+        /// Progress values are already bound directly to the instance model.
+        /// </summary>
+        private void OnTrayInstancePropertyChanged(object sender, PropertyChangedEventArgs e)
+        {
+            if (e.PropertyName == nameof(InstanceModelBase.State) ||
+                e.PropertyName == nameof(InstanceModelBase.IsShareDownloading) ||
+                e.PropertyName == nameof(InstanceModelBase.IsFavorite))
+            {
+                TrayInstancesChanged?.Invoke();
+            }
+        }
+
+        /// <summary>
+        /// Ищет запущенную сборку среди всех известных моделей, включая скрытые текущей группой библиотеки.
+        /// </summary>
+        internal InstanceModelBase FindRunningGame()
+        {
+            return _instanceModelByInstanceClient.Values.FirstOrDefault(instance => instance.InstanceClient.State == StateType.GameRunning);
+        }
+
+        /// <summary>
+        /// Returns active downloads regardless of the selected library group.
+        /// </summary>
+        internal InstanceModelBase[] FindDownloadingGames()
+        {
+            return _instanceModelByInstanceClient.Values.Where(instance =>
+                instance.State == StateType.DownloadPrepare ||
+                instance.State == StateType.DownloadClient ||
+                instance.State == StateType.DownloadJava ||
+                instance.State == StateType.DownloadInCancellation ||
+                instance.State == StateType.Launching ||
+                instance.IsShareDownloading).ToArray();
+        }
+
+        /// <summary>
+        /// Resolves quick-launch entries using persisted instance metadata across all library groups.
+        /// </summary>
+        internal InstanceModelBase[] FindTrayGames(bool favorites)
+        {
+            IEnumerable<InstanceClient> clients = _clientsManager.GetInstalledInstances();
+            clients = favorites
+                ? clients.Where(client => client.IsFavorite).OrderBy(client => client.Name)
+                : clients.Where(client => client.LastLaunchDate.HasValue).OrderByDescending(client => client.LastLaunchDate).Take(5);
+
+            return clients.Select(LibraryController.GetOrCreate).ToArray();
         }
 
         public void SetRunningGame(InstanceModelBase instanceModelBase)

@@ -450,13 +450,16 @@ namespace Lexplosion.Logic.Management
 				builder.AddJvmArgs("-Xmx" + _settings.Xmx + "M -Xms" + _settings.Xms + "M");
 				builder.AddGameArgs("--username " + _launchAccount.Login + " --version " + data.VersionFile.GameVersion);
 				builder.AddGameArgs("--gameDir \"" + gamePath + "instances/" + _instanceId + "\"");
-				builder.AddGameArgs("--assetsDir \"" + gamePath + "assets" + "\"");
+				builder.AddGameArgs("--assetsDir \"" + gamePath + (string.Equals(data.VersionFile.AssetsVersion, "legacy", StringComparison.OrdinalIgnoreCase) ? "assets/virtual/legacy" : "assets") + "\"");
 				builder.AddGameArgs("--assetIndex " + data.VersionFile.AssetsVersion);
 				builder.AddGameArgs("--uuid " + _launchAccount.UUID + " --accessToken " + _launchAccount.AccessToken + " --userProperties [] --userType mojang");
 				builder.AddGameArgs("--width " + _settings.WindowWidth + " --height " + _settings.WindowHeight);
 
 				command = builder.Build(mainClass);
 			}
+
+			// Legacy Minecraft arguments may reference the old virtual assets directory.
+			command = command.Replace("${game_assets}", "\"" + gamePath + "assets/virtual/legacy\"");
 
 			if (nwClientComplexArguments != null)
 			{
@@ -634,7 +637,7 @@ namespace Lexplosion.Logic.Management
 						UserDisconnected?.Invoke(player);
 					};
 
-					_gameGateway.StatusChanged += StateChanged;
+					_gameGateway.StatusChanged += (status, message) => StateChanged?.Invoke(status, message);
 				}
 			}
 
@@ -642,7 +645,8 @@ namespace Lexplosion.Logic.Management
 			_activeAccount?.SetInGameStatus(GameClientName);
 
 			_processDataReceived?.Invoke("Выполняется запуск игры...");
-			_processDataReceived?.Invoke($"\"{_javaPath}\" {command}");
+			// The command can contain account credentials; do not persist it in console history.
+			_processDataReceived?.Invoke($"\"{_javaPath}\"");
 
 			Runtime.DebugWrite("Run javaPath " + _javaPath);
 			Runtime.DebugWrite($"Minecraft run command: \"{_javaPath}\" {command}");
@@ -1007,6 +1011,7 @@ namespace Lexplosion.Logic.Management
 
 				var serverData = new ControlServerData(LaunсherSettings.ServerIp, true);
 				_gameGateway = new OnlineGameGateway(_activeAccount.UUID, _activeAccount.SessionToken, _services.WebService, serverData, _generalSettings.NetworkDirectConnection);
+				_gameGateway.StatusChanged += (status, message) => StateChanged?.Invoke(status, message);
 				_gameGateway.Initialization(_classInstance._process.Id);
 			}
 		}

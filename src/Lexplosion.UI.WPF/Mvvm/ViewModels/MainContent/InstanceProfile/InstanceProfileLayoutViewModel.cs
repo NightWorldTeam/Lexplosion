@@ -1,18 +1,21 @@
 ﻿using Lexplosion.UI.WPF.Core;
-using Lexplosion.UI.WPF.Core.Notifications;
 using Lexplosion.UI.WPF.Mvvm.Models.Mvvm.InstanceModel;
 using Lexplosion.UI.WPF.Stores;
 using System.Windows.Input;
+using System;
+using Lexplosion.Logic.Management.Addons;
 
 namespace Lexplosion.UI.WPF.Mvvm.ViewModels.MainContent.InstanceProfile
 {
-    public class InstanceProfileLayoutViewModel : ViewModelBase, ILayoutViewModel
+    public class InstanceProfileLayoutViewModel : ViewModelBase, ILayoutViewModel, IDisposable
     {
         private readonly AppCore _appCore;
 
 
         private readonly InstanceModelBase _instanceModel;
         private readonly INavigationStore _navigationStore;
+        private readonly ICommand _toMainMenuLayoutCommand;
+        private bool _disposed;
 
         private ViewModelBase _overviewViewModel = null;
         private ViewModelBase _instanceVersionsViewModel = null;
@@ -37,9 +40,9 @@ namespace Lexplosion.UI.WPF.Mvvm.ViewModels.MainContent.InstanceProfile
 
 
         private bool _isLoading;
-        public bool IsLoading 
+        public bool IsLoading
         {
-            get => _isLoading; set 
+            get => _isLoading; set
             {
                 _isLoading = value;
                 OnPropertyChanged();
@@ -65,6 +68,7 @@ namespace Lexplosion.UI.WPF.Mvvm.ViewModels.MainContent.InstanceProfile
             _appCore = appCore;
             _instanceModel = instanceModelBase;
             _navigationStore = navigationStore;
+            _toMainMenuLayoutCommand = toMainMenuLayoutCommand;
             LeftPanel = new InstanceProfileLeftPanelViewModel(appCore, navigationStore, toMainMenuLayoutCommand, _instanceModel);
             LeftPanel.SelectedItemChanged += OnLeftPanelSelectedItemChanged;
 
@@ -121,6 +125,40 @@ namespace Lexplosion.UI.WPF.Mvvm.ViewModels.MainContent.InstanceProfile
             }
 
             LeftPanel.SelectFirst();
+        }
+
+        /// <summary>
+        /// Creates a return route that retains only the shared instance and navigation services.
+        /// </summary>
+        internal ICommand CreateAddonReturnCommand(AddonType type)
+        {
+            var appCore = _appCore;
+            var navigationStore = _navigationStore;
+            var instance = _instanceModel;
+            var backCommand = _toMainMenuLayoutCommand;
+            return new Lexplosion.UI.WPF.Commands.NavigateCommand<InstanceProfileLayoutViewModel>(navigationStore, () =>
+            {
+                var profile = new InstanceProfileLayoutViewModel(appCore, navigationStore, backCommand, instance);
+                profile.OpenAddonContainerPage();
+                (profile._addonsViewModel as InstanceProfileAddonsLayoutViewModel)?.SelectAddonType(type);
+                return profile;
+            });
+        }
+
+        /// <summary>
+        /// Releases subscriptions owned by this page, without stopping instance operations.
+        /// </summary>
+        public void Dispose()
+        {
+            if (_disposed)
+                return;
+
+            _disposed = true;
+            LeftPanel.SelectedItemChanged -= OnLeftPanelSelectedItemChanged;
+            LeftPanel.Detach();
+            (_overviewViewModel as InstanceProfileOverviewLayoutViewModel)?.Detach();
+            (_addonsViewModel as InstanceProfileAddonsLayoutViewModel)?.Detach();
+            _instanceModel.ReleaseFullInfo();
         }
 
         private void OnLeftPanelSelectedItemChanged(ViewModelBase content)

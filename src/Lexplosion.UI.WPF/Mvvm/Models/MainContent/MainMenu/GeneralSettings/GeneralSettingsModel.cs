@@ -37,14 +37,24 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.MainContent.Content.GeneralSettings
 		#region Resolution
 
 
-		private string _selectedResolution;
 		public string SelectedResolution
 		{
-			get => _selectedResolution; set
+			get => $"{WindowWidth}x{WindowHeight}"; set
 			{
-				_selectedResolution = value;
+				if (!WindowsResolutionTools.TryParseResolution(value, out var width, out var height))
+					return;
+
+				var settings = GlobalData.GeneralSettings;
+				if (settings.WindowWidth == width && settings.WindowHeight == height)
+					return;
+
+				settings.WindowWidth = width;
+				settings.WindowHeight = height;
+				_dataFilesManager.SaveSettings(settings);
+
+				OnPropertyChanged(nameof(WindowWidth));
+				OnPropertyChanged(nameof(WindowHeight));
 				OnPropertyChanged();
-				OnResolutionChanged();
 			}
 		}
 
@@ -83,9 +93,9 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.MainContent.Content.GeneralSettings
 					if (_clientsManager.LibrarySize > 0 && newDirIsEmpty)
 					{
 						var entireDirectoryCopyModal = new ConfirmActionViewModel(
-							_appCore.Resources("DirectoryTransfer") as string,
-							string.Format(_appCore.Resources("DirectoryTransferDescription") as string),
-							_appCore.Resources("DirectoryTransferAgreeButtonText") as string,
+							_appCore.Resources["DirectoryTransfer"] as string,
+							string.Format(_appCore.Resources["DirectoryTransferDescription"] as string),
+							_appCore.Resources["DirectoryTransferAgreeButtonText"] as string,
 							(obj) =>
 							{
 								copyEntireOldDirectory = true;
@@ -96,10 +106,7 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.MainContent.Content.GeneralSettings
 						{
 							if (!copyEntireOldDirectory)
 							{
-								_appCore.NotificationService.Notify(new SimpleNotification(
-									_appCore.Resources("RestartLauncher") as string,
-									_appCore.Resources("RestartLauncherDescription") as string)
-									);
+								NotifyRestartRequired();
 							}
 						};
 
@@ -107,10 +114,7 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.MainContent.Content.GeneralSettings
 					}
 					else
 					{
-						_appCore.NotificationService.Notify(new SimpleNotification(
-									_appCore.Resources("RestartLauncher") as string,
-									_appCore.Resources("RestartLauncherDescription") as string)
-									);
+						NotifyRestartRequired();
 					}
 				}
 			}
@@ -120,8 +124,12 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.MainContent.Content.GeneralSettings
 		{
 			get => (uint)GlobalData.GeneralSettings.WindowHeight; set
 			{
+				if (GlobalData.GeneralSettings.WindowHeight == value)
+					return;
+
 				GlobalData.GeneralSettings.WindowHeight = value;
 				OnPropertyChanged();
+				OnPropertyChanged(nameof(SelectedResolution));
 				_dataFilesManager.SaveSettings(GlobalData.GeneralSettings);
 			}
 		}
@@ -130,8 +138,12 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.MainContent.Content.GeneralSettings
 		{
 			get => (uint)GlobalData.GeneralSettings.WindowWidth; set
 			{
+				if (GlobalData.GeneralSettings.WindowWidth == value)
+					return;
+
 				GlobalData.GeneralSettings.WindowWidth = value;
 				OnPropertyChanged();
+				OnPropertyChanged(nameof(SelectedResolution));
 				_dataFilesManager.SaveSettings(GlobalData.GeneralSettings);
 			}
 		}
@@ -140,6 +152,9 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.MainContent.Content.GeneralSettings
 		{
 			get => (uint)GlobalData.GeneralSettings.Xmx; set
 			{
+				if (GlobalData.GeneralSettings.Xmx == value)
+					return;
+
 				GlobalData.GeneralSettings.Xmx = value;
 				OnPropertyChanged();
 				_dataFilesManager.SaveSettings(GlobalData.GeneralSettings);
@@ -150,6 +165,9 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.MainContent.Content.GeneralSettings
 		{
 			get => (uint)GlobalData.GeneralSettings.Xms; set
 			{
+				if (GlobalData.GeneralSettings.Xms == value)
+					return;
+
 				GlobalData.GeneralSettings.Xms = value;
 				OnPropertyChanged();
 				_dataFilesManager.SaveSettings(GlobalData.GeneralSettings);
@@ -160,6 +178,9 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.MainContent.Content.GeneralSettings
 		{
 			get => GlobalData.GeneralSettings.IsShowConsole; set
 			{
+				if (GlobalData.GeneralSettings.IsShowConsole == value)
+					return;
+
 				GlobalData.GeneralSettings.IsShowConsole = value;
 				OnPropertyChanged();
 				_dataFilesManager.SaveSettings(GlobalData.GeneralSettings);
@@ -168,10 +189,65 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.MainContent.Content.GeneralSettings
 			}
 		}
 
+        public bool TrayShowRunningGame
+        {
+            get => Properties.Settings.Default.TrayShowRunningGame; set
+            {
+                if (Properties.Settings.Default.TrayShowRunningGame == value)
+                    return;
+
+                Properties.Settings.Default.TrayShowRunningGame = value;
+                Properties.Settings.Default.Save();
+                OnPropertyChanged();
+            }
+        }
+
+        public bool TrayShowDownloads
+        {
+            get => Properties.Settings.Default.TrayShowDownloads; set
+            {
+                if (Properties.Settings.Default.TrayShowDownloads == value)
+                    return;
+
+                Properties.Settings.Default.TrayShowDownloads = value;
+                Properties.Settings.Default.Save();
+                OnPropertyChanged();
+            }
+        }
+
+        public bool TrayShowRecent
+        {
+            get => Properties.Settings.Default.TrayShowRecent; set
+            {
+                if (Properties.Settings.Default.TrayShowRecent == value)
+                    return;
+
+                Properties.Settings.Default.TrayShowRecent = value;
+                Properties.Settings.Default.Save();
+                OnPropertyChanged();
+            }
+        }
+
+        public bool TrayShowFavorites
+        {
+            get => Properties.Settings.Default.TrayShowFavorites; set
+            {
+                if (Properties.Settings.Default.TrayShowFavorites == value)
+                    return;
+
+                Properties.Settings.Default.TrayShowFavorites = value;
+                Properties.Settings.Default.Save();
+                OnPropertyChanged();
+            }
+        }
+
 		public bool? IsHiddenMode
 		{
 			get => GlobalData.GeneralSettings.IsHiddenMode; set
 			{
+				if (GlobalData.GeneralSettings.IsHiddenMode == value)
+					return;
+
 				GlobalData.GeneralSettings.IsHiddenMode = value;
 				OnPropertyChanged();
 				_dataFilesManager.SaveSettings(GlobalData.GeneralSettings);
@@ -182,6 +258,9 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.MainContent.Content.GeneralSettings
 		{
 			get => GlobalData.GeneralSettings.IsAutoUpdate; set
 			{
+				if (GlobalData.GeneralSettings.IsAutoUpdate == value)
+					return;
+
 				GlobalData.GeneralSettings.IsAutoUpdate = value;
 				OnPropertyChanged();
 				_dataFilesManager.SaveSettings(GlobalData.GeneralSettings);
@@ -192,6 +271,9 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.MainContent.Content.GeneralSettings
 		{
 			get => GlobalData.GeneralSettings.IsNightWorldSkinSystem; set
 			{
+				if (GlobalData.GeneralSettings.IsNightWorldSkinSystem == value)
+					return;
+
 				GlobalData.GeneralSettings.IsNightWorldSkinSystem = value;
 				_dataFilesManager.SaveSettings(GlobalData.GeneralSettings);
 				OnPropertyChanged();
@@ -202,6 +284,9 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.MainContent.Content.GeneralSettings
 		{
 			get => GlobalData.GeneralSettings.NwClientByDefault; set
 			{
+				if (GlobalData.GeneralSettings.NwClientByDefault == value)
+					return;
+
 				GlobalData.GeneralSettings.NwClientByDefault = value;
 				_dataFilesManager.SaveSettings(GlobalData.GeneralSettings);
 				OnPropertyChanged();
@@ -214,15 +299,10 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.MainContent.Content.GeneralSettings
 			{
 				var javaPathResult = JavaHelper.TryValidateJavaPath(value, out value);
 
-				if (javaPathResult == JavaHelper.JavaPathCheckResult.Success)
+				if (javaPathResult == JavaHelper.JavaPathCheckResult.Success || javaPathResult == JavaHelper.JavaPathCheckResult.EmptyOrNull)
 				{
 					GlobalData.GeneralSettings.JavaPath = value;
-					GlobalData.GeneralSettings.IsCustomJava = true;
-				}
-				else if (javaPathResult == JavaHelper.JavaPathCheckResult.EmptyOrNull)
-				{
-					GlobalData.GeneralSettings.JavaPath = value;
-					GlobalData.GeneralSettings.IsCustomJava = false;
+					GlobalData.GeneralSettings.IsCustomJava = javaPathResult == JavaHelper.JavaPathCheckResult.Success;
 				}
 
 				Notify?.Invoke(javaPathResult);
@@ -238,15 +318,10 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.MainContent.Content.GeneralSettings
 			{
 				var javaPathResult = JavaHelper.TryValidateJavaPath(value, out value);
 
-				if (javaPathResult == JavaHelper.JavaPathCheckResult.Success)
+				if (javaPathResult == JavaHelper.JavaPathCheckResult.Success || javaPathResult == JavaHelper.JavaPathCheckResult.EmptyOrNull)
 				{
 					GlobalData.GeneralSettings.Java17Path = value;
-					GlobalData.GeneralSettings.IsCustomJava17 = true;
-				}
-				else if (javaPathResult == JavaHelper.JavaPathCheckResult.EmptyOrNull)
-				{
-					GlobalData.GeneralSettings.Java17Path = value;
-					GlobalData.GeneralSettings.IsCustomJava17 = false;
+					GlobalData.GeneralSettings.IsCustomJava17 = javaPathResult == JavaHelper.JavaPathCheckResult.Success;
 				}
 
 				Notify?.Invoke(javaPathResult);
@@ -259,6 +334,9 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.MainContent.Content.GeneralSettings
 		{
 			get => GlobalData.GeneralSettings.GameArgs; set
 			{
+				if (GlobalData.GeneralSettings.GameArgs == value)
+					return;
+
 				GlobalData.GeneralSettings.GameArgs = value;
 				OnPropertyChanged();
 				_dataFilesManager.SaveSettings(GlobalData.GeneralSettings);
@@ -269,6 +347,9 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.MainContent.Content.GeneralSettings
 		{
 			get => GlobalData.GeneralSettings.JVMArgs; set
 			{
+				if (GlobalData.GeneralSettings.JVMArgs == value)
+					return;
+
 				GlobalData.GeneralSettings.JVMArgs = value;
 				OnPropertyChanged();
 				_dataFilesManager.SaveSettings(GlobalData.GeneralSettings);
@@ -315,41 +396,26 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.MainContent.Content.GeneralSettings
 
 		public void OpenGameDirectoryFolderBrowser()
 		{
-			using (FolderBrowserDialog dialog = new FolderBrowserDialog())
-			{
-				dialog.SelectedPath = SystemPath.Replace('/', '\\');
-				if (dialog.ShowDialog() == System.Windows.Forms.DialogResult.OK)
-				{
-					SystemPath = dialog.SelectedPath;
-				}
-			}
+			SelectFolder(SystemPath, path => SystemPath = path);
 		}
 
 		public void OpenJavaFolderBrowser()
 		{
-			using (FolderBrowserDialog dialog = new FolderBrowserDialog())
-			{
-				dialog.SelectedPath = JavaPath.Replace('/', '\\');
-				if (dialog.ShowDialog() == System.Windows.Forms.DialogResult.OK)
-				{
-					JavaPath = dialog.SelectedPath;
-				}
-			}
+			SelectFolder(JavaPath, path => JavaPath = path);
 		}
 
 		public void OpenJava17FolderBrowser()
 		{
-			// TODO: может написать свой FolderBrowserDialog используя winforms и наследуясь от CommonDialog
-			using (var dialog = new FolderBrowserDialog())
-			{
-				dialog.SelectedPath = Java17Path.Replace('/', '\\');
-				if (dialog.ShowDialog() == System.Windows.Forms.DialogResult.OK)
-				{
-					Java17Path = dialog.SelectedPath;
-				}
-			}
+			SelectFolder(Java17Path, path => Java17Path = path);
 		}
 
+		private static void SelectFolder(string currentPath, Action<string> applyPath)
+		{
+			using var dialog = new FolderBrowserDialog();
+			dialog.SelectedPath = currentPath.Replace('/', '\\');
+			if (dialog.ShowDialog() == System.Windows.Forms.DialogResult.OK)
+				applyPath(dialog.SelectedPath);
+		}
 
 		#endregion Public Methods
 
@@ -357,11 +423,14 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.MainContent.Content.GeneralSettings
 		#region Private Methods
 
 
-		private void OnResolutionChanged()
+		/// <summary>
+		/// Requests a launcher restart after changing the game directory.
+		/// </summary>
+		private void NotifyRestartRequired()
 		{
-			var resValues = SelectedResolution.Split('x');
-			WindowWidth = uint.Parse(resValues[0]);
-			WindowHeight = uint.Parse(resValues[1]);
+			var title = _appCore.Resources["RestartLauncher"] as string;
+			var description = _appCore.Resources["RestartLauncherDescription"] as string;
+			_appCore.NotificationService.Notify(new SimpleNotification(title, description));
 		}
 
 		private void DirectoryTransfer()
@@ -373,10 +442,7 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.MainContent.Content.GeneralSettings
 				_withDirectory.SetNewDirectory(SystemPath);
 				_appCore.MessageService.Success("SuccessDirectoryTransfer", true);
 				_appCore.SetGlobalLoadingStatus(false);
-				_appCore.NotificationService.Notify(new SimpleNotification(
-					_appCore.Resources("RestartLauncher") as string,
-					_appCore.Resources("RestartLauncherDescription") as string)
-					);
+				NotifyRestartRequired();
 			});
 		}
 

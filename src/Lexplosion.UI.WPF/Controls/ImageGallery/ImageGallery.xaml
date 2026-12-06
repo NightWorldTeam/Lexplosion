@@ -1,0 +1,84 @@
+<UserControl
+    x:Class="Lexplosion.UI.WPF.Controls.ImageGallery"
+    x:Name="GalleryRoot"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="clr-namespace:WpfToolkit.Controls;assembly=VirtualizingWrapPanel"
+    xmlns:local="clr-namespace:Lexplosion.UI.WPF.Controls">
+    <Grid>
+        <ListBox x:Name="Images" AutomationProperties.AutomationId="gallery.images" ItemsSource="{Binding ItemsSource, ElementName=GalleryRoot}"
+                 Style="{StaticResource TransparentListBox}"
+                 VirtualizingPanel.IsVirtualizing="True"
+                 VirtualizingPanel.VirtualizationMode="Recycling"
+                 ScrollViewer.CanContentScroll="True">
+            <ListBox.ItemTemplate>
+                <DataTemplate>
+                    <Button Width="208" Height="118" Cursor="Hand"
+                            AutomationProperties.AutomationId="gallery.open"
+                            Command="{Binding OpenImageCommand, RelativeSource={RelativeSource AncestorType={x:Type local:ImageGallery}}}"
+                            CommandParameter="{Binding}">
+                        <Button.Template>
+                            <ControlTemplate TargetType="{x:Type Button}">
+                                <Grid Margin="0,8,8,0" Background="{DynamicResource SecondarySolidColorBrush}">
+                                    <local:GalleryImage ImageData="{Binding}" DecodeWidth="400" ImageStretch="UniformToFill" />
+                                    <Border x:Name="HoverOverlay" Background="#20FFFFFF" Opacity="0" IsHitTestVisible="False" />
+                                </Grid>
+                                <ControlTemplate.Triggers>
+                                    <Trigger Property="IsMouseOver" Value="True">
+                                        <Setter TargetName="HoverOverlay" Property="Opacity" Value="1" />
+                                    </Trigger>
+                                </ControlTemplate.Triggers>
+                            </ControlTemplate>
+                        </Button.Template>
+                    </Button>
+                </DataTemplate>
+            </ListBox.ItemTemplate>
+            <ListBox.ItemsPanel>
+                <ItemsPanelTemplate>
+                    <controls:VirtualizingWrapPanel Margin="0,0,0,32" IsItemsHost="True"
+                                                     SpacingMode="None" StretchItems="False" />
+                </ItemsPanelTemplate>
+            </ListBox.ItemsPanel>
+        </ListBox>
+        <local:Empty>
+            <local:Empty.Style>
+                <Style TargetType="{x:Type local:Empty}" BasedOn="{StaticResource {x:Type local:Empty}}">
+                    <Setter Property="Visibility" Value="Collapsed" />
+                    <Setter Property="Description" Value="{DynamicResource ThereAreNotImages}" />
+                    <Style.Triggers>
+                        <MultiDataTrigger>
+                            <MultiDataTrigger.Conditions>
+                                <Condition Binding="{Binding HasItems, ElementName=Images}" Value="False" />
+                                <Condition Binding="{Binding IsLoading, ElementName=GalleryRoot}" Value="False" />
+                            </MultiDataTrigger.Conditions>
+                            <Setter Property="Visibility" Value="Visible" />
+                        </MultiDataTrigger>
+                        <DataTrigger Binding="{Binding HasLoadError, ElementName=GalleryRoot}" Value="True">
+                            <Setter Property="Description" Value="{DynamicResource AddonDetailsGalleryError}" />
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </local:Empty.Style>
+        </local:Empty>
+        <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+            <StackPanel.Style>
+                <Style TargetType="StackPanel">
+                    <Setter Property="Visibility" Value="Collapsed" />
+                    <Style.Triggers>
+                        <MultiDataTrigger>
+                            <MultiDataTrigger.Conditions>
+                                <Condition Binding="{Binding IsLoading, ElementName=GalleryRoot}" Value="True" />
+                                <Condition Binding="{Binding HasItems, ElementName=Images}" Value="False" />
+                            </MultiDataTrigger.Conditions>
+                            <Setter Property="Visibility" Value="Visible" />
+                        </MultiDataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </StackPanel.Style>
+            <local:CircleLoader Width="36" Height="36" Background="Transparent"
+                                IsActive="{Binding IsVisible, RelativeSource={RelativeSource Self}}" />
+            <TextBlock Margin="0,14,0,0" Foreground="{DynamicResource SecondaryForegroundSolidColorBrush}"
+                       Text="{DynamicResource ImagesLoading}" TextAlignment="Center" />
+        </StackPanel>
+    </Grid>
+</UserControl>

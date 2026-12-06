@@ -4,10 +4,12 @@ using Lexplosion.UI.WPF.Core;
 using Lexplosion.UI.WPF.Mvvm.Models.Mvvm.InstanceModel;
 using System;
 using System.Collections.Generic;
-using System.Collections.ObjectModel;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using System.Windows.Threading;
 using System.Windows.Data;
 
 namespace Lexplosion.UI.WPF.Mvvm.Models.MainContent.InstanceProfile
@@ -22,7 +24,11 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.MainContent.InstanceProfile
 
         private BaseInstanceData _baseInstanceData;
         private readonly InstanceModelBase _instanceModelBase;
-        private ObservableCollection<InstanceAddon> _addonsList = new();
+        private readonly BulkObservableCollection<InstanceAddon> _addonsList = new();
+        private Task _loadTask;
+        private AddonsManager _subscribedManager;
+        private bool _detached;
+        private readonly SemaphoreSlim _mutationLock = new(1, 1);
 
         private readonly Func<string> GetDirectoryPath;
         private readonly string _directoryPath;
@@ -70,6 +76,7 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.MainContent.InstanceProfile
             {
                 _isAddonsLoaded = value;
                 OnPropertyChanged();
+                OnPropertyChanged(nameof(IsEmptyAddonsList));
             }
         }
 
@@ -123,7 +130,7 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.MainContent.InstanceProfile
             _selectedSortByParam = SortByList[0];
             _instanceModelBase = instanceModelBase;
 
-			string folderName = string.Empty;
+            string folderName = string.Empty;
 
             switch (type)
             {
@@ -153,51 +160,121 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.MainContent.InstanceProfile
                     break;
                 default:
                     break;
-            };
+            }
+            ;
 
             GetDirectoryPath = getDirectoryPath;
 
             _directoryPath = $"{getDirectoryPath()}\\{folderName}";
 
-            Runtime.TaskRun(() =>
+            ImportAction = ImportAsync;
+            _addonsList.CollectionChanged += (sender, args) =>
             {
-                _baseInstanceData = instanceModelBase.BaseData;
-                var instanceAddons = AddonsManager.GetManager(_baseInstanceData, Runtime.ServicesContainer).GetInstalledAddons(type);
-
-                App.Current.Dispatcher.Invoke(() => 
-                {
-                    _addonsList = new ObservableCollection<InstanceAddon>(instanceAddons);
-                    InstanceAddonCollectionViewSource.Source = _addonsList;
-                    OnPropertyChanged(nameof(AddonsList));
-                    IsAddonsLoading = false;
-                    OnPropertyChanged(nameof(AddonsCount));
-
-                    AddonsManager.GetManager(_baseInstanceData, Runtime.ServicesContainer).StartWathingDirecoty();
-                    AddonsManager.GetManager(_baseInstanceData, Runtime.ServicesContainer).AddonAdded += InstanceAddon_AddonAdded;
-                    AddonsManager.GetManager(_baseInstanceData, Runtime.ServicesContainer).AddonRemoved += InstanceAddon_AddonRemoved;
-                });
-            });
-
-            ImportAction = (files) => 
-            {
-                Runtime.TaskRun(() => 
-                {
-                    if (files.Count() > 10)
-                        IsAddonsLoading = true;
-
-                    AddonsManager.GetManager(_baseInstanceData, Runtime.ServicesContainer).AddAddons(files, type, out var addons);
-
-                    if (addons == null)
-                        return;
-
-                    App.Current.Dispatcher?.Invoke(() => 
-                    { 
-                        _addonsList = new ObservableCollection<InstanceAddon>(addons);
-                        OnPropertyChanged(nameof(AddonsList));
-                        IsAddonsLoading = false;
-                    });
-                });
+                OnPropertyChanged(nameof(AddonsCount));
+                OnPropertyChanged(nameof(IsEmptyAddonsList));
             };
+        }
+
+        /// <summary>
+        /// Reads installed add-ons only when their tab is opened.
+        /// Reuses the initial load for import and reload commands.
+        /// </summary>
+        public Task EnsureLoadedAsync(CancellationToken cancellationToken = default)
+        {
+            if (_detached)
+                return Task.CompletedTask;
+
+            if (_loadTask == null || _loadTask.IsFaulted || _loadTask.IsCanceled)
+                _loadTask = LoadAsync(cancellationToken);
+
+            return _loadTask;
+        }
+
+        private async Task LoadAsync(CancellationToken cancellationToken)
+        {
+            IsAddonsLoading = true;
+
+            try
+            {
+                _baseInstanceData = _instanceModelBase.BaseData;
+                var result = await Task.Run(() =>
+                {
+                    var manager = AddonsManager.GetManager(_baseInstanceData, Runtime.ServicesContainer);
+                    var addons = manager.GetInstalledAddons(Type).ToArray();
+                    return (Manager: manager, Addons: addons);
+                }, cancellationToken);
+
+                await Dispatcher.Yield(DispatcherPriority.Background);
+                cancellationToken.ThrowIfCancellationRequested();
+
+                if (_detached)
+                    return;
+
+                _addonsList.ReplaceAll(result.Addons);
+                InstanceAddonCollectionViewSource.Source = _addonsList;
+                OnSearchBoxTextChanged(_searchBoxText);
+                OnPropertyChanged(nameof(AddonsList));
+
+                _subscribedManager = result.Manager;
+                result.Manager.AddonAdded += InstanceAddon_AddonAdded;
+                result.Manager.AddonRemoved += InstanceAddon_AddonRemoved;
+                await Task.Run(result.Manager.StartWathingDirecoty);
+            }
+            finally
+            {
+                if (!_detached)
+                    IsAddonsLoading = false;
+            }
+        }
+
+        internal void Detach()
+        {
+            _detached = true;
+            if (_subscribedManager != null)
+            {
+                _subscribedManager.AddonAdded -= InstanceAddon_AddonAdded;
+                _subscribedManager.AddonRemoved -= InstanceAddon_AddonRemoved;
+                _subscribedManager = null;
+            }
+
+            var view = InstanceAddonCollectionViewSource.View;
+            if (view != null)
+                view.Filter = null;
+
+            InstanceAddonCollectionViewSource.Source = null;
+            _addonsList.Clear();
+            _loadTask = null;
+        }
+
+        private async void ImportAsync(IEnumerable<string> files)
+        {
+            var paths = files.ToArray();
+            await _mutationLock.WaitAsync();
+            try
+            {
+                await EnsureLoadedAsync();
+                if (paths.Length > 10)
+                    IsAddonsLoading = true;
+
+                var addons = await Task.Run(() =>
+                {
+                    AddonsManager.GetManager(_baseInstanceData, Runtime.ServicesContainer).AddAddons(paths, Type, out var result);
+                    return result;
+                });
+
+                await Dispatcher.Yield(DispatcherPriority.Background);
+                if (!_detached && addons != null)
+                    _addonsList.ReplaceAll(addons);
+            }
+            catch (Exception error)
+            {
+                Runtime.DebugWrite("Addon import failed: " + error.GetType().Name);
+            }
+            finally
+            {
+                IsAddonsLoading = false;
+                _mutationLock.Release();
+            }
         }
 
 
@@ -216,7 +293,7 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.MainContent.InstanceProfile
                 {
                     Process.Start("explorer", _directoryPath);
                 }
-                else 
+                else
                 {
                     Process.Start("explorer", GetDirectoryPath());
                 }
@@ -234,7 +311,8 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.MainContent.InstanceProfile
         /// <param name="addon">Аддон которые мы желаем добавить.</param>
         public void SetAddon(InstanceAddon addon)
         {
-            _addonsList.Add(addon);
+            if (!_detached)
+                _addonsList.Add(addon);
         }
 
         /// <summary>
@@ -245,12 +323,19 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.MainContent.InstanceProfile
         {
             App.Current.Dispatcher?.Invoke(() =>
             {
-                if (isClearCollection)
-                    _addonsList.Clear();
+                if (_detached)
+                    return;
 
-                foreach (var addon in addons)
+                if (isClearCollection)
                 {
-                    _addonsList.Add(addon);
+                    _addonsList.ReplaceAll(addons);
+                }
+                else
+                {
+                    foreach (var addon in addons)
+                    {
+                        _addonsList.Add(addon);
+                    }
                 }
 
                 if (isDisableLoading)
@@ -261,15 +346,29 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.MainContent.InstanceProfile
         /// <summary>
         /// Перезагружает данные для AddonsList.
         /// </summary>
-        public void Reload()
+        public async void Reload()
         {
-            IsAddonsLoading = true;
-            Runtime.TaskRun(() =>
+            await _mutationLock.WaitAsync();
+            try
             {
-                var installedAddons = AddonsManager.GetManager(_baseInstanceData, Runtime.ServicesContainer).GetInstalledAddonsWithoutCache(Type);
-                //IsAddonsLoaded = !false;
-                SetAddons(installedAddons, true, true);
-            });
+                await EnsureLoadedAsync();
+                IsAddonsLoading = true;
+                var installedAddons = await Task.Run(() =>
+                    AddonsManager.GetManager(_baseInstanceData, Runtime.ServicesContainer).GetInstalledAddonsWithoutCache(Type).ToArray());
+
+                await Dispatcher.Yield(DispatcherPriority.Background);
+                if (!_detached)
+                    _addonsList.ReplaceAll(installedAddons);
+            }
+            catch (Exception error)
+            {
+                Runtime.DebugWrite("Addon reload failed: " + error.GetType().Name);
+            }
+            finally
+            {
+                IsAddonsLoading = false;
+                _mutationLock.Release();
+            }
         }
 
         /// <summary>
@@ -280,7 +379,8 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.MainContent.InstanceProfile
         {
             if (instanceAddon is InstanceAddon)
             {
-                Runtime.TaskRun(() => {
+                Runtime.TaskRun(() =>
+                {
                     (instanceAddon as InstanceAddon).Update();
                 });
             }
@@ -294,7 +394,8 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.MainContent.InstanceProfile
         {
             if (instanceAddon is InstanceAddon addon)
             {
-                Runtime.TaskRun(() => {
+                Runtime.TaskRun(() =>
+                {
                     addon.Delete();
                 });
                 _addonsList.Remove(addon);
@@ -326,7 +427,7 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.MainContent.InstanceProfile
         /// <param name="value"></param
         private void OnSearchBoxTextChanged(string value)
         {
-            if (InstanceAddonCollectionViewSource.View == null)
+            if (_detached || InstanceAddonCollectionViewSource.View == null)
                 return;
 
             value ??= string.Empty;
@@ -338,7 +439,7 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.MainContent.InstanceProfile
             {
                 InstanceAddonCollectionViewSource.View.Filter = (m => (m as InstanceAddon).Author?.IndexOf(value, System.StringComparison.InvariantCultureIgnoreCase) > -1);
             }
-            else if (SelectedSortByParam == "FileName") 
+            else if (SelectedSortByParam == "FileName")
             {
                 InstanceAddonCollectionViewSource.View.Filter = (m => (m as InstanceAddon).FileName?.IndexOf(value, System.StringComparison.InvariantCultureIgnoreCase) > -1);
             }
@@ -346,22 +447,25 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.MainContent.InstanceProfile
 
         private void InstanceAddon_AddonRemoved(InstanceAddon obj)
         {
-            App.Current.Dispatcher.Invoke(() => {
-                _addonsList.Remove(obj);
-            });
+            App.Current.Dispatcher.BeginInvoke(new Action(() =>
+            {
+                if (!_detached)
+                    _addonsList.Remove(obj);
+            }), DispatcherPriority.Background);
         }
 
         private void InstanceAddon_AddonAdded(InstanceAddon obj)
         {
-            if (obj.Type != Type) 
+            if (obj.Type != Type)
             {
                 return;
             }
 
-            App.Current.Dispatcher.Invoke(() =>
+            App.Current.Dispatcher.BeginInvoke(new Action(() =>
             {
-                _addonsList.Add(obj);
-            });
+                if (!_detached && !_addonsList.Contains(obj))
+                    _addonsList.Add(obj);
+            }), DispatcherPriority.Background);
         }
 
 

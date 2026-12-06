@@ -9,7 +9,8 @@ using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
 using System.Runtime.CompilerServices;
-using System.Threading;
+using System.Threading.Tasks;
+using System.Windows.Threading;
 
 namespace Lexplosion.UI.WPF.Mvvm.Models.InstanceControllers
 {
@@ -26,8 +27,8 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.InstanceControllers
         private readonly Action<InstanceModelBase> _addInstanceModel;
         private readonly ClientsManager _clientsManager;
 
-        private ObservableCollection<InstanceModelBase> _instances = new();
-        private ObservableCollection<InstancesGroup> _groups = new();
+        private readonly ObservableCollection<InstanceModelBase> _instances = new();
+        private readonly ObservableCollection<InstancesGroup> _groups;
 
 
         #region Properties
@@ -40,20 +41,7 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.InstanceControllers
         /// <summary>
         /// Выбранная группа
         /// </summary>
-        private InstancesGroup _selectedGroup;
-        public InstancesGroup SelectedGroup
-        {
-            get => _selectedGroup; set
-            {
-                //if (_selectedGroup != null) 
-                //{
-                //    _selectedGroup.NewInstanceAdded -= OnNewInstanceAddedToGroup;
-                //}
-
-                _selectedGroup = value;
-                //_selectedGroup.NewInstanceAdded += OnNewInstanceAddedToGroup;
-            }
-        }
+        public InstancesGroup SelectedGroup { get; set; }
         /// <summary>
         /// Группы сборок
         /// </summary>
@@ -92,9 +80,11 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.InstanceControllers
 
         public void Add(InstanceModelBase instanceModelBase, [CallerMemberName] string member = "")
         {
-            App.Current.Dispatcher.Invoke(() =>
+            _appCore.UiDispatcher.Invoke(() =>
             {
-                Runtime.DebugWrite(instanceModelBase.Id, color: ConsoleColor.Red);
+                if (_instances.Any(instance => instance.CheckInstanceClient(instanceModelBase.InstanceClient)))
+                    return;
+
                 _instances.Add(instanceModelBase);
                 InstanceAdded?.Invoke(instanceModelBase);
                 OnPropertyChanged(nameof(Instances));
@@ -115,12 +105,11 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.InstanceControllers
                 instanceModelBase.UpdateInstancesGroup(SelectedGroup);
             }
 
-            App.Current.Dispatcher.Invoke(() =>
+            _appCore.UiDispatcher.Invoke(() =>
             {
                 if (instanceModelBase == null)
                 {
-                    var args = new InstanceModelArgs(_appCore, instanceClient, _exportFunc, _setRunningGame, addToLibrary: (ic, id) => Add(ic, id), group: SelectedGroup);
-                    instanceModelBase = new InstanceModelBase(args);
+                    instanceModelBase = CreateModel(instanceClient, SelectedGroup);
                     _addInstanceModel(instanceModelBase);
                 }
                 Add(instanceModelBase);
@@ -136,10 +125,9 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.InstanceControllers
         public InstanceModelBase? Add(InstanceClient instanceClient, InstanceDistribution instanceDistribution, [CallerMemberName] string member = "")
         {
             InstanceModelBase? instanceModelBase = null;
-            App.Current.Dispatcher.Invoke(() =>
+            _appCore.UiDispatcher.Invoke(() =>
             {
-                var args = new InstanceModelArgs(_appCore, instanceClient, _exportFunc, _setRunningGame, instanceDistribution, addToLibrary: (ic, id) => Add(ic, id), group: SelectedGroup);
-                instanceModelBase = new InstanceModelBase(args);
+                instanceModelBase = CreateModel(instanceClient, SelectedGroup, instanceDistribution: instanceDistribution);
                 Add(instanceModelBase);
             });
 
@@ -153,10 +141,15 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.InstanceControllers
         public InstanceModelBase? Add(InstanceClient instanceClient, ImportData? importData)
         {
             InstanceModelBase? instanceModelBase = null;
-            App.Current.Dispatcher.Invoke(() =>
+            _appCore.UiDispatcher.Invoke(() =>
             {
-                var args = new InstanceModelArgs(_appCore, instanceClient, _exportFunc, _setRunningGame, addToLibrary: (ic, id) => Add(ic, id), importData: importData, group: SelectedGroup);
-                instanceModelBase = new InstanceModelBase(args);
+                instanceModelBase = _getInstanceModelByInstanceClient(instanceClient);
+                if (instanceModelBase == null)
+                {
+                    instanceModelBase = CreateModel(instanceClient, SelectedGroup, importData: importData);
+                    _addInstanceModel(instanceModelBase);
+                }
+
                 Add(instanceModelBase);
             });
 
@@ -165,24 +158,72 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.InstanceControllers
 
         public void Remove(InstanceClient instanceClient)
         {
-            var i = Instances.Where(i => i.CheckInstanceClient(instanceClient)).ToArray()[0];
-            Remove(i);
+            _appCore.UiDispatcher.Invoke(() =>
+            {
+                var instance = _instances.FirstOrDefault(item => item.CheckInstanceClient(instanceClient));
+                if (instance != null)
+                    Remove(instance);
+            });
         }
 
         public void Remove(InstanceModelBase instanceModelBase)
         {
-            Runtime.TaskRun(() =>
+            _ = RemoveAfterAnimationAsync(instanceModelBase, SelectedGroup);
+        }
+
+        /// <summary>
+        /// Keeps the card in the collection until its deletion effect has finished.
+        /// The existing minimum delay allows the core to update group membership.
+        /// </summary>
+        private async Task RemoveAfterAnimationAsync(InstanceModelBase instance, InstancesGroup group)
+        {
+            var cleanup = instance.DeletionAnimationCleanup;
+            await Task.WhenAll(Task.Delay(320), instance.DeletionAnimation).ConfigureAwait(false);
+
+            _appCore.UiDispatcher.Invoke(() =>
             {
-                // задержка, чтобы успела анимация проиграть, так или иначе сборка удалена, далее только "визуальная часть".
-                Thread.Sleep(320);
-                App.Current.Dispatcher.Invoke(() =>
+                try
                 {
-                    if (_instances.Contains(instanceModelBase))
+                    if (ReferenceEquals(SelectedGroup, group) &&
+                        (group == null || !group.Clients.Contains(instance.InstanceClient)) &&
+                        _instances.Contains(instance))
                     {
-                        _instances.Remove(instanceModelBase);
+                        _instances.Remove(instance);
                     }
-                });
+                }
+                finally
+                {
+                    if (ReferenceEquals(instance.DeletionAnimationCleanup, cleanup))
+                        instance.DeletionAnimationCleanup = null;
+
+                    cleanup?.Invoke();
+                }
             });
+        }
+
+        /// <summary>
+        /// Updates the persisted group order and its visible collection together.
+        /// </summary>
+        public bool Insert(InstanceModelBase inserted, InstanceModelBase target)
+        {
+            var group = SelectedGroup;
+            if (group == null || ReferenceEquals(inserted, target))
+                return false;
+
+            int oldIndex = _instances.IndexOf(inserted);
+            int newIndex = _instances.IndexOf(target);
+            if (oldIndex < 0 || newIndex < 0)
+                return false;
+
+            var clients = group.Clients.ToList();
+            int targetIndex = clients.IndexOf(target.InstanceClient);
+            if (targetIndex < 0 || !clients.Contains(inserted.InstanceClient))
+                return false;
+
+            group.ChangeInstancePosition(inserted.InstanceClient, targetIndex);
+            _instances.Move(oldIndex, newIndex);
+            Dispatcher.CurrentDispatcher.BeginInvoke(new Action(_clientsManager.SaveAllGroups), DispatcherPriority.Background);
+            return true;
         }
 
         public void Clear()
@@ -199,9 +240,36 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.InstanceControllers
             return _instances.FirstOrDefault(i => i.Equals(instanceClient));
         }
 
+        public InstanceModelBase GetOrCreate(InstanceClient instanceClient)
+        {
+            var instance = _getInstanceModelByInstanceClient(instanceClient);
+            if (instance != null)
+                return instance;
+
+            var group = _groups.FirstOrDefault(item => item.IsDefaultGroup);
+            instance = CreateModel(instanceClient, group);
+            _addInstanceModel(instance);
+
+            return instance;
+        }
+
+        /// <summary>
+        /// Creates a library model with the shared callbacks and the requested group.
+        /// Registration remains with the caller because import and distribution use different lifetimes.
+        /// </summary>
+        private InstanceModelBase CreateModel(InstanceClient client, InstancesGroup? group, InstanceDistribution? instanceDistribution = null, ImportData? importData = null)
+        {
+            var args = new InstanceModelArgs(_appCore, client, _exportFunc, _setRunningGame, instanceDistribution: instanceDistribution, importData: importData, group: group, addToLibrary: (ic, data) => Add(ic, data));
+            return new InstanceModelBase(args);
+        }
+
         public void GroupItemsChanged(InstanceClient client)
         {
-            Add(client);
+            _appCore.UiDispatcher.Post(() =>
+            {
+                if (SelectedGroup != null && SelectedGroup.Clients.Contains(client))
+                    Add(client);
+            });
         }
 
         public void SelectGroup(InstancesGroup instancesGroup)
@@ -209,6 +277,7 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.InstanceControllers
             if (SelectedGroup != null)
             {
                 SelectedGroup.NewInstanceAdded -= GroupItemsChanged;
+                SelectedGroup.IsSelected = false;
             }
 
             SelectedGroup = instancesGroup;

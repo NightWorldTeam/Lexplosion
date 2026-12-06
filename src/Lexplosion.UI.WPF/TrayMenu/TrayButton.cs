@@ -1,7 +1,5 @@
 ﻿using Lexplosion.UI.WPF.Commands;
 using System;
-using System.Drawing;
-using System.Windows.Media;
 
 namespace Lexplosion.UI.WPF.TrayMenu
 {
@@ -13,6 +11,7 @@ namespace Lexplosion.UI.WPF.TrayMenu
         /// Текст кнопки.
         /// </summary>
         public string Text { get; }
+        public string IconKey { get; }
 
 
         private RelayCommand _actionMethodCommand;
@@ -28,9 +27,10 @@ namespace Lexplosion.UI.WPF.TrayMenu
             }));
         }
 
-        public TrayButton(int id, string name, Action actionMethod) : base(id)
+        public TrayButton(int id, string name, Action actionMethod, string iconKey = null) : base(id)
         {
             Text = name;
+            IconKey = iconKey;
             _actionMethod = actionMethod;
         }
     }

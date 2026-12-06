@@ -1,6 +1,10 @@
 ﻿using System;
 using System.Drawing;
 using System.IO;
+using System.Runtime.CompilerServices;
+using System.Collections.Generic;
+using System.Threading;
+using System.Threading.Tasks;
 using System.Windows;
 
 using System.Windows.Media.Imaging;
@@ -9,9 +13,18 @@ namespace Lexplosion.UI.WPF.Core.Tools
 {
 	public static class ImageTools
 	{
-		const string pathToDefaultImage = "pack://Application:,,,/Assets/images/icons/non_image.png";
-		public static readonly BitmapImage defaultBitmapImage = new BitmapImage(new Uri(pathToDefaultImage));
-		public static readonly BitmapImage defaultBitmapImageTemplate = new BitmapImage(new Uri("pack://Application:,,,/Assets/images/icons/non_image_template.png"));
+		private const int MaxCachedImageDimension = 256;
+		private static readonly ConditionalWeakTable<byte[], BitmapImage> _decodedImages = new();
+		private const string PathToDefaultImage = "pack://application:,,,/Lexplosion;component/Assets/images/icons/non_image.png";
+		public static readonly BitmapImage defaultBitmapImage = LoadResourceImage(PathToDefaultImage);
+		public static readonly BitmapImage defaultBitmapImageTemplate = LoadResourceImage("pack://application:,,,/Lexplosion;component/Assets/images/icons/non_image_template.png");
+
+		private static BitmapImage LoadResourceImage(string path)
+		{
+			var image = new BitmapImage(new Uri(path));
+			image.Freeze();
+			return image;
+		}
 
 		/// <summary>
 		/// Приводит массив байт в bitmapimage.
@@ -23,7 +36,16 @@ namespace Lexplosion.UI.WPF.Core.Tools
 			if (bytes == null || bytes.Length == 0)
 				return defaultBitmapImage;
 
-			return ToImageWithoutValidate(bytes);
+			if (_decodedImages.TryGetValue(bytes, out var cached))
+				return cached;
+
+			var image = ToImageWithoutValidate(bytes);
+			if (image.PixelWidth > MaxCachedImageDimension || image.PixelHeight > MaxCachedImageDimension)
+				return image;
+
+			// Decode outside the table lock: a UI lookup must never wait for
+			// a worker that is decoding another image.
+			return _decodedImages.GetValue(bytes, _ => image);
 		}
 
 		/// <summary>
@@ -50,6 +72,23 @@ namespace Lexplosion.UI.WPF.Core.Tools
 			{
 				return defaultBitmapImage;
 			}
+		}
+
+		/// <summary>
+		/// Decodes available small images on a worker before the UI binds them.
+		/// Arrays are immutable snapshots; the cache does not extend their lifetime.
+		/// </summary>
+		public static Task PrepareImagesAsync(IEnumerable<byte[]> images, CancellationToken cancellationToken)
+		{
+			return Task.Run(() =>
+			{
+				foreach (var image in images)
+				{
+					cancellationToken.ThrowIfCancellationRequested();
+					if (image != null && image.Length > 0)
+						ToImage(image);
+				}
+			}, cancellationToken);
 		}
 
 		public static byte[] GenerateRandomIcon()

@@ -1,9 +1,6 @@
-﻿using Lexplosion.Logic.Management;
-using Lexplosion.Logic.Management.Addons;
-using Lexplosion.Logic.Management.Instances;
+﻿using Lexplosion.Logic.Management.Instances;
 using Lexplosion.UI.WPF.Core;
 using Lexplosion.UI.WPF.Mvvm.Models.InstanceControllers;
-using Lexplosion.UI.WPF.Mvvm.Models.InstanceTransfer;
 using Lexplosion.UI.WPF.Mvvm.Models.MainContent.MainMenu;
 using Lexplosion.UI.WPF.Mvvm.Models.Mvvm.InstanceModel;
 using System;
@@ -11,7 +8,7 @@ using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Collections.Specialized;
 using System.Linq;
-using System.Windows.Input;
+using System.Windows.Threading;
 
 namespace Lexplosion.UI.WPF.Mvvm.Models.MainContent
 {
@@ -20,6 +17,7 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.MainContent
         private readonly ILibraryInstanceController _instanceController;
         private readonly AppCore _appCore;
         private readonly InstancesGroup _defaultGroup;
+        private DispatcherTimer? _favoriteOrderSaveTimer;
 
 
         #region Properties
@@ -30,6 +28,11 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.MainContent
         public Action<IEnumerable<string>> ImportAction { get; }
 
         public FiltableObservableCollection InstancesCollectionViewSource { get; } = new();
+
+        /// <summary>
+        /// Favorites from the entire library, independent of its selected group and filters.
+        /// </summary>
+        public ObservableCollection<InstanceModelBase> FavoriteInstances { get; } = new();
         /// <summary>
         /// Группы сборок.
         /// </summary>
@@ -88,8 +91,12 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.MainContent
         {
             get => _searchText; set
             {
+                if (string.Equals(_searchText ?? string.Empty, value ?? string.Empty, StringComparison.Ordinal))
+                    return;
+
                 _searchText = value;
                 OnFilterChanged();
+                OnPropertyChanged(nameof(SearchText));
             }
         }
 
@@ -101,10 +108,21 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.MainContent
         {
             get => _groupSearchText; set
             {
+                if (string.Equals(_groupSearchText ?? string.Empty, value ?? string.Empty, StringComparison.Ordinal))
+                    return;
+
                 _groupSearchText = value;
                 OnGroupsFilterChanged();
             }
         }
+
+        /// <summary>
+        /// Reordering is only available in the unfiltered group so hidden
+        /// instances cannot be moved indirectly by a drag operation.
+        /// </summary>
+        public bool CanReorderInstances => string.IsNullOrEmpty(SearchText) &&
+            FilterPanel != null && (FilterPanel.SelectedVersion == null || FilterPanel.SelectedVersion.Id == "All") &&
+            FilterPanel.SelectedSource.Value == InstanceSource.None && FilterPanel.SelectedCategories.Count == 0;
 
         public bool IsSelectedGroupDefault { get => SelectedGroup == null ? true : SelectedGroup.IsDefaultGroup; }
 
@@ -133,11 +151,30 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.MainContent
 
             OpenInstanceGroup(_defaultGroup);
 
+            InstancesCollectionViewSource.CollectionChanged += (sender, args) =>
+            {
+                if (args.Action != NotifyCollectionChangedAction.Move)
+                {
+                    UpdateEmptyState();
+                    RefreshFavorites();
+                }
+            };
+            if (_defaultGroup.Clients is INotifyCollectionChanged allClients)
+            {
+                allClients.CollectionChanged += (sender, args) =>
+                {
+                    if (args.Action != NotifyCollectionChangedAction.Move)
+                        _appCore.UiDispatcher.Invoke(RefreshFavorites);
+                };
+            }
+
+            RefreshFavorites();
+
             ImportAction = (files) =>
             {
                 Runtime.TaskRun(() =>
                 {
-                    foreach (var file in files) 
+                    foreach (var file in files)
                     {
                         importStart(file, false, null, null, null);
                     }
@@ -156,34 +193,146 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.MainContent
 
         public void OpenInstanceGroup(InstancesGroup instancesGroup)
         {
+            if (ReferenceEquals(SelectedGroup, instancesGroup) && FilterPanel != null)
+                return;
+
             if (FilterPanel != null)
             {
                 FilterPanel.FilterChanged -= OnFilterChanged;
+                FilterPanel.Detach();
             }
 
-            if (SelectedGroup != null && SelectedGroup.Clients is INotifyCollectionChanged oldNotifyChangeCollection)
-            {
-                oldNotifyChangeCollection.CollectionChanged -= OnInstancesCollectionChanged;
-            }
+            InstancesCollectionViewSource.Filter = null;
 
             _instanceController.SelectGroup(instancesGroup);
 
             FilterPanel = new(_instanceController);
             FilterPanel.FilterChanged += OnFilterChanged;
+            OnPropertyChanged(nameof(FilterPanel));
 
-
-            if (instancesGroup.Clients is INotifyCollectionChanged notifyChangeCollection)
-            {
-                notifyChangeCollection.CollectionChanged += OnInstancesCollectionChanged;
-            }
 
             OnPropertyChanged(nameof(SelectedGroup));
 
             Groups.Source = _instanceController.InstancesGroups;
-            IsEmpty = _instanceController.Instances.Count == 0;
-            OnPropertyChanged(nameof(IsEmpty));
+            UpdateEmptyState();
             OnPropertyChanged(nameof(IsSelectedGroupDefault));
             InstancesCollectionViewSource.Source = _instanceController.Instances;
+            OnFilterChanged();
+        }
+
+        /// <summary>
+        /// Updates shortcuts without rebuilding the filtered instance list.
+        /// Retains known favorites when another library group is selected.
+        /// </summary>
+        internal void RefreshFavorites()
+        {
+            var clients = _defaultGroup.Clients.ToArray();
+            MigrateLegacyFavorites(clients);
+
+            var order = _appCore.Settings.Core.FavoriteInstanceOrder ?? Array.Empty<string>();
+            var positions = new Dictionary<string, int>(StringComparer.Ordinal);
+            for (int i = 0; i < order.Length; i++)
+            {
+                if (!string.IsNullOrEmpty(order[i]) && !positions.ContainsKey(order[i]))
+                    positions.Add(order[i], i);
+            }
+
+            var favorites = clients.Where(client => client.IsFavorite)
+                .Select(_instanceController.GetOrCreate)
+                .OrderBy(instance => positions.TryGetValue(instance.LocalId ?? string.Empty, out int index) ? index : int.MaxValue)
+                .ToArray();
+
+            if (FavoriteInstances.SequenceEqual(favorites))
+                return;
+
+            for (int i = FavoriteInstances.Count - 1; i >= 0; i--)
+            {
+                if (!favorites.Contains(FavoriteInstances[i]))
+                    FavoriteInstances.RemoveAt(i);
+            }
+
+            for (int i = 0; i < favorites.Length; i++)
+            {
+                int index = FavoriteInstances.IndexOf(favorites[i]);
+                if (index < 0)
+                    FavoriteInstances.Insert(i, favorites[i]);
+                else if (index != i)
+                    FavoriteInstances.Move(index, i);
+            }
+
+            OnPropertyChanged(nameof(FavoriteInstances));
+        }
+
+        /// <summary>
+        /// Changes only the shortcut order, leaving the library group order intact.
+        /// </summary>
+        internal bool MoveFavorite(InstanceModelBase source, InstanceModelBase target)
+        {
+            int oldIndex = FavoriteInstances.IndexOf(source);
+            int newIndex = FavoriteInstances.IndexOf(target);
+            if (oldIndex < 0 || newIndex < 0 || oldIndex == newIndex)
+                return false;
+
+            FavoriteInstances.Move(oldIndex, newIndex);
+            var settings = _appCore.Settings;
+            var ids = FavoriteInstances.Select(instance => instance.LocalId)
+                .Where(id => !string.IsNullOrEmpty(id)).ToArray();
+            // Retain order entries for favorites not loaded in the current view.
+            settings.Core.FavoriteInstanceOrder = ids.Concat(settings.Core.FavoriteInstanceOrder ?? Array.Empty<string>())
+                .Distinct(StringComparer.Ordinal).ToArray();
+            ScheduleFavoriteOrderSave();
+            return true;
+        }
+
+        /// <summary>
+        /// Coalesces settings writes and keeps them out of the landing animation.
+        /// </summary>
+        private void ScheduleFavoriteOrderSave()
+        {
+            if (_favoriteOrderSaveTimer == null)
+            {
+                _favoriteOrderSaveTimer = new DispatcherTimer(DispatcherPriority.Background)
+                {
+                    Interval = TimeSpan.FromMilliseconds(250)
+                };
+                _favoriteOrderSaveTimer.Tick += (sender, args) =>
+                {
+                    _favoriteOrderSaveTimer.Stop();
+                    _appCore.Settings.SaveCore();
+                };
+            }
+
+            _favoriteOrderSaveTimer.Stop();
+            _favoriteOrderSaveTimer.Start();
+        }
+
+        /// <summary>
+        /// Transfers legacy favorites to instance assets once, retaining IDs
+        /// for clients that have not been loaded yet.
+        /// </summary>
+        private void MigrateLegacyFavorites(IEnumerable<InstanceClient> instances)
+        {
+            var settings = _appCore.Settings;
+            var ids = settings?.Core.FavoriteInstanceIds;
+            if (settings == null || ids == null || ids.Length == 0)
+                return;
+
+            var legacyIds = new HashSet<string>(ids, StringComparer.Ordinal);
+            bool changed = false;
+            foreach (var instance in instances)
+            {
+                if (string.IsNullOrEmpty(instance.LocalId) || !legacyIds.Contains(instance.LocalId))
+                    continue;
+
+                if (!instance.IsFavorite)
+                    instance.MakeFavorite();
+
+                if (instance.IsFavorite)
+                    changed |= settings.Core.SetFavoriteInstance(instance.LocalId, false);
+            }
+
+            if (changed)
+                settings.SaveCore();
         }
 
         /// <summary>
@@ -205,7 +354,7 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.MainContent
         {
             if (SelectedGroup == instancesGroup)
             {
-                _instanceController.SelectGroup(_defaultGroup);
+                OpenInstanceGroup(_defaultGroup);
             }
             _instanceController.RemoveGroup(instancesGroup);
         }
@@ -215,19 +364,16 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.MainContent
 
         #region Private Methods
 
-        private void OnInstancesCollectionChanged(object sender, NotifyCollectionChangedEventArgs e)
+        /// <summary>
+        /// Keeps the last realized row visible until its visual removal completes.
+        /// </summary>
+        private void UpdateEmptyState()
         {
-            if (e.Action == NotifyCollectionChangedAction.Remove || e.Action == NotifyCollectionChangedAction.Reset)
-            {
-                if (e.OldItems.Count == _instanceController.Instances.Count)
-                    IsEmpty = true;
-            }
-            else if (e.Action == NotifyCollectionChangedAction.Add)
-            {
-                if (_instanceController.Instances.Count == 0)
-                    IsEmpty = false;
-            }
+            bool isEmpty = _instanceController.Instances.Count == 0;
+            if (IsEmpty == isEmpty)
+                return;
 
+            IsEmpty = isEmpty;
             OnPropertyChanged(nameof(IsEmpty));
         }
 
@@ -236,11 +382,9 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.MainContent
             InstancesCollectionViewSource.Filter = (i =>
             {
                 var instanceModelBase = i as InstanceModelBase;
-                var searchBoxRes = string.IsNullOrEmpty(SearchText) ? true : instanceModelBase.Name.IndexOf(SearchText, System.StringComparison.InvariantCultureIgnoreCase) > -1;
-                var selectedVersionRes = false;
+                bool matchesSearch = string.IsNullOrEmpty(SearchText) ||
+                    instanceModelBase.Name.IndexOf(SearchText, StringComparison.InvariantCultureIgnoreCase) > -1;
 
-
-                // check versions
                 if (FilterPanel.SelectedVersion == null)
                 {
                     FilterPanel.SelectedVersion = FilterPanel.Versions[0];
@@ -248,48 +392,23 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.MainContent
                     OnPropertyChanged(nameof(FilterPanel.SelectedIndex));
                 }
 
-                if (FilterPanel.SelectedVersion.Id == "All" || FilterPanel.SelectedVersion.Id == instanceModelBase.GameVersion.Id)
-                {
-                    selectedVersionRes = true;
-                }
-                else
-                {
+                if (FilterPanel.SelectedVersion.Id != "All" && FilterPanel.SelectedVersion.Id != instanceModelBase.GameVersion.Id)
                     return false;
-                }
 
-                var selectedSourceRes = false;
-
-                // check source
-                if (FilterPanel.SelectedSource.Value == InstanceSource.None || FilterPanel.SelectedSource.Value == instanceModelBase.Source)
-                {
-                    selectedSourceRes = true;
-                }
-                else
-                {
+                if (FilterPanel.SelectedSource.Value != InstanceSource.None && FilterPanel.SelectedSource.Value != instanceModelBase.Source)
                     return false;
-                }
 
-                // categories with or/and operators
-
-                // skip first element because its version.
-                var categories = instanceModelBase.BaseData.Categories.Skip(0);
-
-                var selectedCategoriesRes = false;
                 if (FilterPanel.SelectedCategories.Count == 0)
-                {
-                    return selectedSourceRes && selectedVersionRes && searchBoxRes;
-                }
-                else if (FilterPanel.IsOperatorAnd)
-                {
-                    selectedCategoriesRes = categories.Union(FilterPanel.SelectedCategories).ToArray().Length == categories.Count();
-                }
-                else
-                {
-                    selectedCategoriesRes = categories.Intersect(FilterPanel.SelectedCategories).Any();
-                }
+                    return matchesSearch;
 
-                return selectedCategoriesRes && selectedSourceRes && selectedVersionRes && searchBoxRes;
+                var categories = instanceModelBase.BaseData.Categories;
+                bool matchesCategories = FilterPanel.IsOperatorAnd
+                    ? categories.Union(FilterPanel.SelectedCategories).Count() == categories.Count()
+                    : categories.Intersect(FilterPanel.SelectedCategories).Any();
+
+                return matchesCategories && matchesSearch;
             });
+            OnPropertyChanged(nameof(CanReorderInstances));
         }
 
 
@@ -306,7 +425,7 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.MainContent
 
                 if (group.Name == "All")
                 {
-                    var defaultGroupCurrentLangName = _appCore.Resources("AllInstanceGroupName") as string;
+                    var defaultGroupCurrentLangName = _appCore.Resources["AllInstanceGroupName"] as string;
                     return defaultGroupCurrentLangName.IndexOf(GroupSearchText, System.StringComparison.InvariantCultureIgnoreCase) > -1;
                 }
 

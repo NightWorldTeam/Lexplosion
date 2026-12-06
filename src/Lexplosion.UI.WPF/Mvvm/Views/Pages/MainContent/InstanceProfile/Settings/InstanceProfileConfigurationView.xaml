@@ -78,9 +78,11 @@
                                         Width="215"
                                         Height="32"
                                         HorizontalAlignment="Right"
-                                        IsSynchronizedWithCurrentItem="True"
+                                        controls:AdvancedComboBox.IsSearchEnabled="True"
+                                        IsSynchronizedWithCurrentItem="False"
                                         ItemsSource="{Binding Model.GameVersions}"
-                                        SelectedItem="{Binding Model.Version, Mode=TwoWay}"
+                                        SelectedValuePath="Id"
+                                        SelectedValue="{Binding Model.SelectedVersionId, Mode=TwoWay}"
                                         Visibility="{Binding Model.IsGameVersionsAvaliable, Converter={converters:BooleanToVisibilityConverter}}" />
 
                                     <!--  Only version when GameVersions count = 0  -->
@@ -311,6 +313,7 @@
                             <ComboBox
                                 Width="215"
                                 HorizontalAlignment="Right"
+                                controls:AdvancedComboBox.IsSearchEnabled="True"
                                 IsSynchronizedWithCurrentItem="True"
                                 ItemsSource="{Binding Model.ModloaderManager.CurrentMinecraftExtension.Versions}"
                                 SelectedValue="{Binding Model.ModloaderVersion, UpdateSourceTrigger=PropertyChanged}"
@@ -461,6 +464,7 @@
                                 Grid.Column="1"
                                 Width="215"
                                 HorizontalAlignment="Right"
+                                controls:AdvancedComboBox.IsSearchEnabled="True"
                                 IsSynchronizedWithCurrentItem="True"
                                 ItemsSource="{Binding Model.OptimizationModManager.CurrentMinecraftExtension.Versions}"
                                 SelectedItem="{Binding Model.OptifineVersion}" />

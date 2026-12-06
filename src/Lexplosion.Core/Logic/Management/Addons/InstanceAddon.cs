@@ -1,8 +1,12 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Net;
 using System.Threading;
+using System.Threading.Tasks;
+using Lexplosion.Logic.Objects.Modrinth;
+using Lexplosion.Logic.Objects.Curseforge;
 using Lexplosion.Logic.FileSystem;
 using Lexplosion.Logic.Objects;
 using Lexplosion.Tools;
@@ -66,9 +70,11 @@ namespace Lexplosion.Logic.Management.Addons
 		/// </summary>
 		public AddonType Type { get; }
 
-		public IEnumerable<string> DisplayModloaders { get; }
-		public string CreatedTime { get; }
-		public string GameVersion { get; }
+		public IEnumerable<string> DisplayModloaders { get; private set; } = Array.Empty<string>();
+		public string CreatedTime { get; private set; } = string.Empty;
+		public IReadOnlyList<string> GameVersions { get; private set; } = Array.Empty<string>();
+		public IReadOnlyList<string> DisplayGameVersions { get; private set; } = Array.Empty<string>();
+		public string GameVersion => GameVersions.FirstOrDefault() ?? string.Empty;
 
 		private string _author = string.Empty;
 		public string Author
@@ -244,9 +250,60 @@ namespace Lexplosion.Logic.Management.Addons
 			_gameVersion = modpackInfo.GameVersion.Id;
 		}
 
+		/// <summary>
+		/// Returns the CurseForge project metadata, or null for other providers.
+		/// </summary>
+		public Task<CurseforgeAddonInfo?> GetCurseforgeProjectInfoAsync()
+		{
+			return _addonPrototype is CurseforgeAddon addon
+				? addon.GetProjectInfoAsync()
+				: Task.FromResult<CurseforgeAddonInfo?>(null);
+		}
+
+		public Task<ModrinthProjectInfo> GetModrinthProjectInfoAsync()
+		{
+			return _addonPrototype is ModrinthAddon addon
+				? addon.GetProjectInfoAsync()
+				: Task.FromResult<ModrinthProjectInfo>(null);
+		}
+
+		/// <summary>
+		/// Publishes metadata from the catalog response without requesting project files.
+		/// </summary>
+		internal void SetCatalogMetadata(IEnumerable<string> gameVersions, IEnumerable<string> modloaders, string createdTime)
+		{
+			GameVersions = (gameVersions ?? Enumerable.Empty<string>()).Where(version => !string.IsNullOrWhiteSpace(version))
+				.Distinct(StringComparer.OrdinalIgnoreCase).OrderByDescending(version => version == _gameVersion).ToArray();
+			// Prefer releases in compact catalog cards, but retain provider metadata for the details page.
+			var releases = GameVersions.Where(version => System.Version.TryParse(version, out _))
+				.OrderByDescending(version => version == _gameVersion)
+				.ThenByDescending(version => System.Version.Parse(version)).ToArray();
+			DisplayGameVersions = releases.Length > 0 ? releases : GameVersions;
+			DisplayModloaders = (modloaders ?? Enumerable.Empty<string>()).Where(loader => !string.IsNullOrWhiteSpace(loader))
+				.Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+			CreatedTime = DateTime.TryParse(createdTime, out var date) ? date.ToString("dd MMM yyyy") : string.Empty;
+
+			OnPropertyChanged(nameof(GameVersions));
+			OnPropertyChanged(nameof(DisplayGameVersions));
+			OnPropertyChanged(nameof(GameVersion));
+			OnPropertyChanged(nameof(DisplayModloaders));
+			OnPropertyChanged(nameof(CreatedTime));
+		}
+
 		public string GetFullDescription()
 		{
 			return _addonPrototype?.GetFullDescription() ?? string.Empty;
+		}
+
+		/// <summary>
+		/// Loads the full description without blocking the calling thread.
+		/// </summary>
+		public Task<string> GetFullDescriptionAsync()
+		{
+			if (_addonPrototype is CurseforgeAddon addon)
+				return addon.GetFullDescriptionAsync();
+
+			return Task.FromResult(string.Empty);
 		}
 
 		public void Delete()

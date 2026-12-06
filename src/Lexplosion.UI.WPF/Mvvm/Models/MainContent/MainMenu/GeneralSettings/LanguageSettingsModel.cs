@@ -53,6 +53,8 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.MainContent.Content.GeneralSettings
             _selectedLang.IsSelected = false;
             _selectedLang = langModel;
             ChangeLangauge(cultureId);
+            GlobalData.GeneralSettings.LanguageId = cultureId;
+            Runtime.ServicesContainer.DataFilesService.SaveSettings(GlobalData.GeneralSettings);
         }
     }
 }

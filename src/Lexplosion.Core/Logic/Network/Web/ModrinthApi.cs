@@ -5,6 +5,7 @@ using System.Linq;
 using System.Net;
 using System.Runtime.CompilerServices;
 using System.Text;
+using System.Threading;
 using System.Threading.Tasks;
 using Lexplosion.Logic.Objects;
 using Lexplosion.Logic.Objects.Modrinth;
@@ -174,9 +175,41 @@ namespace Lexplosion.Logic.Network.Web
 			return GetApiData<List<ModrinthCategory>>("https://api.modrinth.com/v2/tag/category");
 		}
 
+
+        public async Task<List<ModrinthCategory>> GetCategoriesAsync(CancellationToken cancellationToken = default(CancellationToken))
+        {
+            try
+            {
+                var response = await _toServer.HttpGetAsync("https://api.modrinth.com/v2/tag/category", cancellationToken)
+                    .ConfigureAwait(false);
+                cancellationToken.ThrowIfCancellationRequested();
+
+                if (!response.IsSucces || response.Content == null)
+                    throw new InvalidOperationException("Modrinth categories request failed.");
+
+                return JsonConvert.DeserializeObject<List<ModrinthCategory>>(response.Content)
+                    ?? throw new InvalidOperationException("Invalid Modrinth categories response.");
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                throw;
+            }
+            catch (Exception error)
+            {
+                Runtime.DebugWrite("Modrinth categories request failed: " + error.GetType().Name);
+                throw;
+            }
+        }
+
 		public ModrinthProjectInfo GetProject(string projectId)
 		{
 			return GetApiData<ModrinthProjectInfo>("https://api.modrinth.com/v2/project/" + projectId);
+		}
+
+		public async Task<ModrinthProjectInfo> GetProjectAsync(string projectId, int timeout = 15000)
+		{
+			string answer = (await _toServer.HttpGetAsync("https://api.modrinth.com/v2/project/" + Uri.EscapeDataString(projectId), timeout: timeout).ConfigureAwait(false)).Content;
+			return string.IsNullOrWhiteSpace(answer) ? null : JsonConvert.DeserializeObject<ModrinthProjectInfo>(answer);
 		}
 
 		public List<ModrinthProjectFile> GetProjectFiles(string projectId)
@@ -278,6 +311,7 @@ namespace Lexplosion.Logic.Network.Web
 			return MultipleGetRequest<ModrinthProjectInfo>("https://api.modrinth.com/v2/projects?ids=", ids);
 		}
 
+		[Obsolete("Use GetInstancesAsync for asynchronous catalog data loading.")]
 		public CatalogResult<ModrinthCtalogUnit> GetInstances(int pageSize, int index, IEnumerable<IProjectCategory> categories, string sortField, string searchFilter, string gameVersion)
 		{
 			var queryBuilder = new QueryApiBuilder("https://api.modrinth.com/v2/search");
@@ -306,6 +340,40 @@ namespace Lexplosion.Logic.Network.Web
 		/// <summary>
 		/// Возвращает строку формата ,["categories: ..."]
 		/// </summary>
+        public async Task<CatalogResult<ModrinthCtalogUnit>> GetInstancesAsync(int pageSize, int index,
+            IEnumerable<IProjectCategory> categories, string sortField, string searchFilter, string gameVersion,
+            CancellationToken cancellationToken = default(CancellationToken))
+        {
+            var queryBuilder = new QueryApiBuilder("https://api.modrinth.com/v2/search");
+            queryBuilder.Add("offset", index * pageSize);
+            queryBuilder.Add("limit", pageSize);
+
+            if (!string.IsNullOrWhiteSpace(sortField))
+                queryBuilder.Add("index", sortField);
+
+            if (!string.IsNullOrWhiteSpace(searchFilter))
+                queryBuilder.Add("query", WebUtility.UrlEncode(searchFilter));
+
+            var categoriesQuery = BuildCategoriesToQuery(categories);
+            queryBuilder.Add("facets", $"[[%22project_type:modpack%22]{categoriesQuery}]");
+
+            var url = queryBuilder.Build();
+            Runtime.DebugWrite(url, color: ConsoleColor.Cyan);
+
+            var response = await _toServer.HttpGetAsync(url, cancellationToken).ConfigureAwait(false);
+            cancellationToken.ThrowIfCancellationRequested();
+
+            if (!response.IsSucces || response.Content == null)
+                throw new InvalidOperationException("Modrinth catalog request failed.");
+
+            var catalog = JsonConvert.DeserializeObject<CatalogContainer>(response.Content);
+            if (catalog == null)
+                throw new InvalidOperationException("Invalid Modrinth catalog response.");
+
+            return new CatalogResult<ModrinthCtalogUnit>(catalog.hits ?? new List<ModrinthCtalogUnit>(),
+                catalog.TotalHits);
+        }
+
 		private string BuildCategoriesToQuery(IEnumerable<IProjectCategory> categories)
 		{
 			var result = string.Empty;

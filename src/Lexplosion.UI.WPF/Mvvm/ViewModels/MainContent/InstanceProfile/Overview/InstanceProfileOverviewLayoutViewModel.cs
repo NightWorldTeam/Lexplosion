@@ -37,6 +37,13 @@ namespace Lexplosion.UI.WPF.Mvvm.ViewModels.MainContent.InstanceProfile
             }
         }
 
+        internal void Detach()
+        {
+            (_overviewViewModel as InstanceProfileOverviewViewModel)?.Model.Detach();
+            (_galleryViewModel as InstanceProfileOverviewGalleryViewModel)?.Model.Detach();
+            (_versionViewModel as InstanceProfileVersionsViewModel)?.Model.Detach();
+        }
+
         private void ChangeLoadingStatus(bool newStatus) 
         {
             IsLoading = newStatus;

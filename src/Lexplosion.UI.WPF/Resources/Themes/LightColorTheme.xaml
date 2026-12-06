@@ -13,19 +13,15 @@
     <!--  Activity Colors  -->
     <Color x:Key="ActivityColor">#167FFC</Color>
 
-    <sys:Double x:Key="ActivityColorOpacity">1</sys:Double>
     <SolidColorBrush
         x:Key="ActivitySolidColorBrush"
-        Opacity="{DynamicResource ActivityColorOpacity}"
         Color="{DynamicResource ActivityColor}" />
 
     <!--  Error Color  -->
     <Color x:Key="ErrorColor" x:Shared="False">#DE5151</Color>
-    <sys:Double x:Key="ErrorColorOpacity">1</sys:Double>
     <SolidColorBrush
         x:Key="ErrorSolidColorBrush"
         x:Shared="False"
-        Opacity="{DynamicResource ErrorColorOpacity}"
         Color="{StaticResource ErrorColor}" />
 
     <!--  KeyboardNavigation Color  -->
@@ -41,67 +37,43 @@
         #ffffff
     </Color>
 
-    <sys:Double x:Key="PrimaryColorOpacity">
-        1
-    </sys:Double>
-
     <SolidColorBrush
         x:Key="PrimarySolidColorBrush"
         x:Shared="False"
-        Opacity="{DynamicResource PrimaryColorOpacity}"
         Color="{StaticResource PrimaryColor}" />
-
 
     <!--  Secondary Color  -->
     <Color x:Key="SecondaryColor">
         #f5f4f4
     </Color>
 
-    <sys:Double x:Key="SecondaryColorOpacity">
-        1
-    </sys:Double>
-
     <SolidColorBrush
         x:Key="SecondarySolidColorBrush"
         x:Shared="False"
-        Opacity="{DynamicResource SecondaryColorOpacity}"
         Color="{StaticResource SecondaryColor}" />
-
 
     <!--  Separate Color  -->
     <Color x:Key="SeparateColor">
         #ECEEF0
     </Color>
 
-    <sys:Double x:Key="SeparateColorOpacity">
-        1
-    </sys:Double>
-
     <SolidColorBrush
         x:Key="SeparateSolidColorBrush"
         x:Shared="False"
-        Opacity="{DynamicResource SeparateColorOpacity}"
         Color="{StaticResource SeparateColor}" />
-
 
     <!--    -->
     <!--  Foreground  -->
     <!--    -->
-
 
     <!--  Primary Foreground  -->
     <Color x:Key="PrimaryForegroundColor">
         #202020
     </Color>
 
-    <sys:Double x:Key="PrimaryForegroundColorOpacity">
-        1
-    </sys:Double>
-
     <SolidColorBrush
         x:Key="PrimaryForegroundSolidColorBrush"
         x:Shared="False"
-        Opacity="{DynamicResource PrimaryForegroundColorOpacity}"
         Color="{StaticResource PrimaryForegroundColor}" />
 
     <!--  Secondary Foreground  -->
@@ -109,30 +81,19 @@
         #666666
     </Color>
 
-    <sys:Double x:Key="SecondaryForegroundColorOpacity">
-        1
-    </sys:Double>
-
     <SolidColorBrush
         x:Key="SecondaryForegroundSolidColorBrush"
         x:Shared="False"
-        Opacity="{DynamicResource SecondaryForegroundColorOpacity}"
         Color="{StaticResource SecondaryForegroundColor}" />
-
 
     <!--  Latest Foreground  -->
     <Color x:Key="LatestForegroundColor">
         #B3B3B3
     </Color>
 
-    <sys:Double x:Key="LatestForegroundColorOpacity">
-        1
-    </sys:Double>
-
     <SolidColorBrush
         x:Key="LatestForegroundSolidColorBrush"
         x:Shared="False"
-        Opacity="{DynamicResource LatestForegroundColorOpacity}"
         Color="{StaticResource LatestForegroundColor}" />
 
     <!--  Brand Color Foreground  -->
@@ -140,34 +101,22 @@
         #fff
     </Color>
 
-    <sys:Double x:Key="BrandColorForegroundColorOpacity">
-        1
-    </sys:Double>
-
     <SolidColorBrush
         x:Key="BrandColorForegroundSolidColorBrush"
         x:Shared="False"
-        Opacity="{DynamicResource BrandColorForegroundColorOpacity}"
         Color="{StaticResource BrandColorForegroundColor}" />
-
 
     <!--    -->
     <!--  Control Colors  -->
     <!--    -->
 
-
     <Color x:Key="CheckBoxMarkColor">
         #ededed
     </Color>
 
-    <sys:Double x:Key="CheckBoxMarkColorOpacity">
-        1
-    </sys:Double>
-
     <SolidColorBrush
         x:Key="CheckBoxMarkSolidColorBrush"
         x:Shared="False"
-        Opacity="{DynamicResource CheckBoxMarkColorOpacity}"
         Color="{StaticResource CheckBoxMarkColor}" />
 
     <!--  Scroll Bar Thumb Color  -->
@@ -175,16 +124,10 @@
         #c1c1c1
     </Color>
 
-    <sys:Double x:Key="ScrollBarThumbColorOpacity">
-        1
-    </sys:Double>
-
     <SolidColorBrush
         x:Key="ScrollBarThumbSolidColorBrush"
         x:Shared="False"
-        Opacity="{DynamicResource ScrollBarThumbColorOpacity}"
         Color="{StaticResource ScrollBarThumbColor}" />
-
 
     <!--  Import  -->
     <!--  Cancel Color  -->
@@ -192,14 +135,9 @@
         #FF7575
     </Color>
 
-    <sys:Double x:Key="ImportCancelColorOpacity">
-        1
-    </sys:Double>
-
     <SolidColorBrush
         x:Key="ImportCancelSolidColorBrush"
         x:Shared="False"
-        Opacity="{DynamicResource ImportCancelColorOpacity}"
         Color="{StaticResource ImportCancelColor}" />
 
     <!--  Success Color  -->
@@ -207,16 +145,10 @@
         #00C2FF
     </Color>
 
-    <sys:Double x:Key="ImportSuccessColorOpacity">
-        1
-    </sys:Double>
-
     <SolidColorBrush
         x:Key="ImportSuccessSolidColorBrush"
         x:Shared="False"
-        Opacity="{DynamicResource ImportSuccessColorOpacity}"
         Color="{StaticResource ImportSuccessColor}" />
-
 
     <!--    -->
     <!--  User status color  -->
@@ -226,14 +158,9 @@
         #009834
     </Color>
 
-    <sys:Double x:Key="OnlineColorOpacity">
-        1
-    </sys:Double>
-
     <SolidColorBrush
         x:Key="OnlineSolidColorBrush"
         x:Shared="False"
-        Opacity="{DynamicResource OnlineColorOpacity}"
         Color="{StaticResource OnlineColor}" />
 
     <!--  Offline  -->
@@ -241,14 +168,9 @@
         Gray
     </Color>
 
-    <sys:Double x:Key="OfflineColorOpacity">
-        1
-    </sys:Double>
-
     <SolidColorBrush
         x:Key="OfflineSolidColorBrush"
         x:Shared="False"
-        Opacity="{DynamicResource OfflineColorOpacity}"
         Color="{StaticResource OfflineColor}" />
 
     <!--  DoNotDisturb  -->
@@ -256,29 +178,19 @@
         Orange
     </Color>
 
-    <sys:Double x:Key="DoNotDisturbColorOpacity">
-        1
-    </sys:Double>
-
     <SolidColorBrush
         x:Key="DoNotDisturbSolidColorBrush"
         x:Shared="False"
-        Opacity="{DynamicResource DoNotDisturbColorOpacity}"
         Color="{StaticResource DoNotDisturbColor}" />
 
     <!--  InGame  -->
-    <sys:Double x:Key="InGameColorOpacity">
-        1
-    </sys:Double>
 
     <SolidColorBrush
         x:Key="InGameSolidColorBrush"
         x:Shared="False"
-        Opacity="{DynamicResource InGameColorOpacity}"
         Color="{StaticResource ActivityColor}" />
 
     <!--  region AdvancedButton  -->
-
 
     <SolidColorBrush x:Key="DefaultButtonBackgroundColorBrush" Color="{DynamicResource ActivityColor}" />
 
@@ -294,9 +206,7 @@
     <Color x:Key="DefaultButtonForegroundColor">White</Color>
     <SolidColorBrush x:Key="DefaultButtonForegroundColorBrush" Color="{DynamicResource DefaultButtonForegroundColor}" />
 
-
     <!--  endregion AdvancedButton  -->
-
 
     <!--  Advanced Toggle Button #E6EDF4  -->
     <Color x:Key="TransparentAdvnacedToggleButtonBackgroundCheckedColor">LightGray</Color>
@@ -307,42 +217,27 @@
         Gray
     </Color>
 
-    <sys:Double x:Key="DisableControlIconColorOpacity">
-        1
-    </sys:Double>
-
     <SolidColorBrush
         x:Key="DisableControlIconSolidColorBrush"
         x:Shared="False"
-        Opacity="{DynamicResource DisableControlIconColorOpacity}"
         Color="{StaticResource DisableControlIconColor}" />
-
 
     <SolidColorBrush
         x:Key="LightSeparateSolidColorBrush"
         x:Shared="False"
-        Opacity="{DynamicResource SeparateColorOpacity}"
         Color="{DynamicResource SeparateColor}" />
 
     <SolidColorBrush
         x:Key="TagsColorBrush"
         x:Shared="False"
-        Opacity="{DynamicResource SeparateColorOpacity}"
         Color="{DynamicResource SecondaryColor}" />
 
-
-
     <!--  region Page  -->
-
 
     <SolidColorBrush
         x:Key="PageSolidColorBrush"
         x:Shared="False"
         Color="{DynamicResource PrimaryColor}" />
-    <SolidColorBrush
-        x:Key="PageItemSeparatorSolidColorBrush"
-        x:Shared="False"
-        Color="{DynamicResource SeparateColor}" />
 
     <SolidColorBrush
         x:Key="LayoutTabSolidColorBrush"
@@ -354,37 +249,19 @@
         Color="{DynamicResource SecondaryColor}" />
     <Color x:Key="LayoutShadowColor" x:Shared="False">Black</Color>
 
-
     <!--  endregion Page  -->
-
 
     <!--  region LeftPanel  -->
 
-
-    <SolidColorBrush
-        x:Key="LeftPanelSolidColorBrush"
-        x:Shared="False"
-        Color="{DynamicResource PrimaryColor}" />
     <SolidColorBrush
         x:Key="LeftPanelOutsideBorderSolidColorBrush"
         x:Shared="False"
         Color="{DynamicResource SecondaryColor}" />
-    <SolidColorBrush
-        x:Key="LeftPanelItemsSeparateSolidColorBrush"
-        x:Shared="False"
-        Color="{DynamicResource SeparateColor}" />
-
 
     <!--  endregion LeftPanel  -->
 
-
     <!--  region InstanceForm  -->
 
-
-    <SolidColorBrush
-        x:Key="InstanceFormSolidColorBrush"
-        x:Shared="False"
-        Color="{DynamicResource PrimaryColor}" />
     <SolidColorBrush
         x:Key="InstanceFormBorderSolidColorBrush"
         x:Shared="False"
@@ -398,12 +275,9 @@
         x:Shared="False"
         Color="Black" />
 
-
     <!--  endregion InstanceForm  -->
 
-
     <!--  region AddonForm  -->
-
 
     <SolidColorBrush
         x:Key="AddomFormSolidColorBrush"
@@ -418,139 +292,35 @@
         x:Shared="False"
         Color="#cccccc" />
 
-
     <!--  endregion AddonForm  -->
 
-
     <!--  region ServerForm  -->
-
 
     <SolidColorBrush
         x:Key="ServerFormSolidColorBrush"
         x:Shared="False"
         Color="White" />
-    <SolidColorBrush
-        x:Key="ServerFormBorderSolidColorBrush"
-        x:Shared="False"
-        Color="{DynamicResource SeparateColor}" />
-    <SolidColorBrush
-        x:Key="ServerFormTagSolidColorBrush"
-        x:Shared="False"
-        Color="{DynamicResource SeparateColor}" />
-
 
     <!--  endregion ServerForm  -->
 
-
-    <!--  region TextBox  -->
-
-
-    <SolidColorBrush
-        x:Key="TextBoxSolidColorBrush"
-        x:Shared="False"
-        Color="{DynamicResource PrimaryColor}" />
-    <SolidColorBrush
-        x:Key="TextBoxBorderSolidColorBrush"
-        x:Shared="False"
-        Color="{DynamicResource SeparateColor}" />
-    <SolidColorBrush
-        x:Key="TextBoxCaretSolidColorBrush"
-        x:Shared="False"
-        Color="{DynamicResource ActivityColor}" />
-    <SolidColorBrush
-        x:Key="TextBoxSelectionSolidColorBrush"
-        x:Shared="False"
-        Color="{DynamicResource ActivityColor}" />
-    <SolidColorBrush
-        x:Key="TextBoxFocusedSolidColorBrush"
-        x:Shared="False"
-        Color="{DynamicResource ActivityColor}" />
-    <SolidColorBrush
-        x:Key="TextBoxForegroundSolidColorBrush"
-        x:Shared="False"
-        Color="{DynamicResource PrimaryForegroundColor}" />
-    <SolidColorBrush
-        x:Key="TextBoxPlaceholderSolidColorBrush"
-        x:Shared="False"
-        Color="{DynamicResource SecondaryForegroundColor}" />
-
-
-    <!--  endregion TextBox  -->
-
     <!--  region ConfirmAlert  -->
-
 
     <SolidColorBrush
         x:Key="ConfirmAlertSolidColorBrush"
         x:Shared="False"
         Color="{DynamicResource SecondaryColor}" />
-    <SolidColorBrush
-        x:Key="ConfirmAlertBorderSolidColorBrush"
-        x:Shared="False"
-        Color="{DynamicResource SeparateColor}" />
-
 
     <!--  endregion Confirm Alert  -->
 
-
-    <!--  region FriendForm  -->
-
-
-    <SolidColorBrush
-        x:Key="FriendSolidColorBrush"
-        x:Shared="False"
-        Color="{DynamicResource PrimaryColor}" />
-    <SolidColorBrush
-        x:Key="FriendBorderSolidColorBrush"
-        x:Shared="False"
-        Color="{DynamicResource SeparateColor}" />
-
-
-    <!--  endregion FriendForm  -->
-
-
     <!--  region Language  -->
 
-
-    <SolidColorBrush
-        x:Key="LanguageSelectorSolidColorBrush"
-        x:Shared="False"
-        Color="{DynamicResource PrimaryColor}" />
-    <SolidColorBrush
-        x:Key="LanguageSelectorBorderSolidColorBrush"
-        x:Shared="False"
-        Color="{DynamicResource SeparateColor}" />
     <SolidColorBrush
         x:Key="LanguageSelectorUnselectedSolidColorBrush"
         x:Shared="False"
         Color="{DynamicResource PrimaryColor}" />
-    <SolidColorBrush
-        x:Key="LanguageSelectorUnselectedBorderSolidColorBrush"
-        x:Shared="False"
-        Color="{DynamicResource SeparateColor}" />
-    <SolidColorBrush
-        x:Key="LanguageSelectorSelectedSolidColorBrush"
-        x:Shared="False"
-        Color="{DynamicResource ActivityColor}" />
-
 
     <!--  endregion Language  -->
 
-
-    <!--  region Instances Filter  -->
-
-
-    <SolidColorBrush
-        x:Key="InstancesFilterSolidColorBrush"
-        x:Shared="False"
-        Color="{DynamicResource PrimaryColor}" />
-    <SolidColorBrush
-        x:Key="InstancesFilterBorderSolidColorBrush"
-        x:Shared="False"
-        Color="{DynamicResource SeparateColor}" />
-
-
-    <!--  endregion Instances Filter  -->
     <SolidColorBrush
         x:Key="NightWorldWelcomePageWordColor"
         x:Shared="False"

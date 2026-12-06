@@ -31,7 +31,9 @@
         </Grid>
 
         <controls:UIUnderlineTabControl
+            AutomationProperties.AutomationId="nav.group.instance.addons"
             Grid.Row="1"
+            ContentAnimation="LiveSlideToLeft"
             Background="{DynamicResource LayoutTabSolidColorBrush}"
             BorderBrush="{DynamicResource LayoutTabBorderSolidColorBrush}"
             BorderThickness="0,0,0,1"
@@ -81,6 +83,7 @@
                 BorderThickness="1,0,0,0">
                 <Button
                     Height="20"
+                    AutomationProperties.AutomationId="nav.open.addon-repository"
                     Command="{Binding OpenMarketCommand, UpdateSourceTrigger=PropertyChanged}"
                     Content="AddCircle"
                     Cursor="Hand"

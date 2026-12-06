@@ -1,111 +1,41 @@
 ﻿
+using Lexplosion.UI.Core.Threading;
 using Lexplosion.UI.WPF.Commands;
 using Lexplosion.UI.WPF.Controls.Message.Core;
 using Lexplosion.UI.WPF.Core.Notifications;
 using Lexplosion.UI.WPF.Core.Services;
-using Lexplosion.UI.WPF.Core.ViewModel;
 using Lexplosion.UI.WPF.Stores;
 using System;
-using System.Collections.Generic;
-using System.Linq;
+using System.Collections;
+using System.Collections.Specialized;
 using System.Windows.Input;
 
 namespace Lexplosion.UI.WPF.Core
 {
-    public class Gallery : ObservableObject
+    public sealed class AppResources : INotifyCollectionChanged
     {
-        public event Action StateChanged;
+        private readonly IDictionary _resources;
 
+        public event NotifyCollectionChangedEventHandler CollectionChanged;
 
-        private int _imageSourceIndex;
-
-        /// <summary>
-        /// ImageSources требуется для возможности листать избражения.
-        /// Image Sources не будет иметь возможно изменяться из вне в обход метода ChangeContext.
-        /// </summary>
-        private List<object> _imageSources = [];
-        public IReadOnlyCollection<object> ImageSources { get => _imageSources; }
-
-        public object SelectedImageSource { get; private set; }
-        /// <summary>
-        /// Наличие следующего изображения.
-        /// </summary>
-        public bool HasNext { get => _imageSourceIndex < _imageSources.Count - 1; }
-        /// <summary>
-        /// Наличие предыдущего изображения.
-        /// </summary>
-        public bool HasPrev { get => _imageSourceIndex > 0; }
-        /// <summary>
-        /// Наличие выбранного изображения
-        /// </summary>
-        public bool HasSelectedImage { get => SelectedImageSource != null; }
-
-
-        public Gallery()
+        public AppResources(IDictionary resources)
         {
-            
+            _resources = resources ?? throw new ArgumentNullException(nameof(resources));
         }
 
-        /// <summary>
-        /// Закрывает изображение и очищает ImageSources
-        /// </summary>
-        public void CloseImage() 
+        public object this[object key]
         {
-            _imageSources.Clear();
-            SelectedImageSource = null;
-            UpdateState();
-        }
-        
-        /// <summary>
-        /// Заменяет контекст
-        /// </summary>
-        public void ChangeContext(IEnumerable<object> imageSources) 
-        {
-            _imageSources.Clear();
-            _imageSources = new(imageSources);
-            OnPropertyChanged(null);
-        }
-
-        /// <summary>
-        /// Пытается найти изображение в ресурсах заданных при контексте. Сохраняет индекс.
-        /// Если изображение не найдено в ресурсах, отрисовывает изображение.
-        /// </summary>
-        public void SelectImage(object imageSource) 
-        {
-            _imageSourceIndex = -1;
-
-            if (imageSource is string) 
+            get => _resources[key];
+            set
             {
-                _imageSourceIndex = _imageSources.FindIndex(i => i == imageSource);
+                var exists = _resources.Contains(key);
+                var previous = _resources[key];
+                _resources[key] = value;
+                var args = exists
+                    ? new NotifyCollectionChangedEventArgs(NotifyCollectionChangedAction.Replace, value, previous)
+                    : new NotifyCollectionChangedEventArgs(NotifyCollectionChangedAction.Add, value);
+                CollectionChanged?.Invoke(this, args);
             }
-            else
-            {
-                if (imageSource is IEnumerable<byte> bytes) 
-                {
-                    _imageSourceIndex = _imageSources.FindIndex(i => i is IEnumerable<byte> && (i as IEnumerable<byte>).SequenceEqual(bytes));
-                }
-            }
-
-
-            SelectedImageSource = imageSource;
-
-            UpdateState();
-        }
-
-        public void Next() 
-        {
-            throw new NotImplementedException();
-        }
-
-        public void Prev()
-        {
-            throw new NotImplementedException();
-        }
-
-        private void UpdateState() 
-        {
-            OnPropertyChanged(null);
-            StateChanged?.Invoke();
         }
     }
 
@@ -118,15 +48,19 @@ namespace Lexplosion.UI.WPF.Core
 
 
         /// <summary>
-        /// Метод для выполнения кода в потоке приложения.
-        /// Требуется для возможности работать с разными MVVM фремворками
-        /// без четкой зависимости на них.
+        /// Независимый от UI-фреймворка диспетчер.
+        /// WPF и Avalonia предоставляют собственные реализации IUiDispatcher.
+        /// </summary>
+        public IUiDispatcher UiDispatcher { get; }
+
+        /// <summary>
+        /// Старый синхронный API. Используйте UiDispatcher для новых вызовов.
         /// </summary>
         public readonly Action<Action> UIThread;
         /// <summary>
         /// Метод для получения ресурсов приложения по ключу.
         /// </summary>
-        public readonly Func<object, object> Resources;
+        public AppResources Resources { get; }
 
 
         #region Properties
@@ -157,11 +91,15 @@ namespace Lexplosion.UI.WPF.Core
         #endregion Properties
 
 
-        public AppCore(Action<Action> uiThread, Func<object, object> getResource, Action restartApp)
+        public AppCore(IUiDispatcher uiDispatcher, AppResources resources, Action restartApp)
         {
-            _restartApp = restartApp;
-            Resources = getResource;
-            UIThread = uiThread;
+            UiDispatcher = uiDispatcher ?? throw new ArgumentNullException(nameof(uiDispatcher));
+            _restartApp = restartApp ?? throw new ArgumentNullException(nameof(restartApp));
+            Resources = resources ?? throw new ArgumentNullException(nameof(resources));
+
+            // Preserve existing consumers while they migrate to the interface.
+            UIThread = UiDispatcher.Invoke;
+
             MessageService = new MessageService();
             NotificationService = new NotificationService();
         }
@@ -187,7 +125,7 @@ namespace Lexplosion.UI.WPF.Core
 
             if (isProcessDescriptionKey) 
             {
-                description = Resources(processDescription) as string;
+                description = Resources[processDescription] as string;
             }
 
             GlobalLoadingStarted?.Invoke(new GlobalLoadingArgs(status, description));

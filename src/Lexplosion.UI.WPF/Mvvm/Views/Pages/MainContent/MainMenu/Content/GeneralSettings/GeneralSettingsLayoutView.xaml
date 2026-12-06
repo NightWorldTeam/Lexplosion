@@ -28,7 +28,9 @@
         </Grid>
 
         <controls:UIUnderlineTabControl
+            AutomationProperties.AutomationId="nav.group.settings"
             Grid.Row="1"
+            ContentAnimation="LiveSlideToLeft"
             Background="{DynamicResource LayoutTabSolidColorBrush}"
             BorderBrush="{DynamicResource LayoutTabBorderSolidColorBrush}"
             BorderThickness="0,0,0,1"

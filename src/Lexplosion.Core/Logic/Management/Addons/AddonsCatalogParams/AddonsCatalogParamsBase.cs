@@ -35,5 +35,7 @@ namespace Lexplosion.Logic.Management.Addons
 		public abstract string GetLastUpdate(TAddonInfo addonInfo);
 
 		public abstract string GetLogoUrl(TAddonInfo addonInfo);
+
+		public abstract void SetCatalogMetadata(InstanceAddon addon, TAddonInfo addonInfo);
 	}
 }

@@ -97,9 +97,12 @@ namespace Lexplosion.UI.WPF.Controls
 
         protected override void OnClick()
         {
-            ScrollViewerExtensions.ScroollToPosAnimated(
-                TargetScroll,
-                ScrollViewerExtensions.GetScrollBar(TargetScroll).Minimum);
+            if (TargetScroll != null)
+            {
+                ScrollViewerExtensions.ScroollToPosAnimated(
+                    TargetScroll,
+                    ScrollViewerExtensions.GetScrollBar(TargetScroll).Minimum);
+            }
 
             base.OnClick();
         }
@@ -196,7 +199,11 @@ namespace Lexplosion.UI.WPF.Controls
         {
             if (d is BackTop _this)
             {
-                (e.NewValue as ScrollViewer).ScrollChanged += _this.TargetScroll_ScrollChanged;
+                if (e.OldValue is ScrollViewer previous)
+                    previous.ScrollChanged -= _this.TargetScroll_ScrollChanged;
+
+                if (e.NewValue is ScrollViewer current)
+                    current.ScrollChanged += _this.TargetScroll_ScrollChanged;
             }
         }
 

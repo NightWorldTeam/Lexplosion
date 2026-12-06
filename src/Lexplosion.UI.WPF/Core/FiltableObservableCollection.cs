@@ -1,4 +1,7 @@
 ﻿using Lexplosion.UI.WPF.Core.ViewModel;
+#if DEBUG
+using Lexplosion.QA;
+#endif
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -18,7 +21,7 @@ namespace Lexplosion.UI.WPF.Core
         #region Properties
 
 
-        private readonly ObservableCollection<object> _filteredCollection = new ObservableCollection<object>();
+        private readonly BulkObservableCollection<object> _filteredCollection = new BulkObservableCollection<object>();
         public ICollection Filtered { get => _filteredCollection; }
 
 
@@ -65,27 +68,30 @@ namespace Lexplosion.UI.WPF.Core
             // TODO: Перевести на делегат, чтобы можно было использовать в любом MVVM проекте (пригодиться в avalonia)
             App.Current.Dispatcher.Invoke(() =>
             {
-                _filteredCollection.Clear();
-
-                foreach (var newItem in Source)
+#if DEBUG
+                using (UiDebugTrace.Measure("collection.filter.rebuild", 3))
+#endif
                 {
-                    if (Filter == null)
+                    var matches = new List<object>();
+                    if (Source != null)
                     {
-                        _filteredCollection.Add(newItem);
-                        continue;
+                        foreach (var item in Source)
+                        {
+                            if (Filter == null || Filter(item))
+                                matches.Add(item);
+                        }
                     }
 
-                    if (Filter(newItem))
-                    {
-                        _filteredCollection.Add(newItem);
-                    }
+                    // WPF sees one Reset, rather than Clear + N incremental
+                    // changes (and the parent collection's own Reset).
+                    _filteredCollection.ReplaceAll(matches);
+                    CollectionChanged?.Invoke(
+                        this,
+                        new NotifyCollectionChangedEventArgs(NotifyCollectionChangedAction.Reset)
+                    );
+
+                    OnPropertyChanged(nameof(Count));
                 }
-                CollectionChanged?.Invoke(
-                    this,
-                    new NotifyCollectionChangedEventArgs(NotifyCollectionChangedAction.Reset)
-                );
-
-                OnPropertyChanged(nameof(Count));
             });
         }
 
@@ -94,12 +100,49 @@ namespace Lexplosion.UI.WPF.Core
             UpdateCollectionWithFilter();
         }
 
+        /// <summary>
+        /// Preserves realized item containers when the source only reorders
+        /// an item and the filtered projection retains the same membership.
+        /// </summary>
+        private void OnSourceCollectionChanged(object sender, NotifyCollectionChangedEventArgs e)
+        {
+            if (e.Action != NotifyCollectionChangedAction.Move || e.NewItems?.Count != 1)
+            {
+                UpdateSourceData();
+                return;
+            }
+
+            App.Current.Dispatcher.Invoke(() =>
+            {
+                var matches = new List<object>();
+                foreach (var item in Source)
+                {
+                    if (Filter == null || Filter(item))
+                        matches.Add(item);
+                }
+
+                int oldIndex = _filteredCollection.IndexOf(e.NewItems[0]);
+                if (!_filteredCollection.TryMoveTo(matches, e.NewItems[0]))
+                {
+                    UpdateCollectionWithFilter();
+                    return;
+                }
+
+                int newIndex = _filteredCollection.IndexOf(e.NewItems[0]);
+                if (oldIndex != newIndex)
+                {
+                    CollectionChanged?.Invoke(this, new NotifyCollectionChangedEventArgs(
+                        NotifyCollectionChangedAction.Move, e.NewItems[0], newIndex, oldIndex));
+                }
+            });
+        }
+
         protected virtual void OnSourceChanged()
         {
             _disposeObservableColletion?.Invoke();
             if (Source is INotifyCollectionChanged observCollection)
             {
-                NotifyCollectionChangedEventHandler collectionChanged = (e, s) => UpdateSourceData();
+                NotifyCollectionChangedEventHandler collectionChanged = OnSourceCollectionChanged;
                 observCollection.CollectionChanged += collectionChanged;
                 _disposeObservableColletion = () => observCollection.CollectionChanged -= collectionChanged;
             }

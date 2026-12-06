@@ -5,6 +5,7 @@
     xmlns:controls="clr-namespace:Lexplosion.UI.WPF.Controls"
     xmlns:converters="clr-namespace:Lexplosion.UI.WPF.Core.Converters"
     xmlns:core="clr-namespace:Lexplosion.UI.WPF.Core"
+    xmlns:lifecycle="clr-namespace:Lexplosion.UI.WPF.Core.Lifecycle"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:extensions="clr-namespace:Lexplosion.UI.WPF.Extensions"
     xmlns:instanceModel="clr-namespace:Lexplosion.UI.WPF.Mvvm.Models.Mvvm.InstanceModel"
@@ -18,9 +19,11 @@
     d:DataContext="{d:DesignInstance Type=mainmenu:CatalogViewModel}"
     d:DesignHeight="528"
     d:DesignWidth="694"
-    mc:Ignorable="d">
+    mc:Ignorable="d"
+    lifecycle:AsyncLoadOnVisible.Enabled="True">
 
     <UserControl.Resources>
+        <core:BindingProxy x:Key="CatalogViewModelProxy" Data="{Binding}" />
         <Style x:Key="FilterIconRadioButton" TargetType="{x:Type ListViewItem}">
             <Setter Property="DataContext" Value="{Binding}" />
             <Setter Property="Template">
@@ -60,10 +63,54 @@
             <oldinstanceform:OldInstanceForm
                 Margin="0,0,0,16"
                 InCatalog="True"
-                LogoButtonCommand="{Binding DataContext.OpenInstanceProfileMenu, RelativeSource={RelativeSource AncestorType={x:Type UserControl}}}"
+                LogoButtonCommand="{Binding Data.OpenInstanceProfileMenu, Source={StaticResource CatalogViewModelProxy}}"
                 LogoButtonCommandParameter="{Binding}"
-                OpenAddonsPageCommand="{Binding DataContext.OpenAddonsPageCommand, RelativeSource={RelativeSource AncestorType={x:Type ItemsControl}}}" />
+                OpenAddonsPageCommand="{Binding Data.OpenAddonsPageCommand, Source={StaticResource CatalogViewModelProxy}}" />
         </DataTemplate>
+        <!--  Lightweight placeholders are shown only before the first result set.  -->
+        <ControlTemplate x:Key="CatalogSkeletonCard" TargetType="{x:Type Control}">
+            <Border
+                Width="597"
+                Height="120"
+                Margin="0,0,0,16"
+                Background="{DynamicResource InstanceFormSolidColorBrush}"
+                BorderBrush="{DynamicResource InstanceFormBorderSolidColorBrush}"
+                BorderThickness="1"
+                CornerRadius="5">
+                <Grid>
+                    <Grid.Resources>
+                        <Style TargetType="Border">
+                            <Setter Property="Background" Value="{DynamicResource PrimaryForegroundSolidColorBrush}" />
+                            <Setter Property="Opacity" Value="0.12" />
+                            <Setter Property="CornerRadius" Value="3" />
+                        </Style>
+                    </Grid.Resources>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="120" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="60" />
+                    </Grid.ColumnDefinitions>
+
+                    <Border Opacity="0.18" CornerRadius="4,0,0,4" />
+
+                    <StackPanel Grid.Column="1" Margin="8,12,8,0">
+                        <Border Width="190" Height="16" HorizontalAlignment="Left" />
+                        <Border Width="300" Height="11" Margin="0,10,0,0" HorizontalAlignment="Left" />
+                        <Border Width="240" Height="11" Margin="0,6,0,0" HorizontalAlignment="Left" />
+                        <StackPanel Margin="0,12,0,0" Orientation="Horizontal">
+                            <Border Width="48" Height="17" />
+                            <Border Width="64" Height="17" Margin="6,0,0,0" />
+                            <Border Width="54" Height="17" Margin="6,0,0,0" />
+                        </StackPanel>
+                    </StackPanel>
+
+                    <StackPanel Grid.Column="2" HorizontalAlignment="Center" VerticalAlignment="Center">
+                        <Border Width="24" Height="24" />
+                        <Border Width="20" Height="6" Margin="0,16,0,0" />
+                    </StackPanel>
+                </Grid>
+            </Border>
+        </ControlTemplate>
     </UserControl.Resources>
 
     <Border Padding="0,40,0,0" Focusable="True">
@@ -134,6 +181,7 @@
                                             Style="{StaticResource FilterIconToggleButton}" />
                                     </core:If.False>
                                 </core:If>
+
                             </StackPanel>
 
                             <!--  Filter Panel  -->
@@ -313,7 +361,7 @@
                                         </Grid>
 
                                         <core:If Grid.Row="1" Condition="{Binding Model.FilterPanel.IsCategoryLoading}">
-                                            <core:If.False>
+                                            <core:If.True>
                                                 <Grid Height="180">
                                                     <controls:CircleLoader
                                                         Width="24"
@@ -322,8 +370,8 @@
                                                         VerticalAlignment="Center"
                                                         IsActive="{Binding Model.FilterPanel.IsCategoryLoading}" />
                                                 </Grid>
-                                            </core:If.False>
-                                            <core:If.True>
+                                            </core:If.True>
+                                            <core:If.False>
                                                 <Grid Grid.Row="1">
 
                                                     <Grid.RowDefinitions>
@@ -352,7 +400,7 @@
                                                         </ItemsControl.ItemTemplate>
                                                     </ItemsControl>
                                                 </Grid>
-                                            </core:If.True>
+                                            </core:If.False>
                                         </core:If>
                                     </Grid>
                                 </Grid>
@@ -375,7 +423,18 @@
                             Grid.Column="1"
                             Condition="{Binding Model.Instances, Converter={converters:IsCollectionEmptyConverter}}">
                             <core:If.True>
-                                <controls:Empty VerticalAlignment="Stretch" Description="Каталог оказался пуст" />
+                                <core:If Condition="{Binding Model.IsLoading}">
+                                    <core:If.True>
+                                        <StackPanel IsHitTestVisible="False">
+                                            <Control Template="{StaticResource CatalogSkeletonCard}" />
+                                            <Control Template="{StaticResource CatalogSkeletonCard}" />
+                                            <Control Template="{StaticResource CatalogSkeletonCard}" />
+                                        </StackPanel>
+                                    </core:If.True>
+                                    <core:If.False>
+                                        <controls:Empty VerticalAlignment="Stretch" Description="Каталог оказался пуст" />
+                                    </core:If.False>
+                                </core:If>
                             </core:If.True>
                             <core:If.False>
                                 <!--  Instance Clients List  -->
@@ -385,6 +444,34 @@
                                         <RowDefinition Height="Auto" />
                                         <RowDefinition Height="Auto" />
                                     </Grid.RowDefinitions>
+
+                                    <!--  Nonblocking refresh status; cards remain interactive.  -->
+                                    <Border
+                                        Margin="0,0,8,0"
+                                        Padding="10,6"
+                                        Panel.ZIndex="1"
+                                        HorizontalAlignment="Right"
+                                        VerticalAlignment="Top"
+                                        Background="{DynamicResource InstancesFilterSolidColorBrush}"
+                                        BorderBrush="{DynamicResource InstancesFilterBorderSolidColorBrush}"
+                                        BorderThickness="1"
+                                        CornerRadius="8"
+                                        IsHitTestVisible="False"
+                                        Visibility="{Binding Model.IsLoading, Converter={converters:BooleanToVisibilityConverter}}">
+                                        <StackPanel Orientation="Horizontal">
+                                            <controls:CircleLoader
+                                                Width="16"
+                                                Height="16"
+                                                VerticalAlignment="Center"
+                                                IsActive="{Binding Model.IsLoading}" />
+                                            <TextBlock
+                                                Margin="8,0,0,0"
+                                                VerticalAlignment="Center"
+                                                FontSize="12"
+                                                Foreground="{DynamicResource PrimaryForegroundSolidColorBrush}"
+                                                Text="{DynamicResource CatalogLoading}" />
+                                        </StackPanel>
+                                    </Border>
 
                                     <ItemsControl
                                         x:Name="InstanceList"
@@ -422,14 +509,6 @@
                 </Border>
             </Grid>
 
-            <!--  TODO: 1.0.1.0 Translate  -->
-            <controls:LoadingBoard
-                Margin="0,-40,0,0"
-                Background="Black"
-                BackgroundOpacity="0.3"
-                BlurTarget="{Binding ElementName=Context}"
-                IsActive="{Binding Model.IsLoading}"
-                Placeholder="{DynamicResource CatalogLoading}" />
         </Grid>
     </Border>
 </UserControl>

@@ -1,7 +1,6 @@
 ﻿using Lexplosion.UI.WPF.Core.ViewModel;
+using Lexplosion.UI.WPF.Core.Resources.Theme;
 using System;
-using System.ComponentModel;
-using System.Runtime.CompilerServices;
 using System.Windows;
 using System.Windows.Media;
 
@@ -9,7 +8,7 @@ namespace Lexplosion.UI.WPF.Core.Objects
 {
     public class Theme : ObservableObject
     {
-        public const string DefaultThemesResourcePath = "pack://application:,,,/Resources/Themes/";
+        public const string DefaultThemesResourcePath = "pack://application:,,,/Lexplosion;component/Resources/Themes/";
 
         public event Action<Theme, bool> SelectedEvent = null;
 
@@ -22,11 +21,14 @@ namespace Lexplosion.UI.WPF.Core.Objects
         public string Name { get; private set; }
         public ResourceDictionary ResourceDictionary { get => _dictionary; }
         public Uri? DictionaryUri { get; private set; }
+        public CustomThemeDefinition CustomDefinition { get; internal set; }
+        internal string CustomThemePath { get; set; }
 
         // colors
         public SolidColorBrush PrimaryBrush { get; }
         public SolidColorBrush SecondaryBrush { get; }
         public SolidColorBrush SeparateBrush { get; }
+        public Color DefaultActivityColor { get; }
 
         private SolidColorBrush _activityBrush = null;
         public SolidColorBrush ActivityBrush
@@ -46,8 +48,24 @@ namespace Lexplosion.UI.WPF.Core.Objects
         {
             get => _isSelected; set
             {
+                if (_isSelected == value)
+                    return;
+
                 _isSelected = value;
                 OnSelectedChanged(value);
+                OnPropertyChanged();
+            }
+        }
+
+        private bool _isFavorite;
+        public bool IsFavorite
+        {
+            get => _isFavorite; internal set
+            {
+                if (_isFavorite == value)
+                    return;
+
+                _isFavorite = value;
                 OnPropertyChanged();
             }
         }
@@ -66,19 +84,19 @@ namespace Lexplosion.UI.WPF.Core.Objects
             Name = name;
             DictionaryUri = new Uri(DefaultThemesResourcePath + fileName);
 
-            _dictionary = new ResourceDictionary()
-            {
-                Source = DictionaryUri
-            };
+
         }
 
         public Theme(ResourceDictionary dictionary)
         {
             _dictionary = dictionary;
+            Name = dictionary["__Name"] as string;
+            ThemeResources.ApplyPalette(dictionary);
 
             PrimaryBrush = (SolidColorBrush)dictionary["PrimarySolidColorBrush"];
             SecondaryBrush = (SolidColorBrush)dictionary["SecondarySolidColorBrush"];
             SeparateBrush = (SolidColorBrush)dictionary["SeparateSolidColorBrush"];
+            DefaultActivityColor = (Color)dictionary["ActivityColor"];
 
             if (!IsPresetColor)
             {

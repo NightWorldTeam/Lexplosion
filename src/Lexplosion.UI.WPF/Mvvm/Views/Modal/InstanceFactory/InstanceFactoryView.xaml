@@ -106,6 +106,7 @@
                                         <ComboBox
                                             Width="215"
                                             HorizontalAlignment="Right"
+                                            controls:AdvancedComboBox.IsSearchEnabled="True"
                                             IsSynchronizedWithCurrentItem="True"
                                             ItemsSource="{Binding Model.GameVersions}"
                                             MaxDropDownHeight="300"
@@ -273,6 +274,7 @@
                                     Width="215"
                                     Height="32"
                                     HorizontalAlignment="Right"
+                                    controls:AdvancedComboBox.IsSearchEnabled="True"
                                     IsSynchronizedWithCurrentItem="True"
                                     ItemsSource="{Binding Model.ModloaderManager.CurrentMinecraftExtension.Versions}"
                                     SelectedValue="{Binding Model.ModloaderVersion, UpdateSourceTrigger=PropertyChanged}"
@@ -428,6 +430,7 @@
                                     Width="215"
                                     Height="32"
                                     HorizontalAlignment="Right"
+                                    controls:AdvancedComboBox.IsSearchEnabled="True"
                                     IsSynchronizedWithCurrentItem="True"
                                     ItemsSource="{Binding Model.OptimizationModManager.CurrentMinecraftExtension.Versions}"
                                     SelectedItem="{Binding Model.OptifineVersion}" />

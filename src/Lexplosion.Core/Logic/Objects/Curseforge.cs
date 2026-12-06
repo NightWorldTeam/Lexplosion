@@ -49,6 +49,7 @@ namespace Lexplosion.Logic.Objects.Curseforge
 		public string summary;
 		public float downloadCount { get; set; }
 		public string dateModified;
+		public string dateCreated;
 		public Links links;
 		//public List<Attachment> attachments;
 		public List<CurseforgeCategory> categories;
@@ -166,6 +167,7 @@ namespace Lexplosion.Logic.Objects.Curseforge
 
 		public List<CurseforgeFileInfo> latestFiles;
 		public List<GameVersionAddon> latestFilesIndexes;
+		public List<Attachment> screenshots;
 	}
 
 	public class CurseforgeFileInfo

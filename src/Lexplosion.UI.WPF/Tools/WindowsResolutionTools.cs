@@ -1,5 +1,5 @@
-﻿using System;
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
+using System.Globalization;
 using System.Runtime.InteropServices;
 
 namespace Lexplosion.UI.WPF.Core.Tools
@@ -75,6 +75,30 @@ namespace Lexplosion.UI.WPF.Core.Tools
             public int dmReserved2;
             public int dmPanningWidth;
             public int dmPanningHeight;
+        }
+
+        /// <summary>
+        /// Parses a display resolution without accepting incomplete or invalid selections.
+        /// </summary>
+        public static bool TryParseResolution(string? value, out uint width, out uint height)
+        {
+            width = 0;
+            height = 0;
+
+            var dimensions = value?.Split('x');
+            if (dimensions == null || dimensions.Length != 2)
+                return false;
+
+            if (!uint.TryParse(dimensions[0], NumberStyles.None, CultureInfo.InvariantCulture, out var parsedWidth) ||
+                !uint.TryParse(dimensions[1], NumberStyles.None, CultureInfo.InvariantCulture, out var parsedHeight) ||
+                parsedWidth == 0 || parsedHeight == 0)
+            {
+                return false;
+            }
+
+            width = parsedWidth;
+            height = parsedHeight;
+            return true;
         }
 
         public static IEnumerable<string> GetAvaliableResolutionsToString()

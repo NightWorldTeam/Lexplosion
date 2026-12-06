@@ -80,8 +80,12 @@
                         </Grid>
                     </Grid>
                     <ControlTemplate.Triggers>
-                        <Trigger Property="IsActive" Value="True">
-                            <Trigger.EnterActions>
+                        <MultiTrigger>
+                            <MultiTrigger.Conditions>
+                                <Condition Property="IsActive" Value="True" />
+                                <Condition Property="IsVisible" Value="True" />
+                            </MultiTrigger.Conditions>
+                            <MultiTrigger.EnterActions>
 
                                 <!--  Start Loader Animation  -->
                                 <BeginStoryboard x:Name="RotationAnimation">
@@ -97,12 +101,13 @@
                                     </Storyboard>
                                 </BeginStoryboard>
 
-                            </Trigger.EnterActions>
+                            </MultiTrigger.EnterActions>
+                            <MultiTrigger.ExitActions>
+                                <RemoveStoryboard BeginStoryboardName="RotationAnimation" />
+                            </MultiTrigger.ExitActions>
+                        </MultiTrigger>
 
-                            <!--  Stop animation when IsAction == false  -->
-                            <Trigger.ExitActions>
-                                <PauseStoryboard BeginStoryboardName="RotationAnimation" />
-                            </Trigger.ExitActions>
+                        <Trigger Property="IsActive" Value="True">
 
                             <!--  Set Content Blur  -->
                             <Setter TargetName="LoaderBackground" Property="Effect">

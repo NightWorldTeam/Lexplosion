@@ -1,59 +1,610 @@
 ﻿<ResourceDictionary
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    xmlns:converters="clr-namespace:Lexplosion.UI.WPF.Core.Converters"
+    xmlns:coreEnums="clr-namespace:Lexplosion;assembly=Lexplosion.Core"
     xmlns:extensions="clr-namespace:Lexplosion.UI.WPF.Extensions"
+    xmlns:converters="clr-namespace:Lexplosion.UI.WPF.Core.Converters"
     xmlns:tb="http://www.hardcodet.net/taskbar"
     xmlns:trayMenu="clr-namespace:Lexplosion.UI.WPF.TrayMenu">
 
+    <Style x:Key="TrayIconButton" TargetType="Button">
+        <Setter Property="Width" Value="28" />
+        <Setter Property="HorizontalAlignment" Value="Center" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="Height" Value="28" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Foreground" Value="{DynamicResource PrimaryForegroundSolidColorBrush}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border x:Name="surface" Background="{TemplateBinding Background}" CornerRadius="6" SnapsToDevicePixels="True">
+                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" SnapsToDevicePixels="True" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="surface" Property="Background" Value="{DynamicResource SeparateSolidColorBrush}" />
+                        </Trigger>
+                        <Trigger Property="IsKeyboardFocused" Value="True">
+                            <Setter TargetName="surface" Property="Background" Value="{DynamicResource SeparateSolidColorBrush}" />
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter Property="Opacity" Value="0.5" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
     <DataTemplate DataType="{x:Type trayMenu:TrayButton}">
-
-        <TextBlock Text="{Binding Text}" Visibility="{Binding IsEnabled, Converter={converters:BooleanToVisibilityConverter}}" />
-
+        <StackPanel Orientation="Horizontal">
+            <Viewbox Width="16" Height="16" Margin="0,0,9,0">
+                <Viewbox.Style>
+                    <Style TargetType="Viewbox">
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding IconKey}" Value="{x:Null}">
+                                <Setter Property="Visibility" Value="Collapsed" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Viewbox.Style>
+                <Path Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=MenuItem}}">
+                    <Path.Style>
+                        <Style TargetType="Path">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IconKey}" Value="Console">
+                                    <Setter Property="extensions:PathExtensions.StringKeyData" Value="Console" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding IconKey}" Value="Folder">
+                                    <Setter Property="extensions:PathExtensions.StringKeyData" Value="Folder" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding IconKey}" Value="Close">
+                                    <Setter Property="extensions:PathExtensions.StringKeyData" Value="Close" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Path.Style>
+                </Path>
+            </Viewbox>
+            <TextBlock Text="{Binding Text}" />
+        </StackPanel>
     </DataTemplate>
-
-    <ControlTemplate x:Key="TrayMenuItemTemplate" TargetType="{x:Type MenuItem}">
-        <Border
-            x:Name="templateRoot"
-            Padding="16,8"
-            Background="{DynamicResource PrimarySolidColorBrush}"
-            SnapsToDevicePixels="true">
-            <Grid VerticalAlignment="Center">
-                <ContentPresenter
-                    Grid.Column="1"
-                    Margin="{TemplateBinding Padding}"
-                    ContentSource="Header"
-                    RecognizesAccessKey="True"
-                    SnapsToDevicePixels="{TemplateBinding SnapsToDevicePixels}" />
-            </Grid>
-        </Border>
-        <ControlTemplate.Triggers>
-            <Trigger Property="IsHighlighted" Value="True">
-                <Setter TargetName="templateRoot" Property="Background" Value="{DynamicResource ActivitySolidColorBrush}" />
-                <Setter Property="Foreground" Value="{DynamicResource BrandColorForegroundSolidColorBrush}" />
-            </Trigger>
-        </ControlTemplate.Triggers>
-    </ControlTemplate>
 
     <Style x:Key="TrayMenuItem" TargetType="{x:Type MenuItem}">
         <Setter Property="Visibility" Value="{Binding IsEnabled, Converter={converters:BooleanToVisibilityConverter}}" />
-        <Setter Property="Background" Value="{DynamicResource PrimarySolidColorBrush}" />
         <Setter Property="Foreground" Value="{DynamicResource PrimaryForegroundSolidColorBrush}" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Padding" Value="14,9" />
         <Setter Property="Command" Value="{Binding ActionMethodCommand}" />
-        <Setter Property="Template" Value="{DynamicResource TrayMenuItemTemplate}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="{x:Type MenuItem}">
+                    <StackPanel>
+                        <Border
+                            x:Name="separator"
+                            Height="1"
+                            Margin="0,4"
+                            Background="{DynamicResource SeparateSolidColorBrush}"
+                            Visibility="Collapsed" />
+                        <Border
+                            x:Name="gameSurface"
+                            Background="Transparent">
+                            <Border
+                                x:Name="item"
+                                Padding="{TemplateBinding Padding}"
+                                Background="{TemplateBinding Background}"
+                                CornerRadius="6"
+                                SnapsToDevicePixels="True">
+                                <ContentPresenter
+                                    ContentSource="Header"
+                                    RecognizesAccessKey="True"
+                                    VerticalAlignment="Center" />
+                            </Border>
+                        </Border>
+                    </StackPanel>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsHighlighted" Value="True">
+                            <Setter TargetName="item" Property="Background" Value="{DynamicResource ActivitySolidColorBrush}" />
+                            <Setter Property="Foreground" Value="{DynamicResource BrandColorForegroundSolidColorBrush}" />
+                        </Trigger>
+                        <DataTrigger Binding="{Binding Id}" Value="1">
+                            <Setter TargetName="separator" Property="Visibility" Value="{Binding Source={StaticResource MainViewModel}, Path=TrayHasRunningGame, Converter={converters:BooleanToVisibilityConverter}}" />
+                        </DataTrigger>
+                        <DataTrigger Binding="{Binding Id}" Value="2">
+                            <Setter TargetName="separator" Property="Visibility" Value="{Binding Source={StaticResource MainViewModel}, Path=TrayHasRunningGame, Converter={converters:BooleanToVisibilityConverter}}" />
+                        </DataTrigger>
+                        <DataTrigger Binding="{Binding Id}" Value="8">
+                            <Setter TargetName="gameSurface" Property="Background" Value="{DynamicResource SecondarySolidColorBrush}" />
+                        </DataTrigger>
+                        <DataTrigger Binding="{Binding Id}" Value="9">
+                            <Setter TargetName="gameSurface" Property="Background" Value="{DynamicResource SecondarySolidColorBrush}" />
+                        </DataTrigger>
+                        <DataTrigger Binding="{Binding Id}" Value="0">
+                            <Setter TargetName="gameSurface" Property="Background" Value="{DynamicResource SecondarySolidColorBrush}" />
+                            <Setter TargetName="gameSurface" Property="CornerRadius" Value="0,0,8,8" />
+                        </DataTrigger>
+                        <DataTrigger Binding="{Binding Id}" Value="5">
+                            <Setter TargetName="separator" Property="Visibility" Value="Visible" />
+                        </DataTrigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <DataTemplate x:Key="TrayDownloadCard">
+        <Border
+            Margin="0,0,0,5"
+            Padding="8"
+            Background="{DynamicResource SecondarySolidColorBrush}"
+            CornerRadius="8">
+            <Border.Style>
+                <Style TargetType="Border">
+                    <Style.Triggers>
+                        <MultiDataTrigger>
+                            <MultiDataTrigger.Conditions>
+                                <Condition Binding="{Binding State}" Value="{x:Static coreEnums:StateType.Default}" />
+                                <Condition Binding="{Binding IsShareDownloading}" Value="False" />
+                            </MultiDataTrigger.Conditions>
+                            <Setter Property="Visibility" Value="Collapsed" />
+                        </MultiDataTrigger>
+                        <DataTrigger Binding="{Binding State}" Value="{x:Static coreEnums:StateType.GameRunning}">
+                            <Setter Property="Visibility" Value="Collapsed" />
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </Border.Style>
+            <StackPanel>
+                <DockPanel>
+                    <Border
+                        DockPanel.Dock="Left"
+                        Width="30"
+                        Height="30"
+                        Margin="0,0,10,0"
+                        Background="{Binding Logo, Converter={converters:ImageSourceNullValidateConverter}}"
+                        CornerRadius="6" />
+                    <Button
+                        DockPanel.Dock="Right"
+                        Width="28"
+                        Height="28"
+                        HorizontalAlignment="Center"
+                        VerticalAlignment="Center"
+                        Margin="4,0,0,0"
+                        Command="{Binding CancelTrayDownloadCommand, Source={StaticResource MainViewModel}}"
+                        CommandParameter="{Binding}"
+                        ToolTip="{DynamicResource CancelDownload}"
+                        AutomationProperties.Name="{DynamicResource CancelDownload}">
+                        <Button.Style>
+                            <Style TargetType="Button" BasedOn="{StaticResource TrayIconButton}">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding DownloadCancelling}" Value="True">
+                                        <Setter Property="IsEnabled" Value="False" />
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding State}" Value="{x:Static coreEnums:StateType.DownloadInCancellation}">
+                                        <Setter Property="IsEnabled" Value="False" />
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding State}" Value="{x:Static coreEnums:StateType.Launching}">
+                                        <Setter Property="IsEnabled" Value="False" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Button.Style>
+                        <Path
+                            Width="12"
+                            Height="12"
+                            Stretch="Uniform"
+                            extensions:PathExtensions.StringKeyData="Close"
+                            Fill="{DynamicResource PrimaryForegroundSolidColorBrush}"
+                            HorizontalAlignment="Center"
+                            VerticalAlignment="Center" />
+                    </Button>
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock MaxWidth="220" FontSize="13" FontWeight="SemiBold"
+                                   Foreground="{DynamicResource PrimaryForegroundSolidColorBrush}"
+                                   Text="{Binding Name}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Name}" />
+                        <TextBlock FontSize="11" Foreground="{DynamicResource SecondaryForegroundSolidColorBrush}">
+                            <Run Text="{Binding GameVersion.Id, Mode=OneWay}" />
+                            <Run Text=" · " />
+                            <Run Text="{Binding BaseData.Modloader, Mode=OneWay}" />
+                        </TextBlock>
+                    </StackPanel>
+                </DockPanel>
+                <TextBlock Margin="0,6,0,3" FontSize="12" Foreground="{DynamicResource PrimaryForegroundSolidColorBrush}">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock">
+                            <Setter Property="Text" Value="{DynamicResource InstanceDownloading}" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding State}" Value="{x:Static coreEnums:StateType.DownloadPrepare}">
+                                    <Setter Property="Text" Value="{DynamicResource DownloadPreparing}" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding State}" Value="{x:Static coreEnums:StateType.DownloadJava}">
+                                    <Setter Property="Text" Value="{DynamicResource JavaInstalling}" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding State}" Value="{x:Static coreEnums:StateType.DownloadInCancellation}">
+                                    <Setter Property="Text" Value="{DynamicResource DownloadCanceling}" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding State}" Value="{x:Static coreEnums:StateType.Launching}">
+                                    <Setter Property="Text" Value="{DynamicResource GameLaunching}" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
+                <ProgressBar Height="5" Maximum="100">
+                    <ProgressBar.Style>
+                        <Style TargetType="ProgressBar" BasedOn="{StaticResource {x:Type ProgressBar}}">
+                            <Setter Property="Value" Value="{Binding DownloadingData.Percentages, TargetNullValue=0, FallbackValue=0}" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding State}" Value="{x:Static coreEnums:StateType.DownloadPrepare}">
+                                    <Setter Property="IsIndeterminate" Value="True" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding State}" Value="{x:Static coreEnums:StateType.DownloadInCancellation}">
+                                    <Setter Property="IsIndeterminate" Value="True" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding State}" Value="{x:Static coreEnums:StateType.Launching}">
+                                    <Setter Property="IsIndeterminate" Value="True" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding IsShareDownloading}" Value="True">
+                                    <Setter Property="Value" Value="{Binding InstanceDistribution.Percentages}" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </ProgressBar.Style>
+                </ProgressBar>
+                <Grid Margin="0,4,0,0">
+                    <TextBlock FontSize="11" Foreground="{DynamicResource SecondaryForegroundSolidColorBrush}">
+                        <Run Text="{DynamicResource Stage}" />
+                        <Run Text="{Binding DownloadingData.CurrentStage, Mode=OneWay}" />
+                        <Run Text="/" />
+                        <Run Text="{Binding DownloadingData.TotalStages, Mode=OneWay}" />
+                        <Run Text=" · " />
+                        <Run Text="{DynamicResource Downloaded}" />
+                        <Run Text="{Binding DownloadingData.StageFormatted, Mode=OneWay}" />
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding DownloadingData.TotalStages}" Value="0">
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding DownloadingData}" Value="{x:Null}">
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding IsShareDownloading}" Value="True">
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+                    <TextBlock HorizontalAlignment="Right" FontSize="11" Foreground="{DynamicResource SecondaryForegroundSolidColorBrush}">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Setter Property="Text" Value="{Binding DownloadingData.Percentages, StringFormat='{}{0}%'}" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsShareDownloading}" Value="True">
+                                        <Setter Property="Text" Value="{Binding InstanceDistribution.Percentages, StringFormat='{}{0}%'}" />
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding State}" Value="{x:Static coreEnums:StateType.DownloadPrepare}">
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+                </Grid>
+
+            </StackPanel>
+        </Border>
+    </DataTemplate>
+
+    <DataTemplate x:Key="TrayQuickLaunchCard">
+        <Border Padding="8" Background="Transparent">
+            <DockPanel>
+                <Border DockPanel.Dock="Left" Width="34" Height="34" Margin="0,0,8,0"
+                        Background="{Binding Logo, Converter={converters:ImageSourceNullValidateConverter}}" CornerRadius="6" />
+                <Button DockPanel.Dock="Right"
+                        Command="{Binding TrayLaunchCommand, Source={StaticResource MainViewModel}}"
+                        CommandParameter="{Binding}">
+                    <Button.Style>
+                        <Style TargetType="Button" BasedOn="{StaticResource TrayIconButton}">
+                            <Setter Property="ToolTip" Value="{DynamicResource TrayLaunchInstance}" />
+                            <Setter Property="AutomationProperties.Name" Value="{DynamicResource TrayLaunchInstance}" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsInstalled}" Value="False">
+                                    <Setter Property="ToolTip" Value="{DynamicResource Download}" />
+                                    <Setter Property="AutomationProperties.Name" Value="{DynamicResource Download}" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Button.Style>
+                    <Path Width="15" Height="15" Stretch="Uniform" Fill="{DynamicResource PrimaryForegroundSolidColorBrush}">
+                        <Path.Style>
+                            <Style TargetType="Path">
+                                <Setter Property="extensions:PathExtensions.StringKeyData" Value="Play" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsInstalled}" Value="False">
+                                        <Setter Property="extensions:PathExtensions.StringKeyData" Value="Download" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Path.Style>
+                    </Path>
+                </Button>
+                <StackPanel VerticalAlignment="Center" Margin="0,0,5,0">
+                    <TextBlock MaxWidth="180" FontSize="13" FontWeight="SemiBold" Text="{Binding Name}"
+                               Foreground="{DynamicResource PrimaryForegroundSolidColorBrush}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Name}" />
+                    <TextBlock FontSize="11" Foreground="{DynamicResource SecondaryForegroundSolidColorBrush}">
+                        <Run Text="{Binding GameVersion.Id, Mode=OneWay}" />
+                        <Run Text=" · " />
+                        <Run Text="{Binding BaseData.Modloader, Mode=OneWay}" />
+                    </TextBlock>
+                </StackPanel>
+            </DockPanel>
+        </Border>
+    </DataTemplate>
+
+    <Style x:Key="TraySubmenu" TargetType="trayMenu:TraySubmenuItem">
+        <Setter Property="HorizontalAlignment" Value="Stretch" />
+        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        <Setter Property="StaysOpenOnClick" Value="True" />
+        <Setter Property="Foreground" Value="{DynamicResource PrimaryForegroundSolidColorBrush}" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Padding" Value="10,8" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="trayMenu:TraySubmenuItem">
+                    <Grid>
+                        <Border x:Name="summary" Background="{TemplateBinding Background}" CornerRadius="{TemplateBinding HeaderCornerRadius}" Padding="{TemplateBinding Padding}">
+                            <DockPanel>
+                                <Path DockPanel.Dock="Right" Data="M 0,0 L 4,4 L 0,8" Stroke="{DynamicResource SecondaryForegroundSolidColorBrush}" StrokeThickness="1.5" Margin="10,0,0,0" VerticalAlignment="Center" />
+                                <ContentPresenter ContentSource="Header" VerticalAlignment="Center" />
+                            </DockPanel>
+                        </Border>
+                        <Popup x:Name="PART_Popup" AllowsTransparency="True" Focusable="False"
+                               Placement="Right" PlacementTarget="{Binding ElementName=summary}"
+                               IsOpen="{Binding IsSubmenuOpen, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}" PopupAnimation="None">
+                            <Border MinWidth="{TemplateBinding PopupMinWidth}" Padding="5" Background="{DynamicResource PrimarySolidColorBrush}"
+                                    BorderBrush="{DynamicResource SeparateSolidColorBrush}" BorderThickness="1" CornerRadius="10">
+                                <DockPanel>
+                                    <StackPanel DockPanel.Dock="Top">
+                                        <ContentPresenter Margin="8,6,8,8" Content="{TemplateBinding PopupHeader}" TextElement.FontWeight="SemiBold" TextElement.Foreground="{DynamicResource PrimaryForegroundSolidColorBrush}" />
+                                        <Border Height="1" Margin="0,0,0,4" Background="{DynamicResource SeparateSolidColorBrush}" />
+                                    </StackPanel>
+                                    <ScrollViewer MinHeight="{TemplateBinding PopupMinHeight}" MaxHeight="400" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                                        <ItemsPresenter />
+                                    </ScrollViewer>
+                                </DockPanel>
+                            </Border>
+                        </Popup>
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsHighlighted" Value="True">
+                            <Setter TargetName="summary" Property="Background" Value="{DynamicResource SeparateSolidColorBrush}" />
+                        </Trigger>
+                        <Trigger Property="IsVisible" Value="False">
+                            <Setter Property="IsSubmenuOpen" Value="False" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
     </Style>
 
     <Style x:Key="TrayContextMenu" TargetType="{x:Type ContextMenu}">
         <Setter Property="SnapsToDevicePixels" Value="True" />
         <Setter Property="OverridesDefaultStyle" Value="True" />
-        <Setter Property="Grid.IsSharedSizeScope" Value="true" />
         <Setter Property="HasDropShadow" Value="True" />
         <Setter Property="ItemContainerStyle" Value="{StaticResource TrayMenuItem}" />
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="{x:Type ContextMenu}">
-                    <Grid x:Name="Border" Background="Transparent">
-                        <StackPanel IsItemsHost="True" KeyboardNavigation.DirectionalNavigation="Cycle" />
+                    <Grid>
+                        <Border
+                            MinWidth="220"
+                            Margin="8"
+                            Padding="5"
+                            Background="{DynamicResource PrimarySolidColorBrush}"
+                            BorderBrush="{DynamicResource SeparateSolidColorBrush}"
+                            BorderThickness="1"
+                            CornerRadius="10"
+                            SnapsToDevicePixels="True">
+                            <DockPanel>
+                                <StackPanel DockPanel.Dock="Top">
+                                    <Grid Margin="9,5,9,8">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                            <Image
+                                                Width="22"
+                                                Height="22"
+                                                Source="pack://application:,,,/Assets/images/icons/logo.ico" />
+                                            <TextBlock
+                                                Margin="7,0,0,0"
+                                                VerticalAlignment="Center"
+                                                FontWeight="SemiBold"
+                                                Foreground="{DynamicResource PrimaryForegroundSolidColorBrush}"
+                                                Text="Lexplosion" />
+                                        </StackPanel>
+                                        <Ellipse
+                                            Grid.Column="2"
+                                            Width="10"
+                                            Height="10"
+                                            Margin="14,0,8,0"
+                                            VerticalAlignment="Center">
+                                            <Ellipse.Style>
+                                                <Style TargetType="{x:Type Ellipse}">
+                                                    <Setter Property="Fill" Value="{DynamicResource SecondaryForegroundSolidColorBrush}" />
+                                                    <Setter Property="ToolTip" Value="{DynamicResource TrayServerUnknown}" />
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding TrayServerOnline, Source={StaticResource MainViewModel}}" Value="True">
+                                                            <Setter Property="Fill" Value="{DynamicResource OnlineSolidColorBrush}" />
+                                                            <Setter Property="ToolTip" Value="{DynamicResource TrayServerOnline}" />
+                                                        </DataTrigger>
+                                                        <DataTrigger Binding="{Binding TrayServerOnline, Source={StaticResource MainViewModel}}" Value="False">
+                                                            <Setter Property="Fill" Value="{DynamicResource ErrorSolidColorBrush}" />
+                                                            <Setter Property="ToolTip" Value="{DynamicResource TrayServerOffline}" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </Ellipse.Style>
+                                        </Ellipse>
+                                    </Grid>
+                                    <Border Height="1" Margin="0,0,0,4" Background="{DynamicResource SeparateSolidColorBrush}" />
+                                    <ItemsControl
+                                        ItemsSource="{Binding TrayDownloads, Source={StaticResource MainViewModel}}"
+                                        ItemTemplate="{StaticResource TrayDownloadCard}">
+                                        <ItemsControl.Style>
+                                            <Style TargetType="ItemsControl">
+                                                <Setter Property="Visibility" Value="Collapsed" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding TrayDownloads.Length, Source={StaticResource MainViewModel}}" Value="1">
+                                                        <Setter Property="Visibility" Value="Visible" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </ItemsControl.Style>
+                                    </ItemsControl>
+                                    <Menu
+                                        Background="Transparent"
+                                        HorizontalAlignment="Stretch"
+                                        HorizontalContentAlignment="Stretch"
+                                        Padding="0"
+                                        Margin="0,0,0,5"
+                                        Visibility="{Binding TrayHasMultipleDownloads, Source={StaticResource MainViewModel}, Converter={converters:BooleanToVisibilityConverter}}">
+                                        <Menu.ItemsPanel>
+                                            <ItemsPanelTemplate>
+                                                <StackPanel Orientation="Vertical" />
+                                            </ItemsPanelTemplate>
+                                        </Menu.ItemsPanel>
+                                        <trayMenu:TraySubmenuItem
+                                            Style="{StaticResource TraySubmenu}"
+                                            Background="{DynamicResource SecondarySolidColorBrush}"
+                                            Padding="10"
+                                            PopupMinWidth="250"
+                                            HeaderCornerRadius="8">
+                                            <trayMenu:TraySubmenuItem.Header>
+                                                <DockPanel>
+                                                    <Path DockPanel.Dock="Left" Width="18" Height="18" Stretch="Uniform" Margin="0,0,10,0" VerticalAlignment="Center" extensions:PathExtensions.StringKeyData="Download" Fill="{DynamicResource PrimaryForegroundSolidColorBrush}" />
+                                                    <StackPanel>
+                                                        <TextBlock FontWeight="SemiBold">
+                                                            <Run Text="{DynamicResource TrayDownloadsTitle}" />
+                                                            <Run Text=" · " />
+                                                            <Run Text="{Binding TrayDownloads.Length, Source={StaticResource MainViewModel}, Mode=OneWay}" />
+                                                        </TextBlock>
+                                                        <TextBlock Margin="0,3,0,0" FontSize="11" Foreground="{DynamicResource SecondaryForegroundSolidColorBrush}" Text="{DynamicResource TrayDownloadsActive}" />
+                                                    </StackPanel>
+                                                </DockPanel>
+                                            </trayMenu:TraySubmenuItem.Header>
+                                            <trayMenu:TraySubmenuItem.PopupHeader>
+                                                <DockPanel>
+                                                    <Path DockPanel.Dock="Left" Width="16" Height="16" Stretch="Uniform" Margin="0,0,8,0" VerticalAlignment="Center" extensions:PathExtensions.StringKeyData="Download" Fill="{DynamicResource PrimaryForegroundSolidColorBrush}" />
+                                                    <Border DockPanel.Dock="Right" Background="{DynamicResource SecondarySolidColorBrush}" CornerRadius="5" Padding="7,2">
+                                                        <TextBlock FontSize="11" Foreground="{DynamicResource SecondaryForegroundSolidColorBrush}" Text="{Binding TrayDownloads.Length, Source={StaticResource MainViewModel}}" />
+                                                    </Border>
+                                                    <TextBlock VerticalAlignment="Center" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryForegroundSolidColorBrush}" Text="{DynamicResource TrayDownloadsTitle}" />
+                                                </DockPanel>
+                                            </trayMenu:TraySubmenuItem.PopupHeader>
+                                            <MenuItem StaysOpenOnClick="True" Focusable="False">
+                                                <MenuItem.Template>
+                                                    <ControlTemplate TargetType="MenuItem">
+                                                        <ItemsControl
+                                                            ItemsSource="{Binding TrayDownloads, Source={StaticResource MainViewModel}}"
+                                                            ItemTemplate="{StaticResource TrayDownloadCard}" />
+                                                    </ControlTemplate>
+                                                </MenuItem.Template>
+                                            </MenuItem>
+                                        </trayMenu:TraySubmenuItem>
+                                    </Menu>
+                                    <Border Margin="0,0,0,5" Padding="0,4" Background="{DynamicResource SecondarySolidColorBrush}" CornerRadius="8"
+                                            Visibility="{Binding TrayHasQuickLaunch, Source={StaticResource MainViewModel}, Converter={converters:BooleanToVisibilityConverter}}">
+                                        <StackPanel>
+                                            <StackPanel Visibility="{Binding TrayHasRecentGames, Source={StaticResource MainViewModel}, Converter={converters:BooleanToVisibilityConverter}}">
+                                                <TextBlock Margin="8,3,8,0" FontSize="11" Foreground="{DynamicResource SecondaryForegroundSolidColorBrush}" Text="{DynamicResource TrayLastInstance}" />
+                                                <ContentControl Content="{Binding TrayLastGame, Source={StaticResource MainViewModel}}" ContentTemplate="{StaticResource TrayQuickLaunchCard}" HorizontalContentAlignment="Stretch" />
+                                            </StackPanel>
+                                            <Menu Background="Transparent" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Padding="0">
+                                                <Menu.ItemsPanel>
+                                                    <ItemsPanelTemplate>
+                                                        <StackPanel Orientation="Vertical" />
+                                                    </ItemsPanelTemplate>
+                                                </Menu.ItemsPanel>
+                                            <trayMenu:TraySubmenuItem Style="{StaticResource TraySubmenu}" PopupMinHeight="200"
+                                                      Header="{DynamicResource TrayRecentInstances}" PopupHeader="{DynamicResource TrayRecentInstances}"
+                                                      Visibility="{Binding TrayHasOtherRecentGames, Source={StaticResource MainViewModel}, Converter={converters:BooleanToVisibilityConverter}}">
+                                                <MenuItem StaysOpenOnClick="True" Focusable="False">
+                                                    <MenuItem.Template>
+                                                        <ControlTemplate TargetType="MenuItem">
+                                                            <ItemsControl ItemsSource="{Binding TrayOtherRecentGames, Source={StaticResource MainViewModel}}" ItemTemplate="{StaticResource TrayQuickLaunchCard}" />
+                                                        </ControlTemplate>
+                                                    </MenuItem.Template>
+                                                </MenuItem>
+                                            </trayMenu:TraySubmenuItem>
+                                            <trayMenu:TraySubmenuItem Style="{StaticResource TraySubmenu}" PopupMinHeight="200"
+                                                      Header="{DynamicResource TrayFavoriteInstances}" PopupHeader="{DynamicResource TrayFavoriteInstances}"
+                                                      Visibility="{Binding TrayHasFavoriteGames, Source={StaticResource MainViewModel}, Converter={converters:BooleanToVisibilityConverter}}">
+                                                <MenuItem StaysOpenOnClick="True" Focusable="False">
+                                                    <MenuItem.Template>
+                                                        <ControlTemplate TargetType="MenuItem">
+                                                            <ItemsControl ItemsSource="{Binding TrayFavoriteGames, Source={StaticResource MainViewModel}}" ItemTemplate="{StaticResource TrayQuickLaunchCard}" />
+                                                        </ControlTemplate>
+                                                    </MenuItem.Template>
+                                                </MenuItem>
+                                            </trayMenu:TraySubmenuItem>
+                                            </Menu>
+                                        </StackPanel>
+                                    </Border>
+                                    <Border
+                                        Padding="10,10,10,8"
+                                        Background="{DynamicResource SecondarySolidColorBrush}"
+                                        CornerRadius="8,8,0,0"
+                                        Visibility="{Binding TrayHasRunningGame, Source={StaticResource MainViewModel}, Converter={converters:BooleanToVisibilityConverter}}">
+                                        <Grid DataContext="{Binding TrayRunningGame, Source={StaticResource MainViewModel}}">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="Auto" />
+                                                <ColumnDefinition Width="*" />
+                                            </Grid.ColumnDefinitions>
+                                            <Border
+                                                Width="34"
+                                                Height="34"
+                                                Background="{Binding Logo, Converter={converters:ImageSourceNullValidateConverter}}"
+                                                CornerRadius="6" />
+                                            <StackPanel Grid.Column="1" Margin="10,0,0,0" VerticalAlignment="Center">
+                                                <TextBlock
+                                                    MaxWidth="220"
+                                                    FontSize="14"
+                                                    FontWeight="SemiBold"
+                                                    Foreground="{DynamicResource PrimaryForegroundSolidColorBrush}"
+                                                    Text="{Binding Name}"
+                                                    TextTrimming="CharacterEllipsis"
+                                                    ToolTip="{Binding Name}" />
+                                                <TextBlock
+                                                    Margin="0,2,0,0"
+                                                    FontSize="11"
+                                                    Foreground="{DynamicResource SecondaryForegroundSolidColorBrush}">
+                                                    <Run Text="{Binding GameVersion.Id, Mode=OneWay}" />
+                                                    <Run Text=" · " />
+                                                    <Run Text="{Binding BaseData.Modloader, Mode=OneWay}" />
+                                                </TextBlock>
+                                            </StackPanel>
+                                        </Grid>
+                                    </Border>
+                                </StackPanel>
+                                <ItemsPresenter KeyboardNavigation.DirectionalNavigation="Cycle" />
+                            </DockPanel>
+                        </Border>
+                        <Canvas IsHitTestVisible="False">
+                            <Path
+                                Data="{Binding RelativeSource={RelativeSource TemplatedParent}, Path=(trayMenu:TrayMenuPlacement.PointerGeometry)}"
+                                Fill="{DynamicResource PrimarySolidColorBrush}"
+                                Stroke="{DynamicResource SeparateSolidColorBrush}"
+                                StrokeLineJoin="Round"
+                                StrokeThickness="1" />
+                        </Canvas>
                     </Grid>
                 </ControlTemplate>
             </Setter.Value>
@@ -63,7 +614,11 @@
     <ContextMenu
         x:Key="TrayMenu"
         ItemsSource="{Binding Path=TrayComponents, Source={StaticResource MainViewModel}}"
-        Style="{DynamicResource TrayContextMenu}" />
+        Style="{DynamicResource TrayContextMenu}">
+        <ContextMenu.Resources>
+            <PopupAnimation x:Key="{x:Static SystemParameters.MenuPopupAnimationKey}">None</PopupAnimation>
+        </ContextMenu.Resources>
+    </ContextMenu>
 
     <tb:TaskbarIcon
         x:Key="NofityIcon"

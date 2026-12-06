@@ -176,7 +176,8 @@ namespace Lexplosion.Logic.FileSystem.Installers
 				{
 					foreach (string file in localFiles.Files)
 					{
-						withDirectory.DelFile(withDirectory.InstancesPath + instanceId + file);
+						if (!IsWorldSavePath(file))
+							withDirectory.DelFile(withDirectory.InstancesPath + instanceId + file);
 						if (cancelToken.IsCancellationRequested) return false;
 					}
 				}
@@ -186,9 +187,13 @@ namespace Lexplosion.Logic.FileSystem.Installers
 				string unzipFolder = _extractedFilesDir + "dataDownload/";
 				string sourcePath = unzipFolder + "files/";
 				string destinationPath = withDirectory.GetInstancePath(instanceId);
+				var existingWorlds = GetExistingWorlds(destinationPath);
 
 				foreach (string dirPath in Directory.GetDirectories(sourcePath, "*", SearchOption.AllDirectories))
 				{
+					if (IsExistingWorldPath(dirPath.Substring(sourcePath.Length), existingWorlds))
+						continue;
+
 					string dir = dirPath.Replace(sourcePath, destinationPath);
 					if (!Directory.Exists(dir))
 					{
@@ -198,6 +203,9 @@ namespace Lexplosion.Logic.FileSystem.Installers
 
 				foreach (string path in Directory.GetFiles(sourcePath, "*.*", SearchOption.AllDirectories))
 				{
+					if (IsExistingWorldPath(path.Substring(sourcePath.Length), existingWorlds))
+						continue;
+
 					if (Path.GetFileName(path) != "manifest.jaon")
 					{
 						File.Copy(path, path.Replace(sourcePath, destinationPath), true);
@@ -262,12 +270,14 @@ namespace Lexplosion.Logic.FileSystem.Installers
 						{
 							if (addon.Source == ProjectSource.Curseforge)
 							{
-								localAddon.RemoveFromDir(instanceFolder); // TODO: если скачивания будет уотменено, а мод уже удален, то сборка будет сломана, и такой косяк не только здесь
+								if (localAddon.Type != AddonType.Maps)
+									localAddon.RemoveFromDir(instanceFolder); // TODO: если скачивания будет уотменено, а мод уже удален, то сборка будет сломана, и такой косяк не только здесь
 								cursefrogeAddons.Add(addon);
 							}
 							else if (addon.Source == ProjectSource.Modrinth)
 							{
-								localAddon.RemoveFromDir(instanceFolder);
+								if (localAddon.Type != AddonType.Maps)
+									localAddon.RemoveFromDir(instanceFolder);
 								modrinthAddons.Add(addon);
 							}
 						}

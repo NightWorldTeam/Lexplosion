@@ -5,6 +5,7 @@ using Lexplosion.Logic.Network.Web;
 using Lexplosion.Logic.Objects;
 using Lexplosion.Logic.Objects.Curseforge;
 using System;
+using System.Linq;
 
 namespace Lexplosion.Logic.Management.Addons.AddonsCatalogParams
 {
@@ -48,6 +49,16 @@ namespace Lexplosion.Logic.Management.Addons.AddonsCatalogParams
 			{
 				return string.Empty;
 			}
+		}
+
+		public override void SetCatalogMetadata(InstanceAddon addon, CurseforgeAddonInfo addonInfo)
+		{
+			var versions = addonInfo.latestFilesIndexes?.Where(index => index != null);
+			var gameVersions = versions?.Select(index => index.gameVersion);
+			var modloaders = versions?.Where(index => index.modLoader.HasValue && Enum.IsDefined(typeof(Modloader), index.modLoader.Value))
+				.Select(index => ((Modloader)index.modLoader.Value).ToString());
+
+			addon.SetCatalogMetadata(gameVersions, modloaders, addonInfo.dateCreated);
 		}
 
 		public override string GetLogoUrl(CurseforgeAddonInfo addonInfo)

@@ -1,10 +1,11 @@
-﻿using Lexplosion.Logic.Objects;
+using Lexplosion.Logic.Objects;
 using Lexplosion.UI.WPF.Commands;
 using Lexplosion.UI.WPF.Core;
+using Lexplosion.UI.WPF.Core.Tools;
 using Lexplosion.UI.WPF.Core.ViewModel;
 using System;
-using System.Collections.ObjectModel;
-using System.Windows.Forms;
+using System.Linq;
+using System.Collections.Generic;
 using System.Windows.Input;
 
 namespace Lexplosion.UI.WPF.Mvvm.ViewModels.MainContent.ServerProfile
@@ -12,41 +13,17 @@ namespace Lexplosion.UI.WPF.Mvvm.ViewModels.MainContent.ServerProfile
     public sealed class ServerProfileOverviewGalleryModel : ObservableObject
     {
         private readonly AppCore _appCore;
-
-        public ObservableCollection<byte[]> Images { get; private set; } = new();
-
-        private bool _isLoading;
-        public bool IsLoading
-        {
-            get => _isLoading; private set
-            {
-                _isLoading = value;
-                OnPropertyChanged();
-            }
-        }
+        public IReadOnlyList<string> Images { get; }
 
         public ServerProfileOverviewGalleryModel(AppCore appCore, MinecraftServerInstance minecraftServerInstance)
         {
-            IsLoading = true;
             _appCore = appCore;
-            Runtime.TaskRun(() =>
-            {
-                var images = minecraftServerInstance.GetImages();
-                App.Current.Dispatcher.Invoke(() =>
-                {
-                    foreach (var i in images)
-                    {
-                        Images.Add(i);
-                    }
-                    IsLoading = false;
-                });
-            });
+            Images = minecraftServerInstance.ImagesUrls?.Where(GalleryImageLoader.IsSupportedUrl).ToArray() ?? Array.Empty<string>();
         }
 
         public void OpenImage(object value)
         {
-            _appCore.GalleryManager.ChangeContext(Images);
-            _appCore.GalleryManager.SelectImage(value);
+            _appCore.GalleryManager.ChangeContext(Images, value);
         }
     }
 
@@ -54,13 +31,11 @@ namespace Lexplosion.UI.WPF.Mvvm.ViewModels.MainContent.ServerProfile
     {
         public ServerProfileOverviewGalleryModel Model { get; }
 
-
         private RelayCommand _openImageCommand;
         public ICommand OpenImageCommand
         {
-            get => RelayCommand.GetCommand(ref _openImageCommand, Model.OpenImage);
+            get => RelayCommand.GetCommand<object>(ref _openImageCommand, Model.OpenImage);
         }
-
 
         public ServerProfileOverviewGalleryViewModel(AppCore appCore, MinecraftServerInstance minecraftServerInstance)
         {

@@ -1,10 +1,40 @@
-﻿using System.Windows;
+﻿using System.Collections.Generic;
+using System.Windows;
 using System.Windows.Media;
 
 namespace Lexplosion.UI.WPF.Extensions
 {
     public static class PathExtensions
     {
+        private const int GeometryCacheCapacity = 256;
+        private static readonly Dictionary<string, Geometry> _geometryCache = new();
+        private static readonly object _geometryCacheLock = new();
+
+        /// <summary>
+        /// Shares immutable icon geometry by path data. The bounded cache does not retain controls.
+        /// </summary>
+        public static Geometry GetIconGeometry(string data)
+        {
+            if (string.IsNullOrEmpty(data))
+                return Geometry.Empty;
+
+            lock (_geometryCacheLock)
+            {
+                if (_geometryCache.TryGetValue(data, out var cached))
+                    return cached;
+
+                var geometry = Geometry.Parse(data);
+                if (!geometry.CanFreeze)
+                    return geometry;
+
+                geometry.Freeze();
+                if (_geometryCache.Count < GeometryCacheCapacity)
+                    _geometryCache.Add(data, geometry);
+
+                return geometry;
+            }
+        }
+
         #region String Data Property
 
 
@@ -19,7 +49,7 @@ namespace Lexplosion.UI.WPF.Extensions
                 var path = d as System.Windows.Shapes.Path;
                 if (path.Data == e.OldValue)
                     return;
-                path.Data = Geometry.Parse(e.NewValue.ToString());
+                path.Data = GetIconGeometry(e.NewValue?.ToString());
             }
         }
 
@@ -52,7 +82,7 @@ namespace Lexplosion.UI.WPF.Extensions
                 var path = d as System.Windows.Shapes.Path;
                 // для всех икнок в этом проекте, ключём является PD (PathData) + название иконки,
                 // создано для избежание колизий, с текстами локализации.
-                path.Data = Geometry.Parse((string)App.Current.Resources["PD" + e.NewValue]);
+                path.Data = GetIconGeometry((string)App.Current.Resources["PD" + e.NewValue]);
             }
         }
 

@@ -17,6 +17,7 @@
     xmlns:runtime="clr-namespace:Lexplosion.UI.WPF"
     xmlns:scm="clr-namespace:System.ComponentModel;assembly=WindowsBase"
     xmlns:viewmodels="clr-namespace:Lexplosion.UI.WPF.Mvvm.ViewModels"
+    AutomationProperties.AutomationId="Lexplosion.MainWindow"
     Title="Lexplosion"
     Width="944"
     Height="528"
@@ -26,6 +27,7 @@
     ResizeMode="CanResize"
     SnapsToDevicePixels="True"
     UseLayoutRounding="True"
+    Background="{DynamicResource PageSolidColorBrush}"
     WindowStyle="SingleBorderWindow"
     mc:Ignorable="d">
 
@@ -41,6 +43,15 @@
     </WindowChrome.WindowChrome>
 
     <Window.Resources>
+        <!-- Native browser windows cannot be covered by a WPF modal. Keep their layout while hiding them. -->
+        <Style x:Key="ModalAwareBrowserHost" TargetType="Grid">
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsModalOpen, Source={StaticResource MainViewModel}}" Value="True">
+                    <Setter Property="Visibility" Value="Hidden" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
         <DataTemplate DataType="{x:Type objects:InstanceNotification}">
             <Border
                 Padding="16,8,8,8"
@@ -109,12 +120,13 @@
             Grid.Row="1"
             Background="{DynamicResource SecondarySolidColorBrush}"
             KeyboardNavigation.IsTabStop="False"
-            MouseEnter="Grid_MouseEnter"
             RenderTransformOrigin="0.5, 0.5">
 
             <!--  Content  -->
             <!--  IsEnabled="{Binding IsModalOpen, Converter={converters:NegativeBooleanValueConverter}, Source={StaticResource MainViewModel}}"  -->
-            <ContentControl Content="{Binding CurrentViewModel, Source={StaticResource MainViewModel}}" KeyboardNavigation.IsTabStop="False" />
+            <ContentControl
+                Content="{Binding CurrentViewModel, Source={StaticResource MainViewModel}}"
+                KeyboardNavigation.IsTabStop="False" />
 
             <!--<pages:WelcomeView />-->
 
@@ -199,69 +211,87 @@
             <!--  Notification Dropdown  -->
             <notifications:NotificationsPanel Visibility="{Binding IsNotificationsOpened, ElementName=HeaderContainer, Mode=OneWay, Converter={converters:BooleanToVisibilityConverter}}" />
 
-            <!--  Image Overview  -->
-            <Border x:Name="ImageViewer" Padding="16">
-                <Border.Background>
-                    <SolidColorBrush Opacity="0.6" Color="Black" />
-                </Border.Background>
+            <controls:GalleryViewer x:Name="ImageViewer" Panel.ZIndex="1001"
+                                    Visibility="{Binding HasSelectedImage, Converter={converters:BooleanToVisibilityConverter}}" />
+
+            <Border
+                Margin="16,44,16,0"
+                Padding="12,10"
+                HorizontalAlignment="Center"
+                VerticalAlignment="Top"
+                Panel.ZIndex="1003"
+                Background="{DynamicResource PrimarySolidColorBrush}"
+                BorderBrush="{DynamicResource SeparateSolidColorBrush}"
+                BorderThickness="1"
+                CornerRadius="8">
+                <Border.Style>
+                    <Style TargetType="Border">
+                        <Setter Property="Visibility" Value="Collapsed" />
+                        <Style.Triggers>
+                            <MultiDataTrigger>
+                                <MultiDataTrigger.Conditions>
+                                    <Condition Binding="{Binding IsThemePreviewing, Source={StaticResource MainViewModel}}" Value="True" />
+                                    <Condition Binding="{Binding IsModalOpen, Source={StaticResource MainViewModel}}" Value="False" />
+                                </MultiDataTrigger.Conditions>
+                                <Setter Property="Visibility" Value="Visible" />
+                            </MultiDataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Border.Style>
                 <Grid>
-                    <Border CornerRadius="5">
-                        <Border.Background>
-                            <ImageBrush x:Name="Image" />
-                        </Border.Background>
-                    </Border>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
 
                     <Border
-                        Margin="0,0,0,-12"
-                        Padding="16,8"
-                        HorizontalAlignment="Center"
-                        VerticalAlignment="Bottom"
-                        Background="{DynamicResource PrimarySolidColorBrush}"
-                        BorderBrush="{DynamicResource SeparateSolidColorBrush}"
-                        BorderThickness="1"
-                        CornerRadius="10">
-                        <StackPanel Orientation="Horizontal">
-
-                            <controls:AdvancedButton
-                                x:Name="CloseImage"
-                                Width="32"
-                                Height="32"
-                                Margin="0,0,0,0"
-                                IconData="{DynamicResource PDClose}"
-                                Style="{StaticResource sm-button-icon}"
-                                ToolTip="{DynamicResource Close}" />
-                            <!--<controls:AdvancedButton
-                                x:Name="PrevImage"
-                                Width="32"
-                                Height="32"
-                                IconData="{DynamicResource PDLeftBackArrow}"
-                                Style="{StaticResource sm-button-icon}" />
-                            <controls:AdvancedButton
-                                x:Name="NextImage"
-                                Width="32"
-                                Height="32"
-                                Margin="8,0,0,0"
-                                IconData="{DynamicResource PDLeftBackArrow}"
-                                RenderTransformOrigin="0.5,0.5"
-                                Style="{StaticResource sm-button-icon}">
-                                <controls:AdvancedButton.RenderTransform>
-                                    <RotateTransform Angle="180" />
-                                </controls:AdvancedButton.RenderTransform>
-                            </controls:AdvancedButton>-->
-                        </StackPanel>
+                        Width="34"
+                        Height="34"
+                        Margin="0,0,10,0"
+                        VerticalAlignment="Center"
+                        CornerRadius="7">
+                        <Border.Background>
+                            <SolidColorBrush Color="{DynamicResource ActivityColor}" Opacity="0.12" />
+                        </Border.Background>
+                        <Path
+                            Width="18"
+                            Height="18"
+                            HorizontalAlignment="Center"
+                            VerticalAlignment="Center"
+                            extensions:PathExtensions.StringData="{DynamicResource PDDisplay}"
+                            Fill="{DynamicResource ActivitySolidColorBrush}"
+                            Stretch="Uniform" />
                     </Border>
+
+                    <StackPanel Grid.Column="1" Margin="0,0,24,0" VerticalAlignment="Center">
+                        <TextBlock
+                            FontSize="14"
+                            FontWeight="SemiBold"
+                            Foreground="{DynamicResource PrimaryForegroundSolidColorBrush}"
+                            Text="{DynamicResource ThemePreview}" />
+                        <TextBlock
+                            Margin="0,2,0,0"
+                            FontSize="12"
+                            Foreground="{DynamicResource SecondaryForegroundSolidColorBrush}"
+                            Text="{DynamicResource ThemePreviewUnsaved}" />
+                    </StackPanel>
+
+                    <controls:AdvancedButton
+                        Grid.Column="2"
+                        Height="32"
+                        Padding="14,0"
+                        VerticalAlignment="Center"
+                        Command="{Binding SuspendedThemeManager.ReturnPreviewCommand, Source={StaticResource MainViewModel}}"
+                        FontSize="13"
+                        Text="{DynamicResource ThemePreviewReturn}"
+                        Style="{StaticResource HalfOpacityAdvancedButton}"
+                        HorizontalContentAlignment="Center" />
                 </Grid>
             </Border>
 
-            <!--  Circle Animation Block  -->
-            <Grid x:Name="PaintArea">
-                <Grid.RenderTransform>
-                    <TranslateTransform X="0" Y="0" />
-                </Grid.RenderTransform>
-                <Grid.Clip>
-                    <EllipseGeometry x:Name="CircleReveal" Center="101,22" />
-                </Grid.Clip>
-            </Grid>
+            <!--  Theme transition snapshot  -->
+            <Grid x:Name="PaintArea" Panel.ZIndex="1002" IsHitTestVisible="False" Visibility="Hidden" />
 
             <controls:LoadingBoard
                 Background="Black"

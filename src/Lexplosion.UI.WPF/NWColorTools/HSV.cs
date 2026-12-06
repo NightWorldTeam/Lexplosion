@@ -1,8 +1,4 @@
 ﻿using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
 
 namespace Lexplosion.UI.WPF.NWColorTools
 {
@@ -22,16 +18,13 @@ namespace Lexplosion.UI.WPF.NWColorTools
 
         public HSV(double hue, double saturation, double value)
         {
-            Hue = hue;
-            Saturation = saturation;
-            Value = value;
+            Hue = (hue % 360 + 360) % 360;
+            Saturation = Math.Max(0, Math.Min(1, saturation));
+            Value = Math.Max(0, Math.Min(1, value));
         }
 
-        public HSV(ColorModel colorModel)
+        public HSV(ColorModel colorModel) : this(colorModel.Hue, colorModel.Saturation, (double)colorModel.Max / 255)
         {
-            Hue = colorModel.Hue;
-            Saturation = colorModel.Saturation;
-            Value = (double)colorModel.Max / 255;
         }
 
 
@@ -55,7 +48,7 @@ namespace Lexplosion.UI.WPF.NWColorTools
         }
 
 
-        public (byte, byte, byte) ToRGBTuple() 
+        public (byte, byte, byte) ToRGBTuple()
         {
             double chroma = Value * Saturation;
             // intermediate value X for the second largest component of this color
@@ -106,7 +99,7 @@ namespace Lexplosion.UI.WPF.NWColorTools
             return (Convert.ToByte((tempR + matchValue) * 255), Convert.ToByte((tempG + matchValue) * 255), Convert.ToByte((tempB + matchValue) * 255));
         }
 
-        public ColorModel ToColorModel() 
+        public ColorModel ToColorModel()
         {
             return new(ToRGBTuple());
         }

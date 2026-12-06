@@ -39,14 +39,26 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.MainContent.InstanceProfile.Settings
         #region WindowProperties
 
 
-        private string _selectedResolution;
         public string SelectedResolution
         {
-            get => _selectedResolution; set
+            get => $"{WindowWidth}x{WindowHeight}"; set
             {
-                _selectedResolution = value;
+                if (!WindowsResolutionTools.TryParseResolution(value, out var width, out var height))
+                    return;
+
+                if (InstanceSettings.WindowWidth == width && InstanceSettings.WindowHeight == height)
+                    return;
+
+                InstanceSettings.WindowWidth = width;
+                InstanceSettings.WindowHeight = height;
+                _instanceSettingsCopy.WindowWidth = width;
+                _instanceSettingsCopy.WindowHeight = height;
+                _instanceModel.Settings = _instanceSettingsCopy;
+
+                OnPropertyChanged(nameof(WindowWidth));
+                OnPropertyChanged(nameof(WindowHeight));
+                OnPropertyChanged(nameof(ScreenResolution));
                 OnPropertyChanged();
-                OnResolutionChanged();
             }
         }
 
@@ -57,10 +69,15 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.MainContent.InstanceProfile.Settings
         {
             get => (uint)(InstanceSettings.WindowHeight); set
             {
+                if (InstanceSettings.WindowHeight == value)
+                    return;
+
                 InstanceSettings.WindowHeight = value;
                 _instanceSettingsCopy.WindowHeight = value;
-                OnPropertyChanged();
                 _instanceModel.Settings = _instanceSettingsCopy;
+                OnPropertyChanged();
+                OnPropertyChanged(nameof(SelectedResolution));
+                OnPropertyChanged(nameof(ScreenResolution));
             }
         }
 
@@ -68,22 +85,22 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.MainContent.InstanceProfile.Settings
         {
             get => (uint)(InstanceSettings.WindowWidth); set
             {
+                if (InstanceSettings.WindowWidth == value)
+                    return;
+
                 InstanceSettings.WindowWidth = value;
                 _instanceSettingsCopy.WindowWidth = value;
-                OnPropertyChanged();
                 _instanceModel.Settings = _instanceSettingsCopy;
+                OnPropertyChanged();
+                OnPropertyChanged(nameof(SelectedResolution));
+                OnPropertyChanged(nameof(ScreenResolution));
             }
         }
 
         public string ScreenResolution
         {
-            get => WindowWidth.ToString() + "x" + WindowHeight.ToString(); set
-            {
-                var resolution = value.Split('x');
-
-                WindowWidth = uint.Parse(resolution[0]);
-                WindowHeight = uint.Parse(resolution[1]);
-            }
+            get => SelectedResolution;
+            set => SelectedResolution = value;
         }
 
 
@@ -133,19 +150,13 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.MainContent.InstanceProfile.Settings
             {
                 var javaPathResult = JavaHelper.TryValidateJavaPath(value, out value);
 
-                if (javaPathResult == JavaHelper.JavaPathCheckResult.Success)
+                if (javaPathResult == JavaHelper.JavaPathCheckResult.Success || javaPathResult == JavaHelper.JavaPathCheckResult.EmptyOrNull)
                 {
+                    bool isCustomJava = javaPathResult == JavaHelper.JavaPathCheckResult.Success;
                     InstanceSettings.JavaPath = value;
                     _instanceSettingsCopy.JavaPath = value;
-                    InstanceSettings.IsCustomJava = true;
-                    _instanceSettingsCopy.IsCustomJava = true;
-                }
-                else if (javaPathResult == JavaHelper.JavaPathCheckResult.EmptyOrNull)
-                {
-                    InstanceSettings.JavaPath = value;
-                    _instanceSettingsCopy.JavaPath = value;
-                    InstanceSettings.IsCustomJava = false;
-                    _instanceSettingsCopy.IsCustomJava = false;
+                    InstanceSettings.IsCustomJava = isCustomJava;
+                    _instanceSettingsCopy.IsCustomJava = isCustomJava;
                 }
 
                 Notify?.Invoke(javaPathResult);
@@ -282,17 +293,5 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.MainContent.InstanceProfile.Settings
         #endregion Public Methods
 
 
-        #region Private Methods
-
-
-        private void OnResolutionChanged()
-        {
-            var resValues = SelectedResolution.Split('x');
-            WindowWidth = uint.Parse(resValues[0]);
-            WindowHeight = uint.Parse(resValues[1]);
-        }
-
-
-        #endregion Private Methods
     }
 }

@@ -59,7 +59,14 @@
 
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsActive" Value="True">
-                            <Trigger.EnterActions>
+                            <Setter Property="Visibility" Value="Visible" />
+                        </Trigger>
+                        <MultiTrigger>
+                            <MultiTrigger.Conditions>
+                                <Condition Property="IsActive" Value="True" />
+                                <Condition Property="IsVisible" Value="True" />
+                            </MultiTrigger.Conditions>
+                            <MultiTrigger.EnterActions>
                                 <!--<BeginStoryboard>
 
                                 -->
@@ -105,28 +112,14 @@
                                         </ThicknessAnimationUsingKeyFrames>
                                     </Storyboard>
                                 </BeginStoryboard>
-                            </Trigger.EnterActions>
-
-                            <Setter Property="Visibility" Value="Visible" />
-                        </Trigger>
+                            </MultiTrigger.EnterActions>
+                            <MultiTrigger.ExitActions>
+                                <RemoveStoryboard BeginStoryboardName="BorderBeginStoryboard" />
+                                <RemoveStoryboard BeginStoryboardName="RectangleBeginStoryboard" />
+                            </MultiTrigger.ExitActions>
+                        </MultiTrigger>
 
                         <Trigger Property="IsActive" Value="False">
-                            <Trigger.EnterActions>
-                                <PauseStoryboard BeginStoryboardName="BorderBeginStoryboard" />
-                                <PauseStoryboard BeginStoryboardName="RectangleBeginStoryboard" />
-
-                                <!--<BeginStoryboard>
-                                    <Storyboard>
-                                        <DoubleAnimation
-                                            Storyboard.TargetProperty="Opacity"
-                                            To="0.0"
-                                            Duration="0:0:2" />
-                                        <ObjectAnimationUsingKeyFrames Storyboard.TargetProperty="Visibility">
-                                            <DiscreteObjectKeyFrame KeyTime="0:0:2" Value="{x:Static Visibility.Hidden}" />
-                                        </ObjectAnimationUsingKeyFrames>
-                                    </Storyboard>
-                                </BeginStoryboard>-->
-                            </Trigger.EnterActions>
                             <Setter Property="Visibility" Value="Hidden" />
                         </Trigger>
                     </ControlTemplate.Triggers>

@@ -31,39 +31,13 @@
     <Window.Resources>
         <DataTemplate DataType="{x:Type core:ConsoleLog}">
 
-            <Grid
-                Width="{Binding ActualWidth, RelativeSource={RelativeSource AncestorType={x:Type Window}}, Converter={converters:WindowWidthToXProcentWidth}, ConverterParameter=90}"
-                FocusVisualStyle="{x:Null}"
-                KeyboardNavigation.TabNavigation="None">
-                <!--<Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto" />
-                    <ColumnDefinition Width="*" />
-                </Grid.ColumnDefinitions>
-
-                <Label Content="{Binding RelativeSource={RelativeSource TemplatedParent}, Path=TemplatedParent.(ItemsControl.AlternationIndex)}" Foreground="{DynamicResource LatestForegroundSolidColorBrush}" />-->
-
-                <TextBox
-                    x:Name="TextBlock"
-                    Grid.Column="1"
-                    MaxWidth="{Binding ActualWidth, RelativeSource={RelativeSource AncestorType={x:Type Window}}, Converter={converters:WindowWidthToXProcentWidth}, ConverterParameter=85}"
-                    Margin="8,0,0,0"
-                    HorizontalAlignment="Left"
-                    VerticalAlignment="Center"
-                    AcceptsReturn="True"
-                    AcceptsTab="False"
-                    Background="Transparent"
-                    BorderThickness="0"
-                    FontSize="14"
-                    Foreground="{DynamicResource PrimaryForegroundSolidColorBrush}"
-                    HorizontalScrollBarVisibility="Disabled"
-                    IsReadOnly="True"
-                    IsUndoEnabled="False"
-                    SpellCheck.IsEnabled="False"
-                    Text="{Binding Message}"
-                    TextWrapping="Wrap"
-                    UndoLimit="0"
-                    VerticalScrollBarVisibility="Auto" />
-            </Grid>
+            <TextBlock
+                x:Name="TextBlock"
+                Margin="8,0,8,0"
+                FontSize="14"
+                Foreground="{DynamicResource PrimaryForegroundSolidColorBrush}"
+                Text="{Binding Message}"
+                TextWrapping="Wrap" />
 
             <DataTemplate.Triggers>
 
@@ -111,7 +85,10 @@
         </DataTemplate>
     </Window.Resources>
 
-    <Grid Background="{DynamicResource PageSolidColorBrush}">
+    <Grid
+        x:Name="ContainerGrid"
+        Background="{DynamicResource PageSolidColorBrush}"
+        RenderTransformOrigin="0.5, 0.5">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
@@ -180,6 +157,7 @@
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="*" />
+                    <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
 
                 <Grid Height="32" Margin="0,0,16,0">
@@ -248,7 +226,7 @@
                                         Content="SelectAll"
                                         Cursor="Hand"
                                         Style="{StaticResource x32IconButtonWithHover}"
-                                        ToolTip="Select All" />
+                                        ToolTip="{DynamicResource ConsoleSelectPage}" />
                                     <Button
                                         x:Name="UnselectAllButton"
                                         Height="20"
@@ -272,16 +250,51 @@
                     BorderThickness="1"
                     CornerRadius="10">
 
-                    <ListBox
-                        x:Name="LogsContainer"
-                        ItemContainerStyle="{StaticResource DefaultListBoxItem}"
-                        KeyDown="LogsContainer_KeyDown"
-                        SelectionMode="Extended"
-                        Style="{StaticResource TransparentListBox}"
-                        VirtualizingPanel.CacheLength="1,5"
-                        VirtualizingPanel.CacheLengthUnit="Page"
-                        VirtualizingPanel.ScrollUnit="Pixel" />
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <ListBox
+                            x:Name="LogsContainer"
+                            PreviewMouseWheel="OnLogMouseWheel"
+                            ScrollViewer.VerticalScrollBarVisibility="Hidden"
+                            ItemContainerStyle="{StaticResource DefaultListBoxItem}"
+                            KeyDown="LogsContainer_KeyDown"
+                            SelectionMode="Extended"
+                            Style="{StaticResource TransparentListBox}"
+                            VirtualizingPanel.CacheLength="0.5,0.5"
+                            VirtualizingPanel.CacheLengthUnit="Page"
+                            VirtualizingPanel.ScrollUnit="Pixel" />
+                        <ScrollBar x:Name="HistoryScrollBar" Grid.Column="1" Orientation="Vertical"
+                                   SmallChange="3" ValueChanged="HistoryScrollBar_ValueChanged" />
+                    </Grid>
                 </Border>
+
+                <Grid Grid.Row="2" Height="32" Margin="0,2,16,2">
+                    <TextBlock x:Name="StatusText" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                               Foreground="{DynamicResource SecondaryForegroundSolidColorBrush}" />
+                    <Button x:Name="ScrollToEndButton" Width="28" Height="28" HorizontalAlignment="Center"
+                            VerticalAlignment="Center" Visibility="Collapsed" Cursor="Hand" Click="LivePage_Click"
+                            AutomationProperties.Name="{DynamicResource ConsoleLatest}">
+                        <Button.Template>
+                            <ControlTemplate TargetType="Button">
+                                <Border x:Name="Surface" Background="{DynamicResource SecondarySolidColorBrush}"
+                                        BorderBrush="{DynamicResource SeparateSolidColorBrush}" BorderThickness="1" CornerRadius="14">
+                                    <Path HorizontalAlignment="Center" VerticalAlignment="Center"
+                                          Data="M 6,0 L 6,12 M 0,6 L 6,12 L 12,6"
+                                          Stroke="{DynamicResource PrimaryForegroundSolidColorBrush}" StrokeThickness="1.5"
+                                          StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" />
+                                </Border>
+                                <ControlTemplate.Triggers>
+                                    <Trigger Property="IsMouseOver" Value="True">
+                                        <Setter TargetName="Surface" Property="Background" Value="{DynamicResource PrimarySolidColorBrush}" />
+                                    </Trigger>
+                                </ControlTemplate.Triggers>
+                            </ControlTemplate>
+                        </Button.Template>
+                    </Button>
+                </Grid>
 
             </Grid>
         </Border>

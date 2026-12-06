@@ -8,6 +8,7 @@ using Lexplosion.Logic.Objects;
 using Lexplosion.Logic.Objects.CommonClientData;
 using System.Collections.Generic;
 using System.Threading;
+using System.Threading.Tasks;
 
 namespace Lexplosion.Logic.Management.Sources
 {
@@ -27,7 +28,7 @@ namespace Lexplosion.Logic.Management.Sources
 			return new NightworldInstallManager(localId, updateOnlyBase, _services, updateCancelToken);
 		}
 
-		public CatalogResult<Objects.InstanceInfo> GetCatalog(InstanceSource type, ISearchParams searchParams)
+		public CatalogResult<Objects.InstanceInfo> GetCatalog(ISearchParams searchParams)
 		{
 			Dictionary<string, NightWorldApi.InstanceInfo> nwInstances = _services.NwApi.GetInstancesList();
 			var result = new List<Objects.InstanceInfo>();
@@ -68,6 +69,14 @@ namespace Lexplosion.Logic.Management.Sources
 				id = externalId,
 				instanceVersion = instanceVersion,
 			};
+		}
+
+		public async Task<CatalogResult<InstanceInfo>> GetCatalogAsync(ISearchParams searchParams, CancellationToken cancellationToken = default)
+		{
+			return await Task.Run(delegate
+			{
+				return GetCatalog(searchParams);
+			}, cancellationToken).ConfigureAwait(false);
 		}
 
 		public InstanceSource SourceType { get => InstanceSource.Nightworld; }
