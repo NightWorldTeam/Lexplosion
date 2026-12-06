@@ -30,6 +30,7 @@ public sealed class SkinManagerViewModel : ModalViewModelBase
     public ICommand ImportCommand { get; }
     public ICommand OpenFolderCommand { get; }
     public ICommand RefreshCommand { get; }
+    public ICommand ResetSkinCommand { get; }
 
     private Account? _selectedAccount;
     public Account? SelectedAccount
@@ -42,7 +43,11 @@ public sealed class SkinManagerViewModel : ModalViewModelBase
     public LocalSkin? SelectedSkin
     {
         get => _selectedSkin;
-        set => RaiseAndSetIfChanged(ref _selectedSkin, value);
+        set
+        {
+            if (RaiseAndSetIfChanged(ref _selectedSkin, value))
+                OnPropertyChanged(nameof(PreviewName));
+        }
     }
 
     private int _modelIndex;
@@ -57,6 +62,7 @@ public sealed class SkinManagerViewModel : ModalViewModelBase
     }
 
     public bool IsSlim => ModelIndex == 1;
+    public string PreviewName => SelectedSkin?.Name ?? Resource("Default");
 
     private string _searchText = string.Empty;
     public string SearchText
@@ -100,6 +106,7 @@ public sealed class SkinManagerViewModel : ModalViewModelBase
         ImportCommand = new RelayCommand(_ => ChooseFiles());
         OpenFolderCommand = new RelayCommand(_ => OpenFolder());
         RefreshCommand = new RelayCommand(_ => Refresh());
+        ResetSkinCommand = new RelayCommand(_ => SelectedSkin = null);
         Refresh();
     }
 
@@ -158,7 +165,7 @@ public sealed class SkinManagerViewModel : ModalViewModelBase
                 _skins.Add(skin);
             }
 
-            SelectedSkin = _skins.FirstOrDefault(skin => skin.Path == selectedPath) ?? _skins.FirstOrDefault();
+            SelectedSkin = _skins.FirstOrDefault(skin => skin.Path == selectedPath);
             Status = string.Empty;
         }
         catch (Exception ex) when (LocalSkinStore.IsFileError(ex))

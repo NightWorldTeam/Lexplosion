@@ -25,6 +25,7 @@ public sealed class SkinPreview : Grid
     private readonly AxisAngleRotation3D _pitch = new(new Vector3D(1, 0, 0), 8);
     private readonly PerspectiveCamera _camera = new(new Point3D(0, 0, 64), new Vector3D(0, 0, -1), new Vector3D(0, 1, 0), 38);
     private Point _lastPoint;
+    private double _zoom = 1;
 
     public BitmapSource? Texture
     {
@@ -58,6 +59,7 @@ public sealed class SkinPreview : Grid
         RenderOptions.SetBitmapScalingMode(viewport, BitmapScalingMode.NearestNeighbor);
         Children.Add(viewport);
         SizeChanged += (sender, args) => UpdateCamera();
+        Rebuild();
         Unloaded += (sender, args) => ReleaseMouseCapture();
     }
 
@@ -66,8 +68,10 @@ public sealed class SkinPreview : Grid
         if (ActualWidth <= 0 || ActualHeight <= 0)
             return;
 
-        // WPF's field of view is horizontal. Keep the full model visible at narrow aspect ratios.
-        double distance = 64 * Math.Max(1, ActualWidth / ActualHeight);
+        // Fit the model in both dimensions, regardless of the viewport aspect ratio.
+        double aspect = ActualWidth / ActualHeight;
+        double halfWidth = Math.Max(11, 18 * aspect);
+        double distance = (halfWidth / Math.Tan(_camera.FieldOfView * Math.PI / 360) + 5) / _zoom;
         _camera.Position = new Point3D(0, 0, distance);
     }
 
@@ -75,6 +79,16 @@ public sealed class SkinPreview : Grid
     {
         _yaw.Angle = -25;
         _pitch.Angle = 8;
+        _zoom = 1;
+        UpdateCamera();
+    }
+
+    protected override void OnMouseWheel(MouseWheelEventArgs e)
+    {
+        base.OnMouseWheel(e);
+        _zoom = Math.Max(0.65, Math.Min(2.5, _zoom * Math.Pow(1.12, e.Delta / 120d)));
+        UpdateCamera();
+        e.Handled = true;
     }
 
     protected override void OnMouseLeftButtonDown(MouseButtonEventArgs e)
@@ -112,7 +126,8 @@ public sealed class SkinPreview : Grid
     private void Rebuild()
     {
         _body.Children.Clear();
-        if (Texture is not BitmapSource texture || texture.PixelWidth != 64 || texture.PixelHeight != 64)
+        var texture = Texture ?? SkinTexture.GetDefault(IsSlim);
+        if (texture.PixelWidth != 64 || texture.PixelHeight != 64)
             return;
 
         int arm = IsSlim ? 3 : 4;
