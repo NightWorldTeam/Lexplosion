@@ -26,6 +26,8 @@ namespace Lexplosion.Logic.Management
 
         public MojangApi MjApi { get; }
 
+        public SkinsManager SkinsService { get; }
+
         public CategoriesManager CategoriesService { get; }
         public NotificationsManager NotificationsService { get; internal set; }
 
@@ -59,6 +61,7 @@ namespace Lexplosion.Logic.Management
             MdApi = mdApi;
             NwApi = nwApi;
             MjApi = mjApi;
+            SkinsService = new SkinsManager(this);
             CategoriesService = categoriesService;
             NotificationsService = notificationsService;
         }

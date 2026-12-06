@@ -1252,4 +1252,5 @@
     <s:String x:Key="SidebarSwitchAccount">Switch account</s:String>
     <s:String x:Key="SkinClassic">Classic</s:String>
     <s:String x:Key="SkinSlim">Slim</s:String>
+    <s:String x:Key="SkinNightWorldMock">NightWorld: mock data, server not connected.</s:String>
 </ResourceDictionary>

@@ -956,4 +956,5 @@
     <s:String x:Key="SidebarSwitchAccount">Konto wechseln</s:String>
     <s:String x:Key="SkinClassic">Klassisch</s:String>
     <s:String x:Key="SkinSlim">Schmal</s:String>
+    <s:String x:Key="SkinNightWorldMock">NightWorld: Testdaten, Server nicht verbunden.</s:String>
 </ResourceDictionary>

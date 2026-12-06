@@ -12,7 +12,7 @@ using System.Threading.Tasks;
 
 namespace Lexplosion.Logic.Network
 {
-	public class NightWorldApi
+	public partial class NightWorldApi
 	{
 		private readonly ToServer _toServer;
 

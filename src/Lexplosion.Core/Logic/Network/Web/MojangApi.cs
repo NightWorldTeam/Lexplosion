@@ -5,7 +5,7 @@ using Newtonsoft.Json;
 
 namespace Lexplosion.Logic.Network.Web
 {
-	public class MojangApi
+	public partial class MojangApi
 	{
 		private class AuthAnswer
 		{

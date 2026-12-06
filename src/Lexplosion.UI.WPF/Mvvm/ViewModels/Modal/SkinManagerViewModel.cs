@@ -38,6 +38,7 @@ public sealed class SkinManagerViewModel : ModalViewModelBase
     private CancellationTokenSource? _accountLoad;
     private bool _closed;
     private BitmapSource? _accountTexture;
+    public bool IsNightWorldMock => SelectedAccount?.AccountType == AccountType.NightWorld;
     public BitmapSource PreviewTexture => SelectedSkin?.Texture ?? _accountTexture ?? SkinTexture.GetDefault(false);
 
     private Account? _selectedAccount;
@@ -47,7 +48,10 @@ public sealed class SkinManagerViewModel : ModalViewModelBase
         set
         {
             if (RaiseAndSetIfChanged(ref _selectedAccount, value))
+            {
+                OnPropertyChanged(nameof(IsNightWorldMock));
                 _ = LoadAccountSkinAsync(value);
+            }
         }
     }
 
@@ -152,11 +156,15 @@ public sealed class SkinManagerViewModel : ModalViewModelBase
             if (account == null)
                 return;
 
-            var result = await AccountSkinLoader.LoadAsync(account, request.Token);
+            var result = await _appCore.Settings.ServiceContainer.SkinsService.GetSkinAsync(account, request.Token);
             if (_closed || request.IsCancellationRequested || !ReferenceEquals(_accountLoad, request))
                 return;
 
-            _accountTexture = result?.Texture;
+            if (result != null)
+            {
+                using var stream = new MemoryStream(result.Png, false);
+                _accountTexture = SkinTexture.Load(stream);
+            }
             if (SelectedSkin == null)
             {
                 ModelIndex = result?.IsSlim == true ? 1 : 0;
@@ -166,6 +174,10 @@ public sealed class SkinManagerViewModel : ModalViewModelBase
         }
         catch (OperationCanceledException)
         {
+        }
+        catch (Exception ex) when (LocalSkinStore.IsFileError(ex))
+        {
+            // Invalid remote textures keep the built-in preview.
         }
         finally
         {

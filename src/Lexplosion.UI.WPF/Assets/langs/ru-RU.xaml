@@ -1252,4 +1252,5 @@
     <s:String x:Key="SidebarSwitchAccount">Смена аккаунта</s:String>
     <s:String x:Key="SkinClassic">Обычная</s:String>
     <s:String x:Key="SkinSlim">Узкая</s:String>
+    <s:String x:Key="SkinNightWorldMock">NightWorld: тестовые данные, сервер не подключён.</s:String>
 </ResourceDictionary>

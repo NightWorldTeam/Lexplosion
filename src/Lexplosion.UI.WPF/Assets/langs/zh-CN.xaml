@@ -630,4 +630,5 @@
     <s:String x:Key="SidebarSwitchAccount">切换账户</s:String>
     <s:String x:Key="SkinClassic">经典</s:String>
     <s:String x:Key="SkinSlim">纤细</s:String>
+    <s:String x:Key="SkinNightWorldMock">NightWorld：模拟数据，尚未连接服务器。</s:String>
 </ResourceDictionary>

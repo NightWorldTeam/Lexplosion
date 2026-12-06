@@ -354,17 +354,21 @@
                 </Grid>
             </Grid>
 
-            <TextBlock Grid.Row="2" Margin="12,0,12,8" TextWrapping="Wrap" Foreground="{DynamicResource SecondaryForegroundSolidColorBrush}" Text="{Binding Status}">
-                <TextBlock.Style>
-                    <Style TargetType="TextBlock">
-                        <Style.Triggers>
-                            <Trigger Property="Text" Value="">
-                                <Setter Property="Visibility" Value="Collapsed" />
-                            </Trigger>
-                        </Style.Triggers>
-                    </Style>
-                </TextBlock.Style>
-            </TextBlock>
+            <StackPanel Grid.Row="2">
+                <TextBlock Margin="12,0,12,8" Foreground="{DynamicResource SecondaryForegroundSolidColorBrush}"
+                    Text="{DynamicResource SkinNightWorldMock}" Visibility="{Binding IsNightWorldMock, Converter={StaticResource SkinVisibility}}" />
+                <TextBlock Margin="12,0,12,8" TextWrapping="Wrap" Foreground="{DynamicResource SecondaryForegroundSolidColorBrush}" Text="{Binding Status}">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock">
+                            <Style.Triggers>
+                                <Trigger Property="Text" Value="">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                </Trigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
+            </StackPanel>
         </Grid>
     </Border>
 </UserControl>
