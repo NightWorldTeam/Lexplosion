@@ -5,7 +5,7 @@ using System.Windows.Data;
 namespace Lexplosion.UI.WPF.Core.Converters;
 
 /// <summary>
-/// Keeps wardrobe cards compact in a small viewport and grows them gradually in larger windows.
+/// Fits three wardrobe cards in the viewport with two 12-DIP gaps.
 /// </summary>
 public sealed class SkinCardSizeConverter : IValueConverter
 {
@@ -17,7 +17,8 @@ public sealed class SkinCardSizeConverter : IValueConverter
         if (parameter is string mode && mode == "Preview")
             return Math.Max(1, width * 1.18);
 
-        return Math.Max(1, Math.Floor(width / 3) - 12);
+        // Only two gaps are needed: no trailing margin after the third card.
+        return Math.Max(1, Math.Floor((width - 24) / 3));
     }
 
     public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture)

@@ -26,7 +26,7 @@ public sealed class SkinPreview : Grid
     private readonly Dictionary<Color, MeshGeometry3D> _pixelMeshes = new();
     private readonly AxisAngleRotation3D _yaw = new(new Vector3D(0, 1, 0), -25);
     private readonly AxisAngleRotation3D _pitch = new(new Vector3D(1, 0, 0), 8);
-    private readonly OrthographicCamera _camera = new(new Point3D(0, 0, 64), new Vector3D(0, 0, -1), new Vector3D(0, 1, 0), 40);
+    private readonly OrthographicCamera _camera = new(new Point3D(0, 0, 64), new Vector3D(0, 0, -1), new Vector3D(0, 1, 0), 40) { NearPlaneDistance = 1, FarPlaneDistance = 128 };
     private readonly AxisAngleRotation3D[] _limbs = new AxisAngleRotation3D[4];
     private readonly Stopwatch _motionClock = new();
     private readonly TranslateTransform3D _bounce = new();
@@ -175,13 +175,15 @@ public sealed class SkinPreview : Grid
             return;
 
         int arm = IsSlim ? 3 : 4;
+        // Adjacent clothing shells overlap at joints. Distinct shell depths prevent
+        // coplanar fragments from competing in WPF's depth buffer.
         _headPitch = BuildPart(texture, 0, 0, 32, 0, 0, 12, 8, 8, 8, 0.5);
         _headYaw = AddJointRotation((Model3DGroup)_body.Children[0], new Vector3D(0, 1, 0), new Point3D(0, 8, 0));
         BuildPart(texture, 16, 16, 16, 32, 0, 2, 8, 12, 4, 0.25);
-        _limbs[0] = BuildPart(texture, 40, 16, 40, 32, -4 - arm / 2d, 2, arm, 12, 4, 0.25);
-        _limbs[1] = BuildPart(texture, 32, 48, 48, 48, 4 + arm / 2d, 2, arm, 12, 4, 0.25);
-        _limbs[2] = BuildPart(texture, 0, 16, 0, 32, -2, -10, 4, 12, 4, 0.25);
-        _limbs[3] = BuildPart(texture, 16, 48, 0, 48, 2, -10, 4, 12, 4, 0.25);
+        _limbs[0] = BuildPart(texture, 40, 16, 40, 32, -4 - arm / 2d, 2, arm, 12, 4, 0.24);
+        _limbs[1] = BuildPart(texture, 32, 48, 48, 48, 4 + arm / 2d, 2, arm, 12, 4, 0.23);
+        _limbs[2] = BuildPart(texture, 0, 16, 0, 32, -2, -10, 4, 12, 4, 0.22);
+        _limbs[3] = BuildPart(texture, 16, 48, 0, 48, 2, -10, 4, 12, 4, 0.21);
         _armRoll[0] = AddJointRotation((Model3DGroup)_body.Children[2], new Vector3D(0, 0, 1), new Point3D(-4 - arm / 2d, 8, 0));
         _armRoll[1] = AddJointRotation((Model3DGroup)_body.Children[3], new Vector3D(0, 0, 1), new Point3D(4 + arm / 2d, 8, 0));
         ApplyMotion();
@@ -325,15 +327,15 @@ public sealed class SkinPreview : Grid
         double b = y - height / 2d - inflation, t = y + height / 2d + inflation;
         double back = -depth / 2d - inflation, front = depth / 2d + inflation;
 
-        AddFace(texture, u + depth, v + depth, width, height, new(l,t,front), new(l,b,front), new(r,t,front), inflation);
-        AddFace(texture, u + depth * 2 + width, v + depth, width, height, new(r,t,back), new(r,b,back), new(l,t,back), inflation);
-        AddFace(texture, u, v + depth, depth, height, new(l,t,back), new(l,b,back), new(l,t,front), inflation);
-        AddFace(texture, u + depth + width, v + depth, depth, height, new(r,t,front), new(r,b,front), new(r,t,back), inflation);
-        AddFace(texture, u + depth, v, width, depth, new(l,t,back), new(l,t,front), new(r,t,back), inflation);
-        AddFace(texture, u + depth + width, v, width, depth, new(l,b,front), new(l,b,back), new(r,b,front), inflation);
+        AddFace(texture, u + depth, v + depth, width, height, new(l, t, front), new(l, b, front), new(r, t, front), inflation);
+        AddFace(texture, u + depth * 2 + width, v + depth, width, height, new(r, t, back), new(r, b, back), new(l, t, back), inflation);
+        AddFace(texture, u, v + depth, depth, height, new(l, t, back), new(l, b, back), new(l,t,front), inflation);
+        AddFace(texture, u + depth + width, v + depth, depth, height, new(r, t, front), new(r, b, front), new(r, t, back), inflation);
+        AddFace(texture, u + depth, v, width, depth, new(l, t, back), new(l,t,front), new(r, t, back), inflation);
+        AddFace(texture, u + depth + width, v, width, depth, new(l, b, front), new(l, b, back), new(r, b, front), inflation, flipV: true);
     }
 
-    private void AddFace(BitmapSource texture, int u, int v, int width, int height, Point3D a, Point3D b, Point3D d, double inflation)
+    private void AddFace(BitmapSource texture, int u, int v, int width, int height, Point3D a, Point3D b, Point3D d, double inflation, bool flipV = false)
     {
         var crop = SkinTexture.Crop(texture, u, v, width, height);
         var pixels = new byte[width * height * 4];
@@ -346,7 +348,8 @@ public sealed class SkinPreview : Grid
         {
             for (int column = 0; column < width; column++)
             {
-                int index = (row * width + column) * 4;
+                int textureRow = flipV ? height - 1 - row : row;
+                int index = (textureRow * width + column) * 4;
                 if (inflation > 0 && pixels[index + 3] < 128)
                     continue;
 

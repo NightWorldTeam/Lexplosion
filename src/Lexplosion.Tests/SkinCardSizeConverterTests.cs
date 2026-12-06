@@ -8,9 +8,9 @@ namespace Lexplosion.Tests;
 public sealed class SkinCardSizeConverterTests
 {
     [TestCase(0, 1)]
-    [TestCase(480, 148)]
-    [TestCase(680, 214)]
-    [TestCase(1200, 388)]
+    [TestCase(480, 152)]
+    [TestCase(680, 218)]
+    [TestCase(1200, 392)]
     public void CardWidthFitsThreeColumns(double viewportWidth, double expected)
     {
         var converter = new SkinCardSizeConverter();

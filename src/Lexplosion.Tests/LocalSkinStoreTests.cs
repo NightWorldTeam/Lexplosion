@@ -67,6 +67,27 @@ public sealed class LocalSkinStoreTests
         }
     }
 
+    [TestCase(false)]
+    [TestCase(true)]
+    public void OverlappingClothingShellsHaveDistinctDepths(bool slim)
+    {
+        var pixels = Enumerable.Repeat((byte)255, 64 * 64 * 4).ToArray();
+        var texture = BitmapSource.Create(64, 64, 96, 96, PixelFormats.Bgra32, null, pixels, 64 * 4);
+        texture.Freeze();
+        var preview = new SkinPreview { IsSlim = slim, Texture = texture };
+        var viewport = (Viewport3D)preview.Children[0];
+        var scene = (Model3DGroup)((ModelVisual3D)viewport.Children[0]).Content;
+        var body = scene.Children.OfType<Model3DGroup>().Single();
+
+        var depths = body.Children.OfType<Model3DGroup>().Skip(1)
+            .Select(part => part.Children.OfType<GeometryModel3D>()
+                .SelectMany(model => ((MeshGeometry3D)model.Geometry).Positions)
+                .Max(point => point.Z)).ToArray();
+
+        Assert.That(depths.Distinct().Count(), Is.EqualTo(5));
+        Assert.That(depths.All(depth => depth > 2 && depth <= 2.25), Is.True);
+    }
+
     [Test]
     public void ImportsValidSkinWithoutRetainingSourceFile()
     {

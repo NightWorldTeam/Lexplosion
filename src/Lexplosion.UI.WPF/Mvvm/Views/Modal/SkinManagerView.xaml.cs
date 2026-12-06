@@ -1,5 +1,8 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Data;
+using System.Windows.Media;
+using System.Windows.Shapes;
 using Lexplosion.UI.WPF.Core.Resources.Skin;
 using Lexplosion.UI.WPF.Mvvm.ViewModels.Modal;
 
@@ -44,15 +47,18 @@ public partial class SkinManagerView : UserControl
 
         var menu = container.ContextMenu;
         menu.Items.Clear();
-        menu.Items.Add(CreateSkinMenuItem("SkinRename", skin, skin.CanModify, OnRenameSkin));
-        menu.Items.Add(CreateSkinMenuItem("SkinExport", skin, true, OnExportSkin));
-        menu.Items.Add(new Separator());
-        menu.Items.Add(CreateSkinMenuItem("SkinDelete", skin, skin.CanModify, OnDeleteSkin));
+        menu.Items.Add(CreateSkinMenuItem("SkinRename", "PDEditNote", skin, skin.CanModify, OnRenameSkin));
+        menu.Items.Add(CreateSkinMenuItem("SkinExport", "PDExport", skin, true, OnExportSkin));
+        menu.Items.Add(new Separator { Style = (Style)FindResource("SkinContextSeparator") });
+        menu.Items.Add(CreateSkinMenuItem("SkinDelete", "PDDelete", skin, skin.CanModify, OnDeleteSkin));
     }
 
-    private MenuItem CreateSkinMenuItem(string resourceKey, LocalSkin skin, bool enabled, RoutedEventHandler handler)
+    private MenuItem CreateSkinMenuItem(string resourceKey, string iconKey, LocalSkin skin, bool enabled, RoutedEventHandler handler)
     {
-        var item = new MenuItem { DataContext = skin, IsEnabled = enabled };
+        var item = new MenuItem { DataContext = skin, IsEnabled = enabled, Style = (Style)FindResource("SkinContextMenuItem") };
+        var icon = new Path { Data = Geometry.Parse((string)FindResource(iconKey)), Stretch = Stretch.Uniform, Width = 16, Height = 16 };
+        icon.SetBinding(Shape.FillProperty, new Binding(nameof(MenuItem.Foreground)) { Source = item });
+        item.Icon = icon;
         item.SetResourceReference(HeaderedItemsControl.HeaderProperty, resourceKey);
         item.Click += handler;
         return item;

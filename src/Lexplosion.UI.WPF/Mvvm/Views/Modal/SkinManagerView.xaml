@@ -60,16 +60,73 @@
                 </Setter.Value>
             </Setter>
         </Style>
+        <Style x:Key="SkinContextMenu" TargetType="ContextMenu">
+            <Setter Property="Background" Value="{DynamicResource PrimarySolidColorBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource SeparateSolidColorBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Padding" Value="4,6" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ContextMenu">
+                        <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="{TemplateBinding BorderThickness}" Padding="{TemplateBinding Padding}" CornerRadius="5">
+                            <ItemsPresenter KeyboardNavigation.DirectionalNavigation="Cycle" />
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="SkinContextMenuItem" TargetType="MenuItem">
+            <Setter Property="Foreground" Value="{DynamicResource SecondaryForegroundSolidColorBrush}" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Padding" Value="8,6" />
+            <Setter Property="MinWidth" Value="156" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="MenuItem">
+                        <Border x:Name="MenuBody" Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}" CornerRadius="4">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="16" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <ContentPresenter ContentSource="Icon" VerticalAlignment="Center" />
+                                <ContentPresenter Grid.Column="1" Margin="8,0,0,0" ContentSource="Header"
+                                    RecognizesAccessKey="True" VerticalAlignment="Center" />
+                            </Grid>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsHighlighted" Value="True">
+                                <Setter TargetName="MenuBody" Property="Background" Value="{DynamicResource SecondarySolidColorBrush}" />
+                                <Setter Property="Foreground" Value="{DynamicResource PrimaryForegroundSolidColorBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="MenuBody" Property="Opacity" Value="0.4" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="SkinContextSeparator" TargetType="Separator">
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Separator">
+                        <Border Height="1" Margin="4,3" Background="{DynamicResource SeparateSolidColorBrush}" />
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
         <Style x:Key="SkinCard" TargetType="ListBoxItem">
             <Setter Property="Padding" Value="8" />
             <Setter Property="VerticalAlignment" Value="Top" />
             <Setter Property="Width" Value="{Binding ViewportWidth, RelativeSource={RelativeSource AncestorType=ScrollViewer}, Converter={StaticResource SkinCardSizeConverter}}" />
-            <Setter Property="Margin" Value="0,0,12,12" />
+            <Setter Property="Margin" Value="0,0,0,12" />
             <Setter Property="HorizontalContentAlignment" Value="Stretch" />
             <EventSetter Event="ContextMenuOpening" Handler="OnSkinContextMenuOpening" />
             <Setter Property="ContextMenu">
                 <Setter.Value>
-                    <ContextMenu />
+                    <ContextMenu Style="{StaticResource SkinContextMenu}" />
                 </Setter.Value>
             </Setter>
             <Setter Property="Template">
@@ -150,7 +207,7 @@
                             <RowDefinition Height="*" />
                             <RowDefinition Height="Auto" />
                         </Grid.RowDefinitions>
-                        <controls:SkinPreview x:Name="Preview" Margin="8" ToolTip="{Binding PreviewName}" Texture="{Binding PreviewTexture}" IsSlim="{Binding IsSlim}" />
+                        <controls:SkinPreview x:Name="Preview" Margin="8" Texture="{Binding PreviewTexture}" IsSlim="{Binding IsSlim}" />
                         <Border Grid.Row="1" Padding="6" BorderBrush="{DynamicResource SeparateSolidColorBrush}" BorderThickness="0,1,0,0">
                             <Grid>
                                 <Grid.ColumnDefinitions>
@@ -159,12 +216,12 @@
                                     <ColumnDefinition Width="Auto" />
                                 </Grid.ColumnDefinitions>
                                 <ComboBox Height="28" MinWidth="0" Margin="0,0,4,0" SelectedIndex="{Binding ModelIndex, Mode=TwoWay}" ToolTip="{DynamicResource SkinModel}">
-                                    <ComboBoxItem Content="{DynamicResource SkinClassic}" />
-                                    <ComboBoxItem Content="{DynamicResource SkinSlim}" />
+                                    <ComboBoxItem Content="Steve" />
+                                    <ComboBoxItem Content="Alex" />
                                 </ComboBox>
                                 <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
                                     <RadioButton x:Name="StaticMotion" GroupName="SkinMotion" Tag="0" IsChecked="True" Checked="OnMotionChanged" Style="{StaticResource SkinMotionButton}" ToolTip="{DynamicResource SkinMotionNone}" AutomationProperties.Name="{DynamicResource SkinMotionNone}">
-                                        <Path Data="M6,6 H18 V18 H6 Z" Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}" Width="18" Height="18" Stretch="Uniform" />
+                                        <Path Data="M7,4 H10 V20 H7 Z M14,4 H17 V20 H14 Z" Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}" Width="12" Height="16" Stretch="Uniform" />
                                     </RadioButton>
                                     <RadioButton x:Name="IdleMotion" GroupName="SkinMotion" Tag="1" IsChecked="False" Checked="OnMotionChanged" Style="{StaticResource SkinMotionButton}" ToolTip="{DynamicResource SkinMotionIdle}" AutomationProperties.Name="{DynamicResource SkinMotionIdle}">
                                         <Path Data="M12,2 A2,2 0 1 0 12,6 A2,2 0 1 0 12,2 M8,8 H16 V10 H14 V15 L16,22 H13 L12,16 L11,22 H8 L10,15 V10 H8 Z" Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}" Width="18" Height="18" Stretch="Uniform" />
@@ -222,14 +279,39 @@
                     </Grid>
 
                     <Grid Grid.Row="2" Visibility="{Binding IsLocalTab, Converter={StaticResource SkinVisibility}}">
-                        <ListBox ItemsSource="{Binding Skins}" SelectedItem="{Binding SelectedSkin, Mode=TwoWay}"
+                        <ListBox Margin="0,0,-10,0" Padding="0" ItemsSource="{Binding Skins}" SelectedItem="{Binding SelectedSkin, Mode=TwoWay}"
                             Background="Transparent" BorderThickness="0" ItemContainerStyle="{StaticResource SkinCard}"
                             ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Visible"
                             ScrollViewer.CanContentScroll="True" VirtualizingPanel.IsVirtualizing="True"
                             VirtualizingPanel.VirtualizationMode="Recycling" VirtualizingPanel.ScrollUnit="Pixel">
+                            <ListBox.Template>
+                                <ControlTemplate TargetType="ListBox">
+                                    <ScrollViewer CanContentScroll="{TemplateBinding ScrollViewer.CanContentScroll}"
+                                        HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Visible"
+                                        Focusable="False">
+                                        <ScrollViewer.Template>
+                                            <ControlTemplate TargetType="ScrollViewer">
+                                                <Grid>
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="*" />
+                                                        <ColumnDefinition Width="10" />
+                                                    </Grid.ColumnDefinitions>
+                                                    <ScrollContentPresenter x:Name="PART_ScrollContentPresenter"
+                                                        CanContentScroll="{TemplateBinding CanContentScroll}" />
+                                                    <ScrollBar x:Name="PART_VerticalScrollBar" Grid.Column="1" Orientation="Vertical"
+                                                        Maximum="{TemplateBinding ScrollableHeight}" ViewportSize="{TemplateBinding ViewportHeight}"
+                                                        Value="{Binding VerticalOffset, RelativeSource={RelativeSource TemplatedParent}, Mode=OneWay}"
+                                                        Visibility="{TemplateBinding ComputedVerticalScrollBarVisibility}" />
+                                                </Grid>
+                                            </ControlTemplate>
+                                        </ScrollViewer.Template>
+                                        <ItemsPresenter />
+                                    </ScrollViewer>
+                                </ControlTemplate>
+                            </ListBox.Template>
                             <ListBox.ItemsPanel>
                                 <ItemsPanelTemplate>
-                                    <virtualization:VirtualizingWrapPanel Orientation="Horizontal" SpacingMode="None" StretchItems="False" />
+                                    <virtualization:VirtualizingWrapPanel Orientation="Horizontal" SpacingMode="BetweenItemsOnly" IsGridLayoutEnabled="True" StretchItems="False" />
                                 </ItemsPanelTemplate>
                             </ListBox.ItemsPanel>
                             <ListBox.ItemTemplate>
