@@ -9,6 +9,56 @@
         <BooleanToVisibilityConverter x:Key="SkinVisibility" />
         <converters:SkinCardSizeConverter x:Key="SkinCardSizeConverter" />
         
+        <Style x:Key="SkinMotionButton" TargetType="RadioButton">
+            <Setter Property="Width" Value="32" />
+            <Setter Property="Height" Value="32" />
+            <Setter Property="Margin" Value="2,0" />
+            <Setter Property="Foreground" Value="{DynamicResource SecondaryForegroundSolidColorBrush}" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RadioButton">
+                        <Border Background="{TemplateBinding Background}" CornerRadius="5">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter Property="Background" Value="{DynamicResource PrimarySolidColorBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter Property="Foreground" Value="{DynamicResource ActivitySolidColorBrush}" />
+                                <Setter Property="Background" Value="{DynamicResource PrimarySolidColorBrush}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="SkinLayerButton" TargetType="CheckBox">
+            <Setter Property="Width" Value="32" />
+            <Setter Property="Height" Value="32" />
+            <Setter Property="Margin" Value="2,0" />
+            <Setter Property="Foreground" Value="{DynamicResource SecondaryForegroundSolidColorBrush}" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="CheckBox">
+                        <Border Background="{TemplateBinding Background}" CornerRadius="5">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter Property="Background" Value="{DynamicResource PrimarySolidColorBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter Property="Foreground" Value="{DynamicResource ActivitySolidColorBrush}" />
+                                <Setter Property="Background" Value="{DynamicResource PrimarySolidColorBrush}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
         <Style x:Key="SkinCard" TargetType="ListBoxItem">
             <Setter Property="Padding" Value="8" />
             <Setter Property="VerticalAlignment" Value="Top" />
@@ -121,20 +171,26 @@
                                     Style="{StaticResource TransparentAdvancedButton}" />
                             </Grid>
                         </Border>
-                        <Grid Grid.Row="3" Margin="8,0,8,8">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="Auto" />
-                            </Grid.ColumnDefinitions>
-                            <ComboBox x:Name="MotionSelector" Height="32" SelectedIndex="0" SelectionChanged="OnMotionChanged">
-                                <ComboBoxItem Content="{DynamicResource SkinMotionNone}" />
-                                <ComboBoxItem Content="{DynamicResource SkinMotionIdle}" />
-                                <ComboBoxItem Content="{DynamicResource SkinWalk}" />
-                                <ComboBoxItem Content="{DynamicResource SkinMotionRun}" />
-                            </ComboBox>
-                            <CheckBox Grid.Column="1" Margin="8,0,0,0" VerticalAlignment="Center" IsChecked="True"
-                                Checked="OnLayerChanged" Unchecked="OnLayerChanged" Content="{DynamicResource SkinOuterLayer}" />
-                        </Grid>
+                        <StackPanel Grid.Row="3" Margin="8,0,8,8" Orientation="Horizontal" HorizontalAlignment="Center">
+                            <RadioButton x:Name="StaticMotion" GroupName="SkinMotion" Tag="0" IsChecked="True" Checked="OnMotionChanged" Style="{StaticResource SkinMotionButton}" ToolTip="{DynamicResource SkinMotionNone}" AutomationProperties.Name="{DynamicResource SkinMotionNone}">
+                                <Path Data="M6,6 H18 V18 H6 Z" Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}" Width="18" Height="18" Stretch="Uniform" />
+                            </RadioButton>
+                            <RadioButton x:Name="IdleMotion" GroupName="SkinMotion" Tag="1" IsChecked="False" Checked="OnMotionChanged" Style="{StaticResource SkinMotionButton}" ToolTip="{DynamicResource SkinMotionIdle}" AutomationProperties.Name="{DynamicResource SkinMotionIdle}">
+                                <Path Data="M12,2 A2,2 0 1 0 12,6 A2,2 0 1 0 12,2 M8,8 H16 V10 H14 V15 L16,22 H13 L12,16 L11,22 H8 L10,15 V10 H8 Z" Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}" Width="18" Height="18" Stretch="Uniform" />
+                            </RadioButton>
+                            <RadioButton x:Name="WalkMotion" GroupName="SkinMotion" Tag="2" IsChecked="False" Checked="OnMotionChanged" Style="{StaticResource SkinMotionButton}" ToolTip="{DynamicResource SkinWalk}" AutomationProperties.Name="{DynamicResource SkinWalk}">
+                                <Path Data="M13,2 A2,2 0 1 0 13,6 A2,2 0 1 0 13,2 M10,7 L14,8 L17,12 L20,12 V14 H16 L13,11 L12,15 L16,21 L14,22 L10,16 L8,22 H5 L9,13 L9,10 L5,13 L3,11 Z" Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}" Width="18" Height="18" Stretch="Uniform" />
+                            </RadioButton>
+                            <RadioButton x:Name="RunMotion" GroupName="SkinMotion" Tag="3" IsChecked="False" Checked="OnMotionChanged" Style="{StaticResource SkinMotionButton}" ToolTip="{DynamicResource SkinMotionRun}" AutomationProperties.Name="{DynamicResource SkinMotionRun}">
+                                <Path Data="M16,2 A2,2 0 1 0 16,6 A2,2 0 1 0 16,2 M12,7 L16,8 L19,11 L22,10 L23,12 L18,14 L15,11 L12,15 L17,17 L17,22 H14 V19 L9,17 L5,21 L1,21 V18 H4 L9,12 L6,10 L3,12 L2,10 L6,7 L10,9 Z" Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}" Width="18" Height="18" Stretch="Uniform" />
+                            </RadioButton>
+                            <Border Width="1" Margin="6,4" Background="{DynamicResource SeparateSolidColorBrush}" />
+                            <CheckBox x:Name="OuterLayerToggle" IsChecked="True" Checked="OnLayerChanged" Unchecked="OnLayerChanged"
+                                Style="{StaticResource SkinLayerButton}" ToolTip="{DynamicResource SkinOuterLayer}" AutomationProperties.Name="{DynamicResource SkinOuterLayer}">
+                                <Path Data="M12,2 L22,8 L12,14 L2,8 Z M2,12 L12,18 L22,12 M2,16 L12,22 L22,16"
+                                    Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=CheckBox}}" StrokeThickness="1.8" StrokeLineJoin="Round" Width="19" Height="19" Stretch="Uniform" />
+                            </CheckBox>
+                        </StackPanel>
                     </Grid>
                 </Border>
 

@@ -6,7 +6,7 @@ using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Media.Media3D;
-using System.Windows.Media.Animation;
+using System.Diagnostics;
 
 namespace Lexplosion.UI.WPF.Controls;
 
@@ -28,6 +28,12 @@ public sealed class SkinPreview : Grid
     private readonly AxisAngleRotation3D _pitch = new(new Vector3D(1, 0, 0), 8);
     private readonly OrthographicCamera _camera = new(new Point3D(0, 0, 64), new Vector3D(0, 0, -1), new Vector3D(0, 1, 0), 40);
     private readonly AxisAngleRotation3D[] _limbs = new AxisAngleRotation3D[4];
+    private readonly Stopwatch _motionClock = new();
+    private readonly TranslateTransform3D _bounce = new();
+    private readonly AxisAngleRotation3D[] _armRoll = new AxisAngleRotation3D[2];
+    private AxisAngleRotation3D? _headPitch;
+    private AxisAngleRotation3D? _headYaw;
+    private bool _rendering;
     private int _motion;
     private bool _showOuterLayer = true;
     private Point _lastPoint;
@@ -51,6 +57,7 @@ public sealed class SkinPreview : Grid
         ClipToBounds = true;
         Cursor = Cursors.Hand;
         var rotation = new Transform3DGroup();
+        rotation.Children.Add(_bounce);
         rotation.Children.Add(new RotateTransform3D(_yaw));
         rotation.Children.Add(new RotateTransform3D(_pitch));
         _body.Transform = rotation;
@@ -159,10 +166,7 @@ public sealed class SkinPreview : Grid
 
     private void Rebuild()
     {
-        foreach (var limb in _limbs)
-        {
-            limb?.BeginAnimation(AxisAngleRotation3D.AngleProperty, null);
-        }
+        StopMotion();
 
         _body.Children.Clear();
         _pixelMeshes.Clear();
@@ -171,12 +175,15 @@ public sealed class SkinPreview : Grid
             return;
 
         int arm = IsSlim ? 3 : 4;
-        BuildPart(texture, 0, 0, 32, 0, 0, 12, 8, 8, 8, 0.5);
+        _headPitch = BuildPart(texture, 0, 0, 32, 0, 0, 12, 8, 8, 8, 0.5);
+        _headYaw = AddJointRotation((Model3DGroup)_body.Children[0], new Vector3D(0, 1, 0), new Point3D(0, 8, 0));
         BuildPart(texture, 16, 16, 16, 32, 0, 2, 8, 12, 4, 0.25);
         _limbs[0] = BuildPart(texture, 40, 16, 40, 32, -4 - arm / 2d, 2, arm, 12, 4, 0.25);
         _limbs[1] = BuildPart(texture, 32, 48, 48, 48, 4 + arm / 2d, 2, arm, 12, 4, 0.25);
         _limbs[2] = BuildPart(texture, 0, 16, 0, 32, -2, -10, 4, 12, 4, 0.25);
         _limbs[3] = BuildPart(texture, 16, 48, 0, 48, 2, -10, 4, 12, 4, 0.25);
+        _armRoll[0] = AddJointRotation((Model3DGroup)_body.Children[2], new Vector3D(0, 0, 1), new Point3D(-4 - arm / 2d, 8, 0));
+        _armRoll[1] = AddJointRotation((Model3DGroup)_body.Children[3], new Vector3D(0, 0, 1), new Point3D(4 + arm / 2d, 8, 0));
         ApplyMotion();
     }
 
@@ -200,45 +207,85 @@ public sealed class SkinPreview : Grid
 
     private void StopMotion()
     {
+        if (_rendering)
+        {
+            CompositionTarget.Rendering -= OnRendering;
+            _rendering = false;
+        }
+
+        _motionClock.Reset();
         foreach (var rotation in _limbs)
         {
-            if (rotation == null)
-                continue;
-
-            rotation.BeginAnimation(AxisAngleRotation3D.AngleProperty, null);
-            rotation.Angle = 0;
+            if (rotation != null)
+                rotation.Angle = 0;
         }
+
+        foreach (var rotation in _armRoll)
+        {
+            if (rotation != null)
+                rotation.Angle = 0;
+        }
+
+        if (_headPitch != null)
+            _headPitch.Angle = 0;
+
+        if (_headYaw != null)
+            _headYaw.Angle = 0;
+
+        _bounce.OffsetY = 0;
     }
 
     private void ApplyMotion()
     {
         StopMotion();
-        if (!IsLoaded || !IsVisible || _motion == 0)
+        if (!IsLoaded || !IsVisible || _motion <= 0)
             return;
 
-        double amplitude = _motion == 1 ? 4 : _motion == 2 ? 28 : 48;
-        double seconds = _motion == 1 ? 3 : _motion == 2 ? 1 : 0.55;
-        for (int i = 0; i < _limbs.Length; i++)
+        _motionClock.Start();
+        CompositionTarget.Rendering += OnRendering;
+        _rendering = true;
+    }
+
+    /// <summary>
+    /// Uses elapsed time rather than independently eased keyframes. All joints
+    /// share one continuous phase, including across complete stride cycles.
+    /// </summary>
+    private void OnRendering(object? sender, EventArgs e)
+    {
+        double time = _motionClock.Elapsed.TotalSeconds;
+        double phase = time * (_motion == 1 ? 2 : _motion == 2 ? 6 : 10);
+        double swing = Math.Sin(phase);
+        double sway = Math.Cos(phase);
+
+        if (_motion == 1)
         {
-            if (_motion == 1 && i >= 2)
-                continue;
-
-            var rotation = _limbs[i];
-            if (rotation == null)
-                continue;
-
-            double angle = i == 0 || i == 3 ? amplitude : -amplitude;
-            var animation = new DoubleAnimationUsingKeyFrames
-            {
-                Duration = new Duration(TimeSpan.FromSeconds(seconds)),
-                RepeatBehavior = RepeatBehavior.Forever
-            };
-            animation.KeyFrames.Add(new LinearDoubleKeyFrame(0, KeyTime.FromPercent(0)));
-            animation.KeyFrames.Add(new SplineDoubleKeyFrame(angle, KeyTime.FromPercent(0.25), new KeySpline(0.3, 0, 0.7, 1)));
-            animation.KeyFrames.Add(new SplineDoubleKeyFrame(-angle, KeyTime.FromPercent(0.75), new KeySpline(0.3, 0, 0.7, 1)));
-            animation.KeyFrames.Add(new SplineDoubleKeyFrame(0, KeyTime.FromPercent(1), new KeySpline(0.3, 0, 0.7, 1)));
-            rotation.BeginAnimation(AxisAngleRotation3D.AngleProperty, animation);
+            _armRoll[0].Angle = -4 - sway * 1.5;
+            _armRoll[1].Angle = 4 - sway * 1.5;
+            return;
         }
+
+        bool running = _motion == 3;
+        double leg = swing * (running ? 58 : 28);
+        double arm = swing * (running ? 65 : 26);
+        _limbs[0].Angle = -arm;
+        _limbs[1].Angle = arm;
+        _limbs[2].Angle = leg;
+        _limbs[3].Angle = -leg;
+        _armRoll[0].Angle = -5 - sway * 2;
+        _armRoll[1].Angle = 5 - sway * 2;
+        _headPitch!.Angle = running ? -3 : Math.Sin(phase / 5) * 3;
+        _headYaw!.Angle = running ? 0 : Math.Sin(phase / 4) * 6;
+        _bounce.OffsetY = (1 - Math.Cos(phase * 2)) * (running ? 0.65 : 0.12);
+    }
+
+    private static AxisAngleRotation3D AddJointRotation(Model3DGroup part, Vector3D axis, Point3D pivot)
+    {
+        var rotation = new AxisAngleRotation3D(axis, 0);
+        var transforms = new Transform3DGroup();
+        transforms.Children.Add(part.Transform);
+        transforms.Children.Add(new RotateTransform3D(rotation, pivot));
+        part.Transform = transforms;
+        return rotation;
     }
 
     private AxisAngleRotation3D BuildPart(BitmapSource texture, int u, int v, int layerU, int layerV, double x, double y, int width, int height, int depth, double inflation)
@@ -250,7 +297,7 @@ public sealed class SkinPreview : Grid
         var rotation = new AxisAngleRotation3D(new Vector3D(1, 0, 0), 0);
         var part = new Model3DGroup
         {
-            Transform = new RotateTransform3D(rotation, new Point3D(x, y + height / 2d, 0))
+            Transform = new RotateTransform3D(rotation, new Point3D(x, height == 8 ? y - height / 2d : y + height / 2d, 0))
         };
 
         foreach (var entry in _pixelMeshes)

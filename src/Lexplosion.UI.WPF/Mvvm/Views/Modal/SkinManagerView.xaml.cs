@@ -14,14 +14,14 @@ public partial class SkinManagerView : UserControl
 
     private void ResetPreview(object sender, RoutedEventArgs e)
     {
-        MotionSelector.SelectedIndex = 0;
+        StaticMotion.IsChecked = true;
         Preview.ResetView();
     }
 
-    private void OnMotionChanged(object sender, SelectionChangedEventArgs e)
+    private void OnMotionChanged(object sender, RoutedEventArgs e)
     {
-        if (sender is ComboBox selector)
-            Preview?.SetMotion(selector.SelectedIndex);
+        if (sender is RadioButton selector && int.TryParse(selector.Tag as string, out int motion))
+            Preview?.SetMotion(motion);
     }
 
     private void OnLayerChanged(object sender, RoutedEventArgs e)
