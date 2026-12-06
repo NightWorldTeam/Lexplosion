@@ -3,6 +3,8 @@ using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Windows.Media;
+using System.Windows.Controls;
+using System.Windows.Media.Media3D;
 using System.Windows.Media.Imaging;
 using Lexplosion.UI.WPF.Controls;
 using Lexplosion.UI.WPF.Core.Resources.Skin;
@@ -43,6 +45,26 @@ public sealed class LocalSkinStoreTests
         texture.CopyPixels(pixels, 64 * 4, 0);
         Assert.That(pixels[(8 * 64 + 8) * 4 + 3], Is.EqualTo(255));
         Assert.That(pixels[(8 * 64 + 40) * 4 + 3], Is.Zero);
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public void PreviewUsesSolidPixelGeometry(bool slim)
+    {
+        var preview = new SkinPreview { IsSlim = slim };
+        var viewport = (Viewport3D)preview.Children[0];
+        var scene = (Model3DGroup)((ModelVisual3D)viewport.Children[0]).Content;
+        var body = scene.Children.OfType<Model3DGroup>().Single();
+
+        Assert.That(viewport.Camera, Is.TypeOf<OrthographicCamera>());
+        Assert.That(body.Children.Count, Is.GreaterThan(0));
+        foreach (GeometryModel3D model in body.Children)
+        {
+            Assert.That(((DiffuseMaterial)model.Material).Brush, Is.TypeOf<SolidColorBrush>());
+            var mesh = (MeshGeometry3D)model.Geometry;
+            Assert.That(mesh.Positions.Count % 4, Is.Zero);
+            Assert.That(mesh.TriangleIndices.Count, Is.EqualTo(mesh.Positions.Count / 4 * 6));
+        }
     }
 
     [Test]

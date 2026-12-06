@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -21,9 +22,10 @@ public sealed class SkinPreview : Grid
         nameof(IsSlim), typeof(bool), typeof(SkinPreview), new PropertyMetadata(false, OnSkinChanged));
 
     private readonly Model3DGroup _body = new();
+    private readonly Dictionary<Color, MeshGeometry3D> _pixelMeshes = new();
     private readonly AxisAngleRotation3D _yaw = new(new Vector3D(0, 1, 0), -25);
     private readonly AxisAngleRotation3D _pitch = new(new Vector3D(1, 0, 0), 8);
-    private readonly PerspectiveCamera _camera = new(new Point3D(0, 0, 64), new Vector3D(0, 0, -1), new Vector3D(0, 1, 0), 38);
+    private readonly OrthographicCamera _camera = new(new Point3D(0, 0, 64), new Vector3D(0, 0, -1), new Vector3D(0, 1, 0), 40);
     private Point _lastPoint;
     private double _zoom = 1;
 
@@ -70,9 +72,7 @@ public sealed class SkinPreview : Grid
 
         // Fit the model in both dimensions, regardless of the viewport aspect ratio.
         double aspect = ActualWidth / ActualHeight;
-        double halfWidth = Math.Max(11, 18 * aspect);
-        double distance = (halfWidth / Math.Tan(_camera.FieldOfView * Math.PI / 360) + 5) / _zoom;
-        _camera.Position = new Point3D(0, 0, distance);
+        _camera.Width = Math.Max(23, 39 * aspect) / _zoom;
     }
 
     public void ResetView()
@@ -86,7 +86,7 @@ public sealed class SkinPreview : Grid
     protected override void OnMouseWheel(MouseWheelEventArgs e)
     {
         base.OnMouseWheel(e);
-        _zoom = Math.Max(0.65, Math.Min(2.5, _zoom * Math.Pow(1.12, e.Delta / 120d)));
+        _zoom = Math.Max(0.65, Math.Min(1.8, _zoom * Math.Pow(1.12, e.Delta / 120d)));
         UpdateCamera();
         e.Handled = true;
     }
@@ -126,6 +126,7 @@ public sealed class SkinPreview : Grid
     private void Rebuild()
     {
         _body.Children.Clear();
+        _pixelMeshes.Clear();
         var texture = Texture ?? SkinTexture.GetDefault(IsSlim);
         if (texture.PixelWidth != 64 || texture.PixelHeight != 64)
             return;
@@ -144,6 +145,18 @@ public sealed class SkinPreview : Grid
         AddPart(texture, 48, 48, 4 + arm / 2d, 2, arm, 12, 4, 0.25);
         AddPart(texture, 0, 32, -2, -10, 4, 12, 4, 0.25);
         AddPart(texture, 0, 48, 2, -10, 4, 12, 4, 0.25);
+
+        foreach (var entry in _pixelMeshes)
+        {
+            entry.Value.Freeze();
+            var material = new DiffuseMaterial(new SolidColorBrush(entry.Key));
+            material.Freeze();
+            var model = new GeometryModel3D(entry.Value, material);
+            model.Freeze();
+            _body.Children.Add(model);
+        }
+
+        _pixelMeshes.Clear();
     }
 
     /// <summary>
@@ -156,60 +169,51 @@ public sealed class SkinPreview : Grid
         double b = y - height / 2d - inflation, t = y + height / 2d + inflation;
         double back = -depth / 2d - inflation, front = depth / 2d + inflation;
 
-        AddFace(texture, u + depth, v + depth, width, height, new(l,t,front), new(l,b,front), new(r,b,front), new(r,t,front), inflation);
-        AddFace(texture, u + depth * 2 + width, v + depth, width, height, new(r,t,back), new(r,b,back), new(l,b,back), new(l,t,back), inflation);
-        AddFace(texture, u, v + depth, depth, height, new(l,t,back), new(l,b,back), new(l,b,front), new(l,t,front), inflation);
-        AddFace(texture, u + depth + width, v + depth, depth, height, new(r,t,front), new(r,b,front), new(r,b,back), new(r,t,back), inflation);
-        AddFace(texture, u + depth, v, width, depth, new(l,t,back), new(l,t,front), new(r,t,front), new(r,t,back), inflation);
-        AddFace(texture, u + depth + width, v, width, depth, new(l,b,front), new(l,b,back), new(r,b,back), new(r,b,front), inflation);
+        AddFace(texture, u + depth, v + depth, width, height, new(l,t,front), new(l,b,front), new(r,t,front), inflation);
+        AddFace(texture, u + depth * 2 + width, v + depth, width, height, new(r,t,back), new(r,b,back), new(l,t,back), inflation);
+        AddFace(texture, u, v + depth, depth, height, new(l,t,back), new(l,b,back), new(l,t,front), inflation);
+        AddFace(texture, u + depth + width, v + depth, depth, height, new(r,t,front), new(r,b,front), new(r,t,back), inflation);
+        AddFace(texture, u + depth, v, width, depth, new(l,t,back), new(l,t,front), new(r,t,back), inflation);
+        AddFace(texture, u + depth + width, v, width, depth, new(l,b,front), new(l,b,back), new(r,b,front), inflation);
     }
 
-    private void AddFace(BitmapSource texture, int u, int v, int width, int height, Point3D a, Point3D b, Point3D c, Point3D d, double inflation)
+    private void AddFace(BitmapSource texture, int u, int v, int width, int height, Point3D a, Point3D b, Point3D d, double inflation)
     {
         var crop = SkinTexture.Crop(texture, u, v, width, height);
         var pixels = new byte[width * height * 4];
         crop.CopyPixels(pixels, width * 4, 0);
-        if (inflation > 0)
+        // Each opaque texel becomes a flat quad. No texture filtering or transparent
+        // depth sorting is involved, and equal colors share a single mesh.
+        Vector3D horizontal = (d - a) / width;
+        Vector3D vertical = (b - a) / height;
+        for (int row = 0; row < height; row++)
         {
-            bool visible = false;
-            for (int i = 3; i < pixels.Length; i += 4)
+            for (int column = 0; column < width; column++)
             {
-                visible |= pixels[i] != 0;
+                int index = (row * width + column) * 4;
+                if (inflation > 0 && pixels[index + 3] < 128)
+                    continue;
+
+                var color = Color.FromRgb(pixels[index + 2], pixels[index + 1], pixels[index]);
+                if (!_pixelMeshes.TryGetValue(color, out var mesh))
+                {
+                    mesh = new MeshGeometry3D();
+                    _pixelMeshes.Add(color, mesh);
+                }
+
+                Point3D topLeft = a + horizontal * column + vertical * row;
+                int first = mesh.Positions.Count;
+                mesh.Positions.Add(topLeft);
+                mesh.Positions.Add(topLeft + vertical);
+                mesh.Positions.Add(topLeft + vertical + horizontal);
+                mesh.Positions.Add(topLeft + horizontal);
+                mesh.TriangleIndices.Add(first);
+                mesh.TriangleIndices.Add(first + 1);
+                mesh.TriangleIndices.Add(first + 2);
+                mesh.TriangleIndices.Add(first);
+                mesh.TriangleIndices.Add(first + 2);
+                mesh.TriangleIndices.Add(first + 3);
             }
-
-            if (!visible)
-                return;
         }
-
-        // Expand the tiny texture before uploading it to WPF's filtered 3D sampler.
-        const int Scale = 8;
-        int stride = width * Scale * 4;
-        var expanded = new byte[stride * height * Scale];
-        for (int row = 0; row < height * Scale; row++)
-        {
-            for (int column = 0; column < width * Scale; column++)
-            {
-                int source = (row / Scale * width + column / Scale) * 4;
-                int target = row * stride + column * 4;
-                Buffer.BlockCopy(pixels, source, expanded, target, 4);
-                if (inflation == 0)
-                    expanded[target + 3] = 255;
-            }
-        }
-
-        var image = BitmapSource.Create(width * Scale, height * Scale, 96, 96, PixelFormats.Bgra32, null, expanded, stride);
-        image.Freeze();
-        var mesh = new MeshGeometry3D
-        {
-            Positions = new Point3DCollection { a, b, c, d },
-            TriangleIndices = new Int32Collection { 0, 1, 2, 0, 2, 3 },
-            TextureCoordinates = new PointCollection { new(0, 0), new(0, 1), new(1, 1), new(1, 0) }
-        };
-        mesh.Freeze();
-        var material = new DiffuseMaterial(new ImageBrush(image));
-        material.Freeze();
-        var model = new GeometryModel3D(mesh, material);
-        model.Freeze();
-        _body.Children.Add(model);
     }
 }

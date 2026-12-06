@@ -7,9 +7,9 @@
     <UserControl.Resources>
         <BooleanToVisibilityConverter x:Key="SkinVisibility" />
         <Style x:Key="SkinCard" TargetType="ListBoxItem">
-            <Setter Property="Padding" Value="6" />
+            <Setter Property="Padding" Value="8" />
             <Setter Property="Margin" Value="0,0,8,8" />
-            <Setter Property="Width" Value="126" />
+            <Setter Property="Width" Value="112" />
             <Setter Property="HorizontalContentAlignment" Value="Stretch" />
             <Setter Property="Template">
                 <Setter.Value>
@@ -47,14 +47,32 @@
                 <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
 
-            <Border Padding="16,12" BorderBrush="{DynamicResource SeparateSolidColorBrush}" BorderThickness="0,0,0,1">
-                <DockPanel>
-                    <controls:AdvancedButton DockPanel.Dock="Right" Padding="8"
-                        Command="{Binding CloseCommand}" IconData="{DynamicResource PDClose}"
-                        IsCancel="True" Style="{StaticResource TransparentAdvancedButton}" />
+            <Border Padding="16,8" BorderBrush="{DynamicResource SeparateSolidColorBrush}" BorderThickness="0,0,0,1">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="220" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
                     <TextBlock FontSize="18" FontWeight="Medium" VerticalAlignment="Center"
                         Foreground="{DynamicResource PrimaryForegroundSolidColorBrush}" Text="{DynamicResource SkinManagerTitle}" />
-                </DockPanel>
+                    <ComboBox Grid.Column="1" Height="34" Margin="0,0,12,0"
+                        ItemsSource="{Binding Accounts}" SelectedItem="{Binding SelectedAccount, Mode=TwoWay}"
+                        ToolTip="{DynamicResource SkinAccount}" AutomationProperties.Name="{DynamicResource SkinAccount}">
+                        <ComboBox.ItemTemplate>
+                            <DataTemplate>
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="{Binding Login}" />
+                                    <TextBlock Margin="8,0,0,0" Text="{Binding AccountType}"
+                                        Foreground="{DynamicResource SecondaryForegroundSolidColorBrush}" />
+                                </StackPanel>
+                            </DataTemplate>
+                        </ComboBox.ItemTemplate>
+                    </ComboBox>
+                    <controls:AdvancedButton Grid.Column="2" Padding="8"
+                        Command="{Binding CloseCommand}" IconData="{DynamicResource PDClose}"
+                        IsCancel="True" Style="{StaticResource TransparentAdvancedButton}" />
+                </Grid>
             </Border>
 
             <Grid Grid.Row="1" Margin="12,10">
@@ -64,57 +82,40 @@
                     <ColumnDefinition Width="3*" />
                 </Grid.ColumnDefinitions>
 
-                <Grid>
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="*" />
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="Auto" />
-                    </Grid.RowDefinitions>
-                    <StackPanel>
-                        <TextBlock Margin="0,0,0,6" Text="{DynamicResource SkinAccount}"
+                <Border Background="{DynamicResource SecondarySolidColorBrush}" CornerRadius="8" ClipToBounds="True">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="*" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+                        <controls:SkinPreview x:Name="Preview" Margin="8" Texture="{Binding SelectedSkin.Texture}" IsSlim="{Binding IsSlim}" />
+                        <TextBlock Grid.Row="1" Margin="12,0,12,8" HorizontalAlignment="Center"
+                            Text="{Binding PreviewName}" TextTrimming="CharacterEllipsis"
                             Foreground="{DynamicResource SecondaryForegroundSolidColorBrush}" />
-                        <ComboBox Height="36" ItemsSource="{Binding Accounts}" SelectedItem="{Binding SelectedAccount, Mode=TwoWay}">
-                            <ComboBox.ItemTemplate>
-                                <DataTemplate>
-                                    <StackPanel Orientation="Horizontal">
-                                        <TextBlock Text="{Binding Login}" />
-                                        <TextBlock Margin="8,0,0,0" Text="{Binding AccountType}"
-                                            Foreground="{DynamicResource SecondaryForegroundSolidColorBrush}" />
-                                    </StackPanel>
-                                </DataTemplate>
-                            </ComboBox.ItemTemplate>
-                        </ComboBox>
-                    </StackPanel>
-
-                    <Border Grid.Row="1" Margin="0,10" Background="{DynamicResource SecondarySolidColorBrush}"
-                        BorderBrush="{DynamicResource SeparateSolidColorBrush}" BorderThickness="1" CornerRadius="6" ClipToBounds="True">
-                        <Grid>
-                            <controls:SkinPreview x:Name="Preview" Margin="4" Texture="{Binding SelectedSkin.Texture}" IsSlim="{Binding IsSlim}" />
-                            <Border HorizontalAlignment="Left" VerticalAlignment="Top" Margin="8" Padding="8,4"
-                                Background="{DynamicResource PrimarySolidColorBrush}" CornerRadius="4" MaxWidth="180" IsHitTestVisible="False">
-                                <TextBlock Text="{Binding PreviewName}" TextTrimming="CharacterEllipsis"
-                                    Foreground="{DynamicResource PrimaryForegroundSolidColorBrush}" />
-                            </Border>
-                            <Button HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="8" Command="{Binding ResetSkinCommand}"
-                                Content="{DynamicResource Default}" Padding="8,4" />
-                            <Button HorizontalAlignment="Right" VerticalAlignment="Top" Margin="8"
-                                Click="ResetPreview" Content="Reload" Style="{StaticResource x32IconButtonActivityColor}"
-                                ToolTip="{DynamicResource SkinResetView}" AutomationProperties.Name="{DynamicResource SkinResetView}" />
-                        </Grid>
-                    </Border>
-
-                    <DockPanel Grid.Row="2" LastChildFill="True">
-                        <TextBlock DockPanel.Dock="Left" Margin="0,0,8,0" VerticalAlignment="Center"
-                            Foreground="{DynamicResource SecondaryForegroundSolidColorBrush}" Text="{DynamicResource SkinModel}" />
-                        <ComboBox Height="32" SelectedIndex="{Binding ModelIndex, Mode=TwoWay}">
-                            <ComboBoxItem Content="Classic (Steve)" />
-                            <ComboBoxItem Content="Slim (Alex)" />
-                        </ComboBox>
-                    </DockPanel>
-                    <TextBlock Grid.Row="3" Margin="0,10,0,0" TextWrapping="Wrap" FontSize="11"
-                        Foreground="{DynamicResource SecondaryForegroundSolidColorBrush}" Text="{DynamicResource SkinPreviewOnly}" />
-                </Grid>
+                        <Border Grid.Row="2" Padding="8" BorderBrush="{DynamicResource SeparateSolidColorBrush}" BorderThickness="0,1,0,0">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <ComboBox Height="32" SelectedIndex="{Binding ModelIndex, Mode=TwoWay}" ToolTip="{DynamicResource SkinModel}">
+                                    <ComboBoxItem Content="Classic (Steve)" />
+                                    <ComboBoxItem Content="Slim (Alex)" />
+                                </ComboBox>
+                                <controls:AdvancedButton Grid.Column="1" Margin="6,0,0,0" Padding="6"
+                                    Command="{Binding ResetSkinCommand}" IconData="{DynamicResource PDProfile}"
+                                    ToolTip="{DynamicResource Default}" AutomationProperties.Name="{DynamicResource Default}"
+                                    Style="{StaticResource TransparentAdvancedButton}" />
+                                <controls:AdvancedButton Grid.Column="2" Margin="4,0,0,0" Padding="6"
+                                    Click="ResetPreview" IconData="{DynamicResource PDReload}"
+                                    ToolTip="{DynamicResource SkinResetView}" AutomationProperties.Name="{DynamicResource SkinResetView}"
+                                    Style="{StaticResource TransparentAdvancedButton}" />
+                            </Grid>
+                        </Border>
+                    </Grid>
+                </Border>
 
                 <Grid Grid.Column="2">
                     <Grid.RowDefinitions>
@@ -158,9 +159,7 @@
                             <ListBox.ItemTemplate>
                                 <DataTemplate>
                                     <StackPanel>
-                                        <Border Background="{DynamicResource PrimarySolidColorBrush}" CornerRadius="4" Padding="6">
-                                            <Image Source="{Binding Thumbnail}" Height="136" Stretch="Uniform" RenderOptions.BitmapScalingMode="NearestNeighbor" />
-                                        </Border>
+                                        <Image Source="{Binding Thumbnail}" Height="128" Stretch="Uniform" RenderOptions.BitmapScalingMode="NearestNeighbor" />
                                         <TextBlock Margin="0,8,0,0" Text="{Binding Name}" ToolTip="{Binding Name}" TextTrimming="CharacterEllipsis"
                                             Foreground="{DynamicResource PrimaryForegroundSolidColorBrush}" />
                                     </StackPanel>
@@ -197,7 +196,17 @@
                 </Grid>
             </Grid>
 
-            <TextBlock Grid.Row="2" Margin="16,0,16,12" TextWrapping="Wrap" Foreground="{DynamicResource SecondaryForegroundSolidColorBrush}" Text="{Binding Status}" />
+            <TextBlock Grid.Row="2" Margin="12,0,12,8" TextWrapping="Wrap" Foreground="{DynamicResource SecondaryForegroundSolidColorBrush}" Text="{Binding Status}">
+                <TextBlock.Style>
+                    <Style TargetType="TextBlock">
+                        <Style.Triggers>
+                            <Trigger Property="Text" Value="">
+                                <Setter Property="Visibility" Value="Collapsed" />
+                            </Trigger>
+                        </Style.Triggers>
+                    </Style>
+                </TextBlock.Style>
+            </TextBlock>
         </Grid>
     </Border>
 </UserControl>
