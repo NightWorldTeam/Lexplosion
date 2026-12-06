@@ -173,12 +173,12 @@ public sealed class LocalSkinStoreTests
     public void ThumbnailContainsRenderedModelAtCardResolution(bool slim)
     {
         var skin = new LocalSkin(slim ? "Alex" : "Steve", SkinTexture.GetDefault(slim), slim);
-        var thumbnail = (BitmapSource)skin.Thumbnail;
+        var thumbnail = skin.GetThumbnail(256, 384);
 
         Assert.That(thumbnail.PixelWidth, Is.EqualTo(256));
         Assert.That(thumbnail.PixelHeight, Is.EqualTo(384));
         Assert.That(thumbnail.IsFrozen, Is.True);
-        Assert.That(skin.Thumbnail, Is.SameAs(thumbnail));
+        Assert.That(skin.GetThumbnail(256, 384), Is.SameAs(thumbnail));
 
         int stride = thumbnail.PixelWidth * 4;
         var pixels = new byte[stride * thumbnail.PixelHeight];
@@ -187,6 +187,31 @@ public sealed class LocalSkinStoreTests
 
         Assert.That(opaquePixels, Is.GreaterThan(1000));
         Assert.That(pixels[3], Is.Zero);
+    }
+
+    [TestCase(160, 240, 1, 1, 160, 240)]
+    [TestCase(200, 240, 1.25, 1.25, 200, 300)]
+    [TestCase(320, 420, 2, 2, 560, 840)]
+    [TestCase(360, 480, 2.5, 2.5, 800, 1200)]
+    public void ThumbnailFitsPhysicalViewport(double width, double height, double scaleX, double scaleY, int expectedWidth, int expectedHeight)
+    {
+        var size = SkinThumbnail.CalculatePixelSize(width, height, scaleX, scaleY);
+
+        Assert.That(size.Width, Is.EqualTo(expectedWidth));
+        Assert.That(size.Height, Is.EqualTo(expectedHeight));
+    }
+
+    [Test]
+    public void ThumbnailCacheChangesWhenDeviceResolutionChanges()
+    {
+        var skin = new LocalSkin("Steve", SkinTexture.GetDefault(false), false);
+        var small = skin.GetThumbnail(128, 192);
+        var large = skin.GetThumbnail(560, 840);
+
+        Assert.That(large, Is.Not.SameAs(small));
+        Assert.That(large.PixelWidth, Is.EqualTo(560));
+        Assert.That(large.PixelHeight, Is.EqualTo(840));
+        Assert.That(skin.GetThumbnail(560, 840), Is.SameAs(large));
     }
 
     [Test]
@@ -200,7 +225,7 @@ public sealed class LocalSkinStoreTests
 
         Assert.That(File.Exists(skin.Path), Is.True);
         Assert.That(skin.Texture.IsFrozen, Is.True);
-        Assert.That(skin.Thumbnail.IsFrozen, Is.True);
+        Assert.That(skin.GetThumbnail(128, 192).IsFrozen, Is.True);
         Assert.That(store.LoadAll().Single().Name, Is.EqualTo("test"));
     }
 

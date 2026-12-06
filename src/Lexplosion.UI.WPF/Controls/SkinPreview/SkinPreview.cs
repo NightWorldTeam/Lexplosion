@@ -91,21 +91,21 @@ public sealed class SkinPreview : Grid
     }
 
     /// <summary>
-    /// Captures a high-resolution static thumbnail using the same geometry as the interactive preview.
-    /// Rendering above the usual card resolution preserves texel boundaries when the image is reduced.
+    /// Captures a static thumbnail directly at the requested physical pixel resolution.
     /// The temporary viewport is never attached to a window.
     /// </summary>
-    public static BitmapSource CreateThumbnail(BitmapSource texture, bool slim)
+    public static BitmapSource CreateThumbnail(BitmapSource texture, bool slim, int width, int height)
     {
-        const int Width = 256;
-        const int Height = 384;
+        if (width <= 0 || height <= 0 || width > 2048 || height > 2048)
+            throw new ArgumentOutOfRangeException(nameof(width), "Invalid thumbnail dimensions.");
+
         var preview = new SkinPreview { Texture = texture, IsSlim = slim };
-        var size = new Size(Width, Height);
+        var size = new Size(width, height);
         preview.Measure(size);
         preview.Arrange(new Rect(size));
         preview.UpdateLayout();
         preview.UpdateCamera();
-        var image = new RenderTargetBitmap(Width, Height, 96, 96, PixelFormats.Pbgra32);
+        var image = new RenderTargetBitmap(width, height, 96, 96, PixelFormats.Pbgra32);
         image.Render(preview);
         image.Freeze();
         return image;
