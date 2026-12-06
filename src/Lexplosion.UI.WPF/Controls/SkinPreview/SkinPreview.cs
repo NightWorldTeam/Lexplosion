@@ -74,9 +74,29 @@ public sealed class SkinPreview : Grid
         };
         IsVisibleChanged += (sender, args) =>
         {
-            if (!IsVisible)
-                SetWalking(false);
+            if (IsVisible)
+                ApplyMotion();
+            else
+                StopMotion();
         };
+    }
+
+    /// <summary>
+    /// Captures a static thumbnail using the same geometry as the interactive preview.
+    /// The temporary viewport is never attached to a window.
+    /// </summary>
+    public static BitmapSource CreateThumbnail(BitmapSource texture, bool slim)
+    {
+        var preview = new SkinPreview { Texture = texture, IsSlim = slim };
+        var size = new Size(96, 144);
+        preview.Measure(size);
+        preview.Arrange(new Rect(size));
+        preview.UpdateLayout();
+        preview.UpdateCamera();
+        var image = new RenderTargetBitmap(96, 144, 96, 96, PixelFormats.Pbgra32);
+        image.Render(preview);
+        image.Freeze();
+        return image;
     }
 
     private void UpdateCamera()

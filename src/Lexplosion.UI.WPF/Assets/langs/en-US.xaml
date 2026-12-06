@@ -1243,4 +1243,9 @@
     <s:String x:Key="SkinMotionIdle">Idle</s:String>
     <s:String x:Key="SkinMotionRun">Running</s:String>
     <s:String x:Key="SkinOuterLayer">Outer layer</s:String>
+    <s:String x:Key="SkinRename">Rename</s:String>
+    <s:String x:Key="SkinExport">Export PNG</s:String>
+    <s:String x:Key="SkinDelete">Delete</s:String>
+    <s:String x:Key="SkinDeleteConfirm">Delete skin “{0}” from the wardrobe?</s:String>
+    <s:String x:Key="SkinFileOperationFailed">Could not complete the skin file operation.</s:String>
 </ResourceDictionary>

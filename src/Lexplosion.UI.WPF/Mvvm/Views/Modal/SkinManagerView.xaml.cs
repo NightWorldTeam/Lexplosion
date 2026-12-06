@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
+using Lexplosion.UI.WPF.Core.Resources.Skin;
 using Lexplosion.UI.WPF.Mvvm.ViewModels.Modal;
 
 namespace Lexplosion.UI.WPF.Mvvm.Views.Modal;
@@ -27,6 +28,55 @@ public partial class SkinManagerView : UserControl
     {
         if (sender is CheckBox toggle)
             Preview?.SetOuterLayerVisible(toggle.IsChecked == true);
+    }
+
+    private void OnRenameSkin(object sender, RoutedEventArgs e)
+    {
+        if (DataContext is not SkinManagerViewModel model || sender is not MenuItem item || item.DataContext is not LocalSkin skin || !skin.CanModify)
+            return;
+
+        var input = new TextBox { Text = skin.Name, Margin = new Thickness(12), MinWidth = 240 };
+        var accept = new Button { Content = TryFindResource("SkinRename"), IsDefault = true, Margin = new Thickness(12, 0, 12, 12), MinHeight = 30 };
+        var panel = new StackPanel();
+        panel.Children.Add(input);
+        panel.Children.Add(accept);
+        var dialog = new Window
+        {
+            Title = TryFindResource("SkinRename") as string,
+            Owner = Window.GetWindow(this),
+            WindowStartupLocation = WindowStartupLocation.CenterOwner,
+            SizeToContent = SizeToContent.WidthAndHeight,
+            ResizeMode = ResizeMode.NoResize,
+            ShowInTaskbar = false,
+            Content = panel
+        };
+        dialog.SetResourceReference(Window.BackgroundProperty, "PrimarySolidColorBrush");
+        dialog.SetResourceReference(Window.ForegroundProperty, "PrimaryForegroundSolidColorBrush");
+        accept.Click += (s, args) => dialog.DialogResult = true;
+        dialog.Loaded += (s, args) =>
+        {
+            input.Focus();
+            input.SelectAll();
+        };
+
+        if (dialog.ShowDialog() == true)
+            model.RenameSkin(skin, input.Text);
+    }
+
+    private void OnDeleteSkin(object sender, RoutedEventArgs e)
+    {
+        if (DataContext is not SkinManagerViewModel model || sender is not MenuItem item || item.DataContext is not LocalSkin skin || !skin.CanModify)
+            return;
+
+        string message = string.Format((string)FindResource("SkinDeleteConfirm"), skin.Name);
+        if (MessageBox.Show(Window.GetWindow(this), message, (string)FindResource("SkinDelete"), MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) == MessageBoxResult.Yes)
+            model.DeleteSkin(skin);
+    }
+
+    private void OnExportSkin(object sender, RoutedEventArgs e)
+    {
+        if (DataContext is SkinManagerViewModel model && sender is MenuItem item && item.DataContext is LocalSkin skin)
+            model.ExportSkin(skin);
     }
 
     private void OnDragOver(object sender, DragEventArgs e)

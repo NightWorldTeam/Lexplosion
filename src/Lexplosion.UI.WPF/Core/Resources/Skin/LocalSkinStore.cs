@@ -64,6 +64,47 @@ public sealed class LocalSkinStore(string directory)
         }
     }
 
+    /// <summary>
+    /// Renames an imported skin without overwriting another file.
+    /// </summary>
+    public LocalSkin Rename(LocalSkin skin, string name)
+    {
+        EnsureLocal(skin);
+        name = name.Trim();
+        if (string.IsNullOrWhiteSpace(name) || name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 ||
+            name.EndsWith(".", StringComparison.Ordinal) || name == "." || name == "..")
+            throw new InvalidDataException("Invalid skin name.");
+
+        string destination = Path.Combine(DirectoryPath, name + ".png");
+        if (string.Equals(skin.Path, destination, StringComparison.OrdinalIgnoreCase))
+            return skin;
+
+        File.Move(skin.Path, destination);
+        return new LocalSkin(destination, skin.Texture);
+    }
+
+    public void Delete(LocalSkin skin)
+    {
+        EnsureLocal(skin);
+        File.Delete(skin.Path);
+    }
+
+    public void Export(LocalSkin skin, string destination)
+    {
+        using var stream = new FileStream(destination, FileMode.Create, FileAccess.Write);
+        var encoder = new PngBitmapEncoder();
+        encoder.Frames.Add(BitmapFrame.Create(skin.Texture));
+        encoder.Save(stream);
+    }
+
+    private void EnsureLocal(LocalSkin skin)
+    {
+        if (skin.BuiltInSlim.HasValue ||
+            !string.Equals(Path.GetDirectoryName(Path.GetFullPath(skin.Path)), Path.GetFullPath(DirectoryPath).TrimEnd(Path.DirectorySeparatorChar), StringComparison.OrdinalIgnoreCase) ||
+            !string.Equals(Path.GetExtension(skin.Path), ".png", StringComparison.OrdinalIgnoreCase))
+            throw new InvalidDataException("Only imported skins can be modified.");
+    }
+
     public static bool IsFileError(Exception exception)
     {
         return exception is IOException || exception is InvalidDataException || exception is UnauthorizedAccessException ||
@@ -78,5 +119,8 @@ public sealed class LocalSkin(string path, BitmapSource texture, bool? builtInSl
     public string Name { get; } = System.IO.Path.GetFileNameWithoutExtension(path);
     public bool? BuiltInSlim { get; } = builtInSlim;
     public BitmapSource Texture { get; } = texture;
-    public ImageSource Thumbnail { get; } = SkinTexture.CreateThumbnail(texture, builtInSlim == true);
+    public bool CanModify => !BuiltInSlim.HasValue;
+
+    private ImageSource? _thumbnail;
+    public ImageSource Thumbnail => _thumbnail ??= SkinPreview.CreateThumbnail(Texture, BuiltInSlim == true);
 }

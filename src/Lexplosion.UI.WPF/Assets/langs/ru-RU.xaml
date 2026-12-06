@@ -1243,4 +1243,9 @@
     <s:String x:Key="SkinMotionIdle">Ожидание</s:String>
     <s:String x:Key="SkinMotionRun">Бег</s:String>
     <s:String x:Key="SkinOuterLayer">Внешний слой</s:String>
+    <s:String x:Key="SkinRename">Переименовать</s:String>
+    <s:String x:Key="SkinExport">Экспорт PNG</s:String>
+    <s:String x:Key="SkinDelete">Удалить</s:String>
+    <s:String x:Key="SkinDeleteConfirm">Удалить скин «{0}» из гардероба?</s:String>
+    <s:String x:Key="SkinFileOperationFailed">Не удалось выполнить операцию со скином.</s:String>
 </ResourceDictionary>

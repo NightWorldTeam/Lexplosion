@@ -246,6 +246,69 @@ public sealed class SkinManagerViewModel : ModalViewModelBase
         }
     }
 
+    public void RenameSkin(LocalSkin skin, string name)
+    {
+        try
+        {
+            int index = _skins.IndexOf(skin);
+            if (index < 0)
+                return;
+
+            bool selected = ReferenceEquals(SelectedSkin, skin);
+            var renamed = _store.Rename(skin, name);
+            _skins[index] = renamed;
+            if (selected)
+                SelectedSkin = renamed;
+
+            Status = string.Empty;
+        }
+        catch (Exception ex) when (LocalSkinStore.IsFileError(ex))
+        {
+            Status = Resource("SkinFileOperationFailed");
+        }
+    }
+
+    public void DeleteSkin(LocalSkin skin)
+    {
+        try
+        {
+            _store.Delete(skin);
+            if (ReferenceEquals(SelectedSkin, skin))
+                SelectedSkin = null;
+
+            _skins.Remove(skin);
+            Status = string.Empty;
+        }
+        catch (Exception ex) when (LocalSkinStore.IsFileError(ex))
+        {
+            Status = Resource("SkinFileOperationFailed");
+        }
+    }
+
+    public void ExportSkin(LocalSkin skin)
+    {
+        var dialog = new SaveFileDialog
+        {
+            Filter = "PNG (*.png)|*.png",
+            FileName = skin.Name + ".png",
+            DefaultExt = ".png",
+            OverwritePrompt = true
+        };
+
+        if (dialog.ShowDialog() != true)
+            return;
+
+        try
+        {
+            _store.Export(skin, dialog.FileName);
+            Status = string.Empty;
+        }
+        catch (Exception ex) when (LocalSkinStore.IsFileError(ex))
+        {
+            Status = Resource("SkinFileOperationFailed");
+        }
+    }
+
     private void OpenFolder()
     {
         try

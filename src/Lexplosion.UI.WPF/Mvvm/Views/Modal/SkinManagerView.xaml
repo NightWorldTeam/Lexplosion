@@ -15,6 +15,16 @@
             <Setter Property="Width" Value="{Binding ViewportWidth, RelativeSource={RelativeSource AncestorType=ScrollViewer}, Converter={StaticResource SkinCardSizeConverter}}" />
             <Setter Property="Margin" Value="0,0,12,12" />
             <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="ContextMenu">
+                <Setter.Value>
+                    <ContextMenu DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}">
+                        <MenuItem Header="{DynamicResource SkinRename}" IsEnabled="{Binding CanModify}" Click="OnRenameSkin" />
+                        <MenuItem Header="{DynamicResource SkinExport}" Click="OnExportSkin" />
+                        <Separator />
+                        <MenuItem Header="{DynamicResource SkinDelete}" IsEnabled="{Binding CanModify}" Click="OnDeleteSkin" />
+                    </ContextMenu>
+                </Setter.Value>
+            </Setter>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="ListBoxItem">

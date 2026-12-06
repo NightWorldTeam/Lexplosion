@@ -95,6 +95,56 @@ public sealed class LocalSkinStoreTests
         Assert.That(store.LoadAll().Count(), Is.EqualTo(2));
     }
 
+    [Test]
+    public void RenameAndDeleteModifyOnlyImportedFile()
+    {
+        var store = new LocalSkinStore(Path.Combine(_directory, "skins"));
+        var skin = store.Import(WritePng("original.png", 64, 64));
+        var renamed = store.Rename(skin, "renamed");
+
+        Assert.That(File.Exists(skin.Path), Is.False);
+        Assert.That(File.Exists(renamed.Path), Is.True);
+        Assert.That(renamed.Name, Is.EqualTo("renamed"));
+
+        store.Delete(renamed);
+        Assert.That(store.LoadAll(), Is.Empty);
+    }
+
+    [Test]
+    public void RenameDoesNotOverwriteAnotherSkin()
+    {
+        var store = new LocalSkinStore(Path.Combine(_directory, "skins"));
+        var first = store.Import(WritePng("first.png", 64, 64));
+        var second = store.Import(WritePng("second.png", 64, 64));
+
+        Assert.Throws<IOException>(() => store.Rename(first, second.Name));
+        Assert.That(File.Exists(first.Path), Is.True);
+        Assert.That(File.Exists(second.Path), Is.True);
+    }
+
+    [Test]
+    public void BuiltInSkinCannotBeDeletedOrRenamed()
+    {
+        var store = new LocalSkinStore(_directory);
+        var skin = new LocalSkin("Steve", SkinTexture.GetDefault(false), false);
+
+        Assert.Throws<InvalidDataException>(() => store.Delete(skin));
+        Assert.Throws<InvalidDataException>(() => store.Rename(skin, "other"));
+    }
+
+    [Test]
+    public void ExportPreservesTextureDimensions()
+    {
+        var store = new LocalSkinStore(_directory);
+        var skin = new LocalSkin("Steve", SkinTexture.GetDefault(false), false);
+        string destination = Path.Combine(_directory, "export.png");
+        store.Export(skin, destination);
+
+        var texture = SkinTexture.Load(destination);
+        Assert.That(texture.PixelWidth, Is.EqualTo(64));
+        Assert.That(texture.PixelHeight, Is.EqualTo(64));
+    }
+
     [TestCase(64, 32)]
     [TestCase(128, 128)]
     [TestCase(32, 64)]

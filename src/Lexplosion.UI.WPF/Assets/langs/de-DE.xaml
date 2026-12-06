@@ -947,4 +947,9 @@
     <s:String x:Key="SkinMotionIdle">Leerlauf</s:String>
     <s:String x:Key="SkinMotionRun">Laufen</s:String>
     <s:String x:Key="SkinOuterLayer">Äußere Schicht</s:String>
+    <s:String x:Key="SkinRename">Umbenennen</s:String>
+    <s:String x:Key="SkinExport">PNG exportieren</s:String>
+    <s:String x:Key="SkinDelete">Löschen</s:String>
+    <s:String x:Key="SkinDeleteConfirm">Skin „{0}“ aus der Sammlung löschen?</s:String>
+    <s:String x:Key="SkinFileOperationFailed">Die Dateioperation konnte nicht ausgeführt werden.</s:String>
 </ResourceDictionary>

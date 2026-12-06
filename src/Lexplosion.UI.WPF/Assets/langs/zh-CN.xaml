@@ -621,4 +621,9 @@
     <s:String x:Key="SkinMotionIdle">待机</s:String>
     <s:String x:Key="SkinMotionRun">奔跑</s:String>
     <s:String x:Key="SkinOuterLayer">外层</s:String>
+    <s:String x:Key="SkinRename">重命名</s:String>
+    <s:String x:Key="SkinExport">导出 PNG</s:String>
+    <s:String x:Key="SkinDelete">删除</s:String>
+    <s:String x:Key="SkinDeleteConfirm">从衣柜删除皮肤“{0}”？</s:String>
+    <s:String x:Key="SkinFileOperationFailed">无法完成皮肤文件操作。</s:String>
 </ResourceDictionary>
