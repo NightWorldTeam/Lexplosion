@@ -115,6 +115,23 @@ namespace Lexplosion.UI.WPF.Mvvm.ViewModels.MainContent.InstanceProfile
         #endregion Constructors
 
 
+        internal void SelectAddonType(AddonType type)
+        {
+            foreach (var tab in _tabs)
+            {
+                if (tab.Content is InstanceAddonsContainerViewModel container)
+                    tab.IsSelected = container.Model.Type == type;
+            }
+        }
+
+        internal void Detach()
+        {
+            (_modsViewModel as InstanceAddonsContainerViewModel)?.Model.Detach();
+            (_shadersViewModel as InstanceAddonsContainerViewModel)?.Model.Detach();
+            (_resourcepacksViewModel as InstanceAddonsContainerViewModel)?.Model.Detach();
+            (_mapsViewModel as InstanceAddonsContainerViewModel)?.Model.Detach();
+        }
+
         private void InitAddonsTabMenu(InstanceModelBase instanceModelBase)
         {
             if (instanceModelBase.BaseData.Modloader != ClientType.Vanilla)

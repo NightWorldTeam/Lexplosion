@@ -6,15 +6,18 @@ using Lexplosion.UI.WPF.Mvvm.Models.AddonsRepositories;
 using Lexplosion.UI.WPF.Mvvm.Models.Mvvm.InstanceModel;
 using Lexplosion.UI.WPF.Mvvm.ViewModels.MainContent.InstanceProfile;
 using Lexplosion.UI.WPF.Stores;
+using System;
 using System.Collections.Generic;
 using System.Windows.Input;
 
 namespace Lexplosion.UI.WPF.Mvvm.ViewModels.AddonsRepositories
 {
-    public sealed class LexplosionAddonsRepositoryViewModel : ViewModelBase
+    public sealed class LexplosionAddonsRepositoryViewModel : ViewModelBase, IDisposable
     {
         private readonly INavigationStore _navigationStore;
         private readonly Gallery _gallery;
+
+        private bool _disposed;
 
 
         public LexplosionAddonsRepositoryModel Model { get; private set; }
@@ -74,16 +77,24 @@ namespace Lexplosion.UI.WPF.Mvvm.ViewModels.AddonsRepositories
         {
             get => _selectedAddonsRepositoryIndex; set
             {
+                if (_disposed || value < 0 || value >= _repositoriesList.Count)
+                    return;
+
+                var next = _repositoriesList[value];
+                if (ReferenceEquals(Model, next))
+                    return;
+
                 CloseAddonDetails();
                 _selectedAddonsRepositoryIndex = value;
 
                 if (Model != null)
                 {
-                    // сохраняем SearchFilter
-                    _repositoriesList[value].SearchFilter = Model.SearchFilter;
+                    Model.IsModelSelected = false;
+                    next.SearchFilter = Model.SearchFilter;
                 }
 
-                Model = _repositoriesList[value];
+                Model = next;
+                Model.IsModelSelected = true;
                 UpdateCommands();
                 OnPropertyChanged(nameof(Model));
                 OnPropertyChanged();
@@ -134,13 +145,13 @@ namespace Lexplosion.UI.WPF.Mvvm.ViewModels.AddonsRepositories
         private RelayCommand _searchCommand;
         public ICommand SearchCommand
         {
-            get => RelayCommand.GetCommand(ref _searchCommand, (obj) => { Model.SearchFilter = obj.ToString(); });
+            get => RelayCommand.GetCommand(ref _searchCommand, obj => Model?.Search(obj?.ToString()));
         }
 
         private RelayCommand _searchBoxCommand;
         public ICommand SearchBoxCommand
         {
-            get => RelayCommand.GetCommand(ref _searchBoxCommand, (obj) => { Model.SearchFilter = (string)obj; });
+            get => RelayCommand.GetCommand(ref _searchBoxCommand, obj => Model?.Search((string)obj));
         }
 
         // instance manipulate
@@ -226,6 +237,9 @@ namespace Lexplosion.UI.WPF.Mvvm.ViewModels.AddonsRepositories
 
                 App.Current.Dispatcher.Invoke(() =>
                 {
+                    if (_disposed)
+                        return;
+
                     if (addonType == AddonType.Maps)
                     {
                         _repositoriesList.Add(new LexplosionAddonsRepositoryModel(appCore, ProjectSource.Curseforge, instanceData, addonType, instanceModelBase, true));
@@ -254,6 +268,20 @@ namespace Lexplosion.UI.WPF.Mvvm.ViewModels.AddonsRepositories
 
         #region Private Methods
 
+
+        public void Dispose()
+        {
+            if (_disposed)
+                return;
+
+            _disposed = true;
+            (_modsViewModel as InstanceAddonsContainerViewModel)?.Model.Detach();
+            CloseAddonDetails();
+            foreach (var repository in _repositoriesList)
+            {
+                repository.Dispose();
+            }
+        }
 
         private void UpdateCommands()
         {

@@ -13,166 +13,176 @@
     d:DesignHeight="450"
     d:DesignWidth="800"
     mc:Ignorable="d">
-    <Grid Margin="0,0,16,0">
+    <UserControl.Resources>
+        <core:BindingProxy x:Key="CatalogContext" Data="{Binding}" />
+        <DataTemplate DataType="{x:Type local:AddonCatalogHeader}">
+            <Border
+                DataContext="{Binding DataContext, RelativeSource={RelativeSource AncestorType={x:Type local:AddonRepositoryCatalogView}}}"
+                Margin="0,0,0,16"
+                Padding="16"
+                Background="{DynamicResource SecondarySolidColorBrush}"
+                BorderBrush="{DynamicResource SeparateSolidColorBrush}"
+                BorderThickness="1"
+                CornerRadius="5">
+                <Grid>
 
-        <Grid.RowDefinitions>
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="*" />
-        </Grid.RowDefinitions>
-
-        <!--  Additional Fields & SearchBox  -->
-        <Border
-            Padding="16"
-            Background="{DynamicResource SecondarySolidColorBrush}"
-            BorderBrush="{DynamicResource SeparateSolidColorBrush}"
-            BorderThickness="1"
-            CornerRadius="5">
-            <Grid>
-
-                <Grid.RowDefinitions>
-                    <RowDefinition Height="Auto" />
-                    <RowDefinition Height="Auto" />
-                    <RowDefinition Height="Auto" />
-                </Grid.RowDefinitions>
-
-                <!--  Additional Fields  -->
-                <Grid ShowGridLines="False">
-
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="Auto" />
-                    </Grid.ColumnDefinitions>
-
-                    <!--  Sort by & Show per page  -->
-                    <StackPanel Orientation="Horizontal">
-                        <!--  Sort by  -->
-                        <StackPanel Orientation="Horizontal">
-                            <TextBlock
-                                VerticalAlignment="Center"
-                                Foreground="{DynamicResource PrimaryForegroundSolidColorBrush}"
-                                Text="{DynamicResource SortBy}" />
-                            <ComboBox
-                                Height="32"
-                                Margin="16,0,0,0"
-                                ItemsSource="{Binding Model.SortByParams}"
-                                SelectedIndex="{Binding Model.SelectedSortByIndex}" />
-                        </StackPanel>
-
-                        <!--  Show per page  -->
-                        <StackPanel Margin="24,0,0,0" Orientation="Horizontal">
-
-                            <TextBlock
-                                VerticalAlignment="Center"
-                                Foreground="{DynamicResource PrimaryForegroundSolidColorBrush}"
-                                Text="{DynamicResource ShowPerPage}" />
-                            <ComboBox
-                                Height="32"
-                                Margin="16,0,0,0"
-                                ItemsSource="{Binding Model.PageSizes}"
-                                SelectedValue="{Binding Model.PageSize}" />
-                        </StackPanel>
-
-                    </StackPanel>
-
-                    <WrapPanel Grid.Column="3">
-                        <Border
-                            Padding="2,0"
-                            BorderBrush="{DynamicResource SeparateSolidColorBrush}"
-                            BorderThickness="1,0,0,0">
-                            <ToggleButton
-                                x:Name="PaginatorToggleButton"
-                                Width="32"
-                                Height="32"
-                                Content="Numbers123"
-                                Cursor="Hand"
-                                IsChecked="False"
-                                Style="{StaticResource IconToggleButton}"
-                                ToolTip="{DynamicResource Paginator}" />
-                        </Border>
-                        <Border
-                            Padding="2,0"
-                            BorderBrush="{DynamicResource SeparateSolidColorBrush}"
-                            BorderThickness="1,0,0,0">
-                            <ToggleButton
-                                x:Name="SearchBoxToggleButton"
-                                Width="32"
-                                Height="32"
-                                Content="Search"
-                                Cursor="Hand"
-                                IsChecked="True"
-                                Style="{StaticResource IconToggleButton}"
-                                ToolTip="{DynamicResource Searchbox}" />
-                        </Border>
-                    </WrapPanel>
-                </Grid>
-
-                <!--  SearchBox  -->
-                <controls:SearchBox
-                    Grid.Row="1"
-                    Margin="0,8,0,0"
-                    Foreground="{DynamicResource PrimaryForegroundSolidColorBrush}"
-                    Placeholder="{DynamicResource SearchAddonByNamePlaceholder}"
-                    SearchCommand="{Binding SearchCommand}"
-                    Text="{Binding Model.SearchFilter}"
-                    Visibility="{Binding IsChecked, ElementName=SearchBoxToggleButton, Converter={converters:BooleanToVisibilityConverter}}" />
-
-                <controls:Paginator
-                    Grid.Row="2"
-                    Margin="0,8,0,0"
-                    CurrentPageIndex="{Binding Model.CurrentPageIndex}"
-                    NextCommand="{Binding NextPageCommand}"
-                    PageChanged="Paginator_PageChanged"
-                    PageCount="{Binding Model.PageCount}"
-                    PrevCommand="{Binding PrevPageCommand}"
-                    ToCommand="{Binding ToPageCommand}"
-                    Visibility="{Binding IsChecked, ElementName=PaginatorToggleButton, Converter={converters:BooleanToVisibilityConverter}}" />
-            </Grid>
-        </Border>
-
-        <core:If
-            Grid.Row="1"
-            Margin="0,16,0,0"
-            Condition="{Binding Model.IsLoading}">
-            <core:If.True>
-                <controls:CircleLoader
-                    Width="32"
-                    Height="32"
-                    Background="Transparent"
-                    IsActive="{Binding Model.IsLoading}" />
-            </core:If.True>
-
-            <core:If.False>
-                <Grid Background="Transparent">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
-                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
                     </Grid.RowDefinitions>
 
-                    <!--  Instance Addons  -->
-                    <ItemsControl
-                        ItemsSource="{Binding Model.AddonsList}"
-                        ScrollViewer.CanContentScroll="True"
-                        VirtualizingPanel.IsVirtualizing="True" />
+                    <!--  Additional Fields  -->
+                    <Grid ShowGridLines="False">
 
-                    <!--  Paginator  -->
-                    <controls:Paginator
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+
+                        <!--  Sort by & Show per page  -->
+                        <StackPanel Orientation="Horizontal">
+                            <!--  Sort by  -->
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock
+                                    VerticalAlignment="Center"
+                                    Foreground="{DynamicResource PrimaryForegroundSolidColorBrush}"
+                                    Text="{DynamicResource SortBy}" />
+                                <ComboBox
+                                    Height="32"
+                                    Margin="16,0,0,0"
+                                    ItemsSource="{Binding Model.SortByParams}"
+                                    SelectedIndex="{Binding Model.SelectedSortByIndex}" />
+                            </StackPanel>
+
+                            <!--  Show per page  -->
+                            <StackPanel Margin="24,0,0,0" Orientation="Horizontal">
+
+                                <TextBlock
+                                    VerticalAlignment="Center"
+                                    Foreground="{DynamicResource PrimaryForegroundSolidColorBrush}"
+                                    Text="{DynamicResource ShowPerPage}" />
+                                <ComboBox
+                                    Height="32"
+                                    Margin="16,0,0,0"
+                                    ItemsSource="{Binding Model.PageSizes}"
+                                    SelectedValue="{Binding Model.PageSize}" />
+                            </StackPanel>
+
+                        </StackPanel>
+
+                        <WrapPanel Grid.Column="3">
+                            <Border
+                                Padding="2,0"
+                                BorderBrush="{DynamicResource SeparateSolidColorBrush}"
+                                BorderThickness="1,0,0,0">
+                                <ToggleButton
+                                    x:Name="PaginatorToggleButton"
+                                    Width="32"
+                                    Height="32"
+                                    Content="Numbers123"
+                                    Cursor="Hand"
+                                    IsChecked="{Binding IsHeaderPaginatorVisible, RelativeSource={RelativeSource AncestorType={x:Type local:AddonRepositoryCatalogView}}, Mode=TwoWay}"
+                                    Style="{StaticResource IconToggleButton}"
+                                    ToolTip="{DynamicResource Paginator}" />
+                            </Border>
+                            <Border
+                                Padding="2,0"
+                                BorderBrush="{DynamicResource SeparateSolidColorBrush}"
+                                BorderThickness="1,0,0,0">
+                                <ToggleButton
+                                    x:Name="SearchBoxToggleButton"
+                                    Width="32"
+                                    Height="32"
+                                    Content="Search"
+                                    Cursor="Hand"
+                                    IsChecked="{Binding IsHeaderSearchVisible, RelativeSource={RelativeSource AncestorType={x:Type local:AddonRepositoryCatalogView}}, Mode=TwoWay}"
+                                    Style="{StaticResource IconToggleButton}"
+                                    ToolTip="{DynamicResource Searchbox}" />
+                            </Border>
+                        </WrapPanel>
+                    </Grid>
+
+                    <!--  SearchBox  -->
+                    <controls:SearchBox
                         Grid.Row="1"
-                        Margin="32,32,32,16"
+                        Margin="0,8,0,0"
+                        Foreground="{DynamicResource PrimaryForegroundSolidColorBrush}"
+                        Placeholder="{DynamicResource SearchAddonByNamePlaceholder}"
+                        SearchCommand="{Binding SearchCommand}"
+                        Text="{Binding Model.SearchFilter}"
+                        Visibility="{Binding IsChecked, ElementName=SearchBoxToggleButton, Converter={converters:BooleanToVisibilityConverter}}" />
+
+                    <controls:Paginator
+                        Grid.Row="2"
+                        Margin="0,8,0,0"
                         CurrentPageIndex="{Binding Model.CurrentPageIndex}"
                         NextCommand="{Binding NextPageCommand}"
                         PageChanged="Paginator_PageChanged"
                         PageCount="{Binding Model.PageCount}"
                         PrevCommand="{Binding PrevPageCommand}"
                         ToCommand="{Binding ToPageCommand}"
-                        Visibility="{Binding Model.AddonsList.Count, Converter={converters:CountToVisibilityConverter}}" />
-
-                    <controls:Empty
-                        Grid.RowSpan="2"
-                        VerticalAlignment="Stretch"
-                        CollectionCount="{Binding Model.AddonsList.Count}"
-                        Description="{DynamicResource WeDidNotFindAnythingForThisRequest}" />
+                        Visibility="{Binding IsChecked, ElementName=PaginatorToggleButton, Converter={converters:BooleanToVisibilityConverter}}" />
                 </Grid>
-            </core:If.False>
-        </core:If>
-    </Grid>
+            </Border>
+        </DataTemplate>
+
+        <DataTemplate DataType="{x:Type local:AddonCatalogFooter}">
+            <core:If
+                DataContext="{Binding DataContext, RelativeSource={RelativeSource AncestorType={x:Type local:AddonRepositoryCatalogView}}}"
+                Condition="{Binding Model.IsLoading}">
+                <core:If.True>
+                    <controls:CircleLoader
+                        Width="32"
+                        Height="32"
+                        Background="Transparent"
+                        IsActive="{Binding Model.IsLoading}" />
+                </core:If.True>
+                <core:If.False>
+                    <Grid>
+                        <controls:Paginator
+                            Margin="32,32,32,16"
+                            CurrentPageIndex="{Binding Model.CurrentPageIndex}"
+                            NextCommand="{Binding NextPageCommand}"
+                            PageChanged="Paginator_PageChanged"
+                            PageCount="{Binding Model.PageCount}"
+                            PrevCommand="{Binding PrevPageCommand}"
+                            ToCommand="{Binding ToPageCommand}"
+                            Visibility="{Binding Model.AddonsList.Count, Converter={converters:CountToVisibilityConverter}}" />
+                        <controls:Empty
+                            CollectionCount="{Binding Model.AddonsList.Count}"
+                            Description="{DynamicResource WeDidNotFindAnythingForThisRequest}" />
+                    </Grid>
+                </core:If.False>
+            </core:If>
+        </DataTemplate>
+    </UserControl.Resources>
+
+    <ListBox
+        x:Name="AddonList"
+        Style="{StaticResource TransparentListBox}"
+        ScrollViewer.CanContentScroll="True"
+        VirtualizingPanel.IsVirtualizing="True"
+        VirtualizingPanel.VirtualizationMode="Recycling"
+        VirtualizingPanel.ScrollUnit="Pixel"
+        ScrollViewer.ScrollChanged="AddonList_ScrollChanged">
+        <ListBox.ItemContainerStyle>
+            <Style TargetType="ListBoxItem" BasedOn="{StaticResource TransparentListBoxItem}">
+                <Setter Property="Margin" Value="0,0,16,0" />
+                <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            </Style>
+        </ListBox.ItemContainerStyle>
+        <ListBox.ItemsSource>
+            <CompositeCollection>
+                <local:AddonCatalogHeader />
+                <CollectionContainer Collection="{Binding Data.Model.VisibleAddonsList, Source={StaticResource CatalogContext}}" />
+                <local:AddonCatalogFooter />
+            </CompositeCollection>
+        </ListBox.ItemsSource>
+        <ListBox.ItemsPanel>
+            <ItemsPanelTemplate>
+                <VirtualizingStackPanel />
+            </ItemsPanelTemplate>
+        </ListBox.ItemsPanel>
+    </ListBox>
 </UserControl>

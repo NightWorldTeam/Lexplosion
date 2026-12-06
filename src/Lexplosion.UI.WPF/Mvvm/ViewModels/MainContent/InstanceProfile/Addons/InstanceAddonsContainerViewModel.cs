@@ -114,11 +114,11 @@ namespace Lexplosion.UI.WPF.Mvvm.ViewModels.MainContent.InstanceProfile
         /// </summary>
         public void OpenAddonRepository()
         {
-            var currentViewModel = _navigationStore.CurrentViewModel;
-            var backNavCommand = new NavigateCommand<ViewModelBase>(_navigationStore, () => currentViewModel);
-            // TODO: Давать возможно назначать репозиторий по-умолчанию
-            // Возможно даже делать параметр по умолчанию
-            _navigationStore.CurrentViewModel = new LexplosionAddonsRepositoryViewModel(_appCore, _instanceModelBase, Model.Type, backNavCommand, _navigationStore); //new ModrinthRepositoryViewModel(_instanceModelBase, Model.Type, backNavCommand, _navigationStore);
+            if (_navigationStore.CurrentViewModel is not InstanceProfileLayoutViewModel profile)
+                return;
+
+            var backNavCommand = profile.CreateAddonReturnCommand(Model.Type);
+            _navigationStore.CurrentViewModel = new LexplosionAddonsRepositoryViewModel(_appCore, _instanceModelBase, Model.Type, backNavCommand, _navigationStore);
         }
 
         /// <summary>

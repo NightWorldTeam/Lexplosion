@@ -310,8 +310,7 @@
                                 <Button
                                     Command="{Binding Data.OpenAddonDetailsCommand, Source={StaticResource ViewModel}}"
                                     CommandParameter="{Binding}"
-                                    Style="{StaticResource AddonDetailsLink}"
-                                    ToolTip="{DynamicResource More}">
+                                    Style="{StaticResource AddonDetailsLink}">
                                     <TextBlock
                                         MaxWidth="{Binding ActualWidth, ElementName=Border, Converter={converters:WindowWidthToXProcentWidth}, ConverterParameter=35}"
                                         FontSize="16"
@@ -372,6 +371,7 @@
                                                         </DataTrigger>
 
                                                         <DataTrigger Binding="{Binding UpdateAvailable}" Value="True">
+                                                            <Setter Property="IsEnabled" Value="True" />
                                                             <Setter Property="Content" Value="{DynamicResource Update}" />
                                                         </DataTrigger>
 
@@ -687,12 +687,12 @@
                 <TabItem Margin="16,0,-16,0" Header="{DynamicResource Catalog}">
                     <Grid>
 
-                        <ScrollViewer
-                            x:Name="Scroll"
+                        <lexplosion:AddonRepositoryCatalogView
+                            x:Name="Catalog"
                             Margin="16,16,0,4"
-                            ScrollChanged="Scroll_ScrollChanged">
-                            <lexplosion:AddonRepositoryCatalogView DataContext="{Binding}" PaginationChanged="AddonRepositoryCatalogView_PaginationChanged" />
-                        </ScrollViewer>
+                            DataContext="{Binding}"
+                            CatalogScrollChanged="Scroll_ScrollChanged"
+                            PaginationChanged="AddonRepositoryCatalogView_PaginationChanged" />
 
                         <StackPanel
                             Margin="0,0,12,16"
@@ -713,7 +713,7 @@
                             <controls:BackTop
                                 Grid.Column="1"
                                 Style="{StaticResource sm-backtop-default}"
-                                TargetScroll="{Binding ElementName=Scroll}"
+                                TargetScroll="{Binding CatalogScroll, ElementName=Catalog}"
                                 TopMargin="10" />
                         </StackPanel>
                     </Grid>

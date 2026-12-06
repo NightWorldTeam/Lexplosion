@@ -19,7 +19,7 @@ using System.Linq;
 
 namespace Lexplosion.UI.WPF.Mvvm.Models.AddonsRepositories
 {
-    public sealed class LexplosionAddonsRepositoryModel : AddonsRepositoryModelBase
+    public sealed class LexplosionAddonsRepositoryModel : AddonsRepositoryModelBase, IDisposable
     {
         private readonly AppCore _appCore;
         private readonly ICollection<IProjectCategory> _latestApplyCategories = new List<IProjectCategory>();
@@ -81,11 +81,7 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.AddonsRepositories
 
             PrepareCategories();
 
-            instanceModelBase.GameLaunchCompleted += (o) =>
-                {
-                    IsGameLoaded = true;
-                    OnPropertyChanged(nameof(IsGameLoaded));
-                };
+            instanceModelBase.GameLaunchCompleted += OnGameLaunchCompleted;
             _launchInstanceAction = instanceModelBase.Run;
 
             Runtime.TaskRun(() =>
@@ -93,6 +89,9 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.AddonsRepositories
                 var installedAddons = AddonsManager.GetManager(instanceData, _allServicesContainer).GetInstalledAddons(addonType);
                 App.Current.Dispatcher.Invoke(() =>
                 {
+                    if (IsDisposed)
+                        return;
+
                     InstalledAddons = new(installedAddons);
                     OnPropertyChanged(nameof(InstalledAddons));
                 });
@@ -105,6 +104,26 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.AddonsRepositories
 
 
         #region Public & Protected Methods
+
+        private void OnGameLaunchCompleted(bool successful)
+        {
+            IsGameLoaded = true;
+            OnPropertyChanged(nameof(IsGameLoaded));
+        }
+
+        public void Dispose()
+        {
+            if (IsDisposed)
+                return;
+
+            _instanceModelBase.GameLaunchCompleted -= OnGameLaunchCompleted;
+            foreach (var category in _categories)
+            {
+                category.SelectedEvent -= OnSelectedCategoryChanged;
+            }
+
+            ReleaseCatalog();
+        }
 
         public void InstallAddon(InstanceAddon instanceAddon, object addonVersion = null)
         {
@@ -236,13 +255,13 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.AddonsRepositories
             if (_projectSource == ProjectSource.Curseforge)
             {
                 return new CurseforgeSearchParams(SearchFilter, _instanceData.GameVersion.ToString(),
-                    SelectedCategories, (int)PageSize, (int)CurrentPageIndex, (CfSortField)(SelectedSortByIndex < 1 ? 1 : SelectedSortByIndex),
+                    SelectedCategories.ToArray(), (int)PageSize, (int)CurrentPageIndex, (CfSortField)(SelectedSortByIndex < 1 ? 1 : SelectedSortByIndex),
                     SelectedModloaders.Select(m => m.EnumValue).ToList());
             }
             else
             {
                 return new ModrinthSearchParams(SearchFilter, _instanceData.GameVersion.ToString(),
-                    SelectedCategories, (int)PageSize, (int)CurrentPageIndex, (ModrinthSortField)SelectedSortByIndex,
+                    SelectedCategories.ToArray(), (int)PageSize, (int)CurrentPageIndex, (ModrinthSortField)SelectedSortByIndex,
                     SelectedModloaders.Select(m => m.EnumValue).ToList());
             }
         }
@@ -315,6 +334,9 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.AddonsRepositories
 
                 App.Current.Dispatcher.Invoke(() =>
                 {
+                    if (IsDisposed)
+                        return;
+
                     foreach (var category in categories)
                     {
                         //Console.WriteLine($"{category.Id} {category.Name} {category.ClassId} {category.ParentCategoryId}");

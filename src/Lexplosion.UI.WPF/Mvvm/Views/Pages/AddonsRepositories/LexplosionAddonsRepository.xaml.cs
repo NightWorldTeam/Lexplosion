@@ -20,7 +20,11 @@ namespace Lexplosion.UI.WPF.Mvvm.Views.Pages.AddonsRepositories
         {
             InitializeComponent();
             DataContextChanged += OnRepositoryDataContextChanged;
-            Unloaded += (sender, args) => DetachViewModel();
+            Unloaded += (sender, args) =>
+            {
+                CloseDropdown();
+                DetachViewModel();
+            };
             Loaded += (sender, args) => AttachViewModel(DataContext as LexplosionAddonsRepositoryViewModel);
         }
 
@@ -53,6 +57,8 @@ namespace Lexplosion.UI.WPF.Mvvm.Views.Pages.AddonsRepositories
         private void UpdateRepositoryLayout()
         {
             bool detail = _viewModel?.IsAddonDetailsOpen == true;
+            if (detail)
+                CloseDropdown();
             FiltersColumn.Width = new GridLength(detail ? 0 : 250);
             FiltersPanel.Visibility = detail ? Visibility.Collapsed : Visibility.Visible;
             RepositoryTabs.Visibility = detail ? Visibility.Collapsed : Visibility.Visible;
@@ -63,31 +69,35 @@ namespace Lexplosion.UI.WPF.Mvvm.Views.Pages.AddonsRepositories
 
         private void DropdownMenuButtonItem_Click(object sender, System.Windows.RoutedEventArgs e)
         {
-            if (_currentOpenedDropDownMenu != null)
-            {
-                _currentOpenedDropDownMenu.IsOpen = false;
-            }
+            CloseDropdown();
         }
 
         private void DropdownMenuButton_PopupOpenedEvent(DropdownMenu obj)
         {
+            if (!ReferenceEquals(_currentOpenedDropDownMenu, obj))
+                CloseDropdown();
+
             _currentOpenedDropDownMenu = obj;
+        }
+
+        private void CloseDropdown()
+        {
+            var menu = _currentOpenedDropDownMenu;
+            _currentOpenedDropDownMenu = null;
+            if (menu != null)
+                menu.IsOpen = false;
         }
 
         private void Scroll_ScrollChanged(object sender, ScrollChangedEventArgs e)
         {
-            if (_currentOpenedDropDownMenu != null)
-            {
-                _currentOpenedDropDownMenu.IsOpen = false;
-            }
+            CloseDropdown();
         }
 
         private void AddonRepositoryCatalogView_PaginationChanged()
         {
-            ScrollViewerExtensions.ScroollToPosAnimated(
-                Scroll,
-                ScrollViewerExtensions.GetScrollBar(Scroll).Minimum
-            );
+            var scroll = Catalog.CatalogScroll;
+            if (scroll != null)
+                ScrollViewerExtensions.ScroollToPosAnimated(scroll, 0);
         }
 
         private void Grid_Loaded(object sender, System.Windows.RoutedEventArgs e)

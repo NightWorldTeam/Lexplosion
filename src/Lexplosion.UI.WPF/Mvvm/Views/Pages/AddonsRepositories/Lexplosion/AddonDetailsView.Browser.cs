@@ -44,8 +44,7 @@ namespace Lexplosion.UI.WPF.Mvvm.Views.Pages.AddonDetails
         private void OnLoaded(object sender, RoutedEventArgs e)
         {
             SetModel((DataContext as AddonDetailsViewModel)?.Model);
-            UpdateBrowserVisibility();
-            TryRenderDescription();
+            RefreshDescription();
         }
 
         private async void OnUnloaded(object sender, RoutedEventArgs e)
@@ -96,17 +95,21 @@ namespace Lexplosion.UI.WPF.Mvvm.Views.Pages.AddonDetails
 
         private void OnDescriptionVisibilityChanged(object sender, DependencyPropertyChangedEventArgs e)
         {
-            UpdateBrowserVisibility();
-            TryRenderDescription();
+            RefreshDescription();
         }
 
         private void OnModelPropertyChanged(object sender, PropertyChangedEventArgs e)
         {
             if (e.PropertyName == nameof(AddonDetailsModel.IsInformationOpen) || e.PropertyName == nameof(AddonDetailsModel.SelectedTabIndex))
             {
-                UpdateBrowserVisibility();
-                TryRenderDescription();
+                RefreshDescription();
             }
+        }
+
+        private void RefreshDescription()
+        {
+            UpdateBrowserVisibility();
+            TryRenderDescription();
         }
 
         /// <summary>
@@ -124,6 +127,21 @@ namespace Lexplosion.UI.WPF.Mvvm.Views.Pages.AddonDetails
         private bool IsCurrentModel(AddonDetailsModel model, int generation)
         {
             return generation == _generation && IsLoaded && ReferenceEquals(model, _model);
+        }
+
+        /// <summary>
+        /// Allows a hidden current description to retry without changing a newer activation.
+        /// </summary>
+        private bool CanRenderDescription(AddonDetailsModel model, int generation)
+        {
+            if (!IsCurrentModel(model, generation))
+                return false;
+
+            if (IsDescriptionVisible)
+                return true;
+
+            _descriptionStarted = false;
+            return false;
         }
 
         private void UpdateBrowserVisibility()
@@ -207,17 +225,20 @@ namespace Lexplosion.UI.WPF.Mvvm.Views.Pages.AddonDetails
         private void ShowLoading()
         {
             LoadingText.SetResourceReference(TextBlock.TextProperty, "AddonDetailsDescriptionLoading");
-            LoadingBar.IsActive = true;
-            LoadingOverlay.Visibility = Visibility.Visible;
-            if (_browser != null) _browser.Visibility = Visibility.Hidden;
+            ShowDescriptionOverlay(isLoading: true);
         }
 
         private void ShowError(string text)
         {
             LoadingText.Text = text;
-            LoadingBar.IsActive = false;
+            ShowDescriptionOverlay(isLoading: false);
+        }
+
+        private void ShowDescriptionOverlay(bool isLoading)
+        {
+            LoadingBar.IsActive = isLoading;
             LoadingOverlay.Visibility = Visibility.Visible;
-            if (_browser != null) _browser.Visibility = Visibility.Hidden;
+            UpdateBrowserVisibility();
         }
 
         private async Task InitializeBrowserAsync()
@@ -289,24 +310,12 @@ namespace Lexplosion.UI.WPF.Mvvm.Views.Pages.AddonDetails
             {
                 // Let navigation render the page before starting browser work.
                 await Dispatcher.Yield(DispatcherPriority.Background);
-                if (!IsCurrentModel(model, generation))
+                if (!CanRenderDescription(model, generation))
                     return;
-
-                if (!IsDescriptionVisible)
-                {
-                    _descriptionStarted = false;
-                    return;
-                }
 
                 await model.LoadPageAsync();
-                if (!IsCurrentModel(model, generation))
+                if (!CanRenderDescription(model, generation))
                     return;
-
-                if (!IsDescriptionVisible)
-                {
-                    _descriptionStarted = false;
-                    return;
-                }
 
                 var data = model.PageData;
                 var theme = ReadTheme();
@@ -371,12 +380,18 @@ namespace Lexplosion.UI.WPF.Mvvm.Views.Pages.AddonDetails
             RevealDocument(e.NavigationId);
         }
 
+        /// <summary>
+        /// Rejects browser events belonging to an unloaded or superseded description.
+        /// </summary>
+        private bool IsCurrentNavigation(ulong navigationId)
+        {
+            return navigationId == _currentNavigationId && _pendingDocumentGeneration == _generation && IsLoaded && _model != null;
+        }
+
         private void RevealDocument(ulong navigationId)
         {
-            if (navigationId != _currentNavigationId || _pendingDocumentGeneration != _generation || !IsLoaded || _model == null)
-            {
+            if (!IsCurrentNavigation(navigationId))
                 return;
-            }
 
             LoadingBar.IsActive = false;
             LoadingOverlay.Visibility = Visibility.Collapsed;
@@ -388,9 +403,7 @@ namespace Lexplosion.UI.WPF.Mvvm.Views.Pages.AddonDetails
 #if DEBUG
             using var trace = UiDebugTrace.Measure("addon.webview.completed", 3);
 #endif
-            if (e.NavigationId != _currentNavigationId ||
-                _pendingDocumentGeneration != _generation) return;
-            if (!IsLoaded || _model == null || LoadingOverlay.Visibility == Visibility.Collapsed)
+            if (!IsCurrentNavigation(e.NavigationId) || LoadingOverlay.Visibility == Visibility.Collapsed)
                 return;
 
             if (!e.IsSuccess)
@@ -411,9 +424,29 @@ namespace Lexplosion.UI.WPF.Mvvm.Views.Pages.AddonDetails
         private void OnWebMessageReceived(object sender, CoreWebView2WebMessageReceivedEventArgs e)
         {
             if (e.TryGetWebMessageAsString() == "lexplosion-overview-escape")
+                TryCloseFromEscape();
+        }
+
+        /// <summary>
+        /// Closes the current addon page from either native WPF input or the WebView document.
+        /// </summary>
+        internal bool TryCloseFromEscape()
+        {
+            if (!IsLoaded || !IsVisible || DataContext is not AddonDetailsViewModel model)
+                return false;
+
+            if (_model?.IsInformationOpen == true)
             {
-                (DataContext as AddonDetailsViewModel)?.CloseAddonDetailsCommand.Execute(null);
+                _model.CloseInformation();
+                return true;
             }
+
+            var command = model.CloseAddonDetailsCommand;
+            if (command?.CanExecute(null) != true)
+                return false;
+
+            command.Execute(null);
+            return true;
         }
 
 #if DEBUG
