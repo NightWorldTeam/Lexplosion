@@ -36,6 +36,22 @@ public sealed class SkinManagerViewModel : ModalViewModelBase
 
     public ICollectionView SkinCatalog { get; }
     public ICollectionView DisplayedSkins => IsCatalogTab ? SkinCatalog : LocalSkins;
+
+    /// <summary>
+    /// Maps the pending selection to the visible collection. ListBox may clear
+    /// its selection during filtering or an ItemsSource change; that is not a reset.
+    /// </summary>
+    public LocalSkin? DisplayedSelectedSkin
+    {
+        get => SelectedSkin == null ? null : DisplayedSkins.Cast<LocalSkin>().FirstOrDefault(skin => skin.Path == SelectedSkin.Path);
+        set
+        {
+            if (value == null || SelectedSkin?.Path == value.Path)
+                return;
+
+            SelectedSkin = value;
+        }
+    }
     public IEnumerable<CapeData> SkinCapes => _capes;
     public bool HasCapes => _capes.Count != 0;
     private bool _accountSlim;
@@ -109,6 +125,7 @@ public sealed class SkinManagerViewModel : ModalViewModelBase
                 TexturesEqual(skin.Texture, _accountTexture!);
         }
 
+        OnPropertyChanged(nameof(DisplayedSelectedSkin));
         UpdateActions();
     }
 
@@ -152,6 +169,7 @@ public sealed class SkinManagerViewModel : ModalViewModelBase
                 bool slim = value == null ? _accountSlim : value.BuiltInSlim ?? (value.IsInstalled && _accountSlim);
                 ModelIndex = slim ? 1 : 0;
                 OnPropertyChanged(nameof(PreviewTexture));
+                OnPropertyChanged(nameof(DisplayedSelectedSkin));
                 UpdateActions();
             }
         }
@@ -183,6 +201,7 @@ public sealed class SkinManagerViewModel : ModalViewModelBase
             {
                 LocalSkins.Refresh();
                 SkinCatalog.Refresh();
+                OnPropertyChanged(nameof(DisplayedSelectedSkin));
             }
         }
     }
@@ -195,13 +214,12 @@ public sealed class SkinManagerViewModel : ModalViewModelBase
         {
             if (RaiseAndSetIfChanged(ref _selectedTab, value))
             {
-                SelectedSkin = null;
-                SearchText = string.Empty;
                 OnPropertyChanged(nameof(IsLocalTab));
                 OnPropertyChanged(nameof(IsCatalogTab));
                 OnPropertyChanged(nameof(IsCapesTab));
                 OnPropertyChanged(nameof(IsSkinsTab));
                 OnPropertyChanged(nameof(DisplayedSkins));
+                OnPropertyChanged(nameof(DisplayedSelectedSkin));
                 UpdateActions();
             }
         }
@@ -360,9 +378,6 @@ public sealed class SkinManagerViewModel : ModalViewModelBase
                 UpdateInstalledCards();
             }
 
-            if (result == SkinOperationResult.Simulated && IsSkinsTab && ReferenceEquals(PreviewTexture, texture) && IsSlim == slim)
-                ResetPendingChanges();
-
             ShowOperationResult(result);
         }
         catch (OperationCanceledException)
@@ -415,9 +430,6 @@ public sealed class SkinManagerViewModel : ModalViewModelBase
                 SelectedCape = _capes.FirstOrDefault(item => item.IsActive);
                 OnPropertyChanged(nameof(HasCapes));
             }
-
-            if (result == SkinOperationResult.Simulated && IsCapesTab && ReferenceEquals(SelectedCape, cape))
-                ResetPendingChanges();
 
             ShowOperationResult(result);
         }
@@ -484,6 +496,8 @@ public sealed class SkinManagerViewModel : ModalViewModelBase
         {
             _catalogSkins.Add(new LocalSkin(skin.Path, skin.Texture, skin.BuiltInSlim));
         }
+
+        OnPropertyChanged(nameof(DisplayedSelectedSkin));
     }
 
     private void ChooseFiles()
@@ -534,6 +548,7 @@ public sealed class SkinManagerViewModel : ModalViewModelBase
     private void Refresh()
     {
         string? selectedPath = SelectedSkin?.Path;
+        int modelIndex = ModelIndex;
         try
         {
             var skins = _store.LoadAll().ToArray();
@@ -547,6 +562,9 @@ public sealed class SkinManagerViewModel : ModalViewModelBase
 
             RefreshCatalog();
             SelectedSkin = _localSkins.FirstOrDefault(skin => skin.Path == selectedPath);
+            if (SelectedSkin != null)
+                ModelIndex = modelIndex;
+
             UpdateInstalledCards();
             Status = string.Empty;
         }
@@ -564,11 +582,15 @@ public sealed class SkinManagerViewModel : ModalViewModelBase
             if (index < 0)
                 return;
 
-            bool selected = ReferenceEquals(SelectedSkin, skin);
+            bool selected = SelectedSkin?.Path == skin.Path;
+            int modelIndex = ModelIndex;
             var renamed = _store.Rename(skin, name);
             _localSkins[index] = renamed;
             if (selected)
+            {
                 SelectedSkin = renamed;
+                ModelIndex = modelIndex;
+            }
 
             RefreshCatalog();
             UpdateInstalledCards();
@@ -585,7 +607,7 @@ public sealed class SkinManagerViewModel : ModalViewModelBase
         try
         {
             _store.Delete(skin);
-            if (ReferenceEquals(SelectedSkin, skin))
+            if (SelectedSkin?.Path == skin.Path)
                 SelectedSkin = null;
 
             _localSkins.Remove(skin);

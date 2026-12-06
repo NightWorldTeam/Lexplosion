@@ -1282,4 +1282,6 @@
     <s:String x:Key="SkinApplySimulated">Test operation completed. The account was not changed.</s:String>
     <s:String x:Key="SkinApplyFailed">Could not apply changes.</s:String>
     <s:String x:Key="SkinCatalogEmpty">No matching skins.</s:String>
+    <s:String x:Key="SkinUnsavedChanges">Unsaved changes</s:String>
+    <s:String x:Key="SkinConfirm">Apply</s:String>
 </ResourceDictionary>

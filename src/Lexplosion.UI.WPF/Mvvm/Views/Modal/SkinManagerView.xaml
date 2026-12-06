@@ -288,12 +288,12 @@
                             <Style TargetType="Grid">
                                 <Style.Triggers>
                                     <DataTrigger Binding="{Binding HasPendingChanges}" Value="True">
-                                        <Setter Property="Margin" Value="0,0,0,60" />
+                                        <Setter Property="Margin" Value="0,0,0,56" />
                                     </DataTrigger>
                                 </Style.Triggers>
                             </Style>
                         </Grid.Style>
-                        <ListBox Margin="0,0,-10,0" Padding="0" ItemsSource="{Binding DisplayedSkins}" SelectedItem="{Binding SelectedSkin, Mode=TwoWay}"
+                        <ListBox Margin="0,0,-10,0" Padding="0" ItemsSource="{Binding DisplayedSkins}" SelectedItem="{Binding DisplayedSelectedSkin, Mode=TwoWay}" IsSynchronizedWithCurrentItem="False"
                             Background="Transparent" BorderThickness="0" ItemContainerStyle="{StaticResource SkinCard}"
                             ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Visible"
                             ScrollViewer.CanContentScroll="True" VirtualizingPanel.IsVirtualizing="True"
@@ -370,7 +370,7 @@
                                 <Setter Property="Margin" Value="0,8,0,0" />
                                 <Style.Triggers>
                                     <DataTrigger Binding="{Binding HasPendingChanges}" Value="True">
-                                        <Setter Property="Margin" Value="0,8,0,60" />
+                                        <Setter Property="Margin" Value="0,8,0,56" />
                                     </DataTrigger>
                                 </Style.Triggers>
                             </Style>
@@ -447,9 +447,9 @@
                         </StackPanel>
                     </Grid>
 
-                    <Border x:Name="ChangesAlertBorder" Grid.Row="2" Height="48" Margin="0,0,0,8" Padding="12,5"
-                        VerticalAlignment="Bottom" Background="{DynamicResource ConfirmAlertSolidColorBrush}"
-                        BorderBrush="{DynamicResource ConfirmAlertBorderSolidColorBrush}" BorderThickness="1" CornerRadius="10"
+                    <Border x:Name="ChangesAlertBorder" Grid.Row="2" Height="44" Margin="0,0,0,8" Padding="10,5"
+                        VerticalAlignment="Bottom" Background="{DynamicResource SecondarySolidColorBrush}"
+                        BorderBrush="{DynamicResource SeparateSolidColorBrush}" BorderThickness="1" CornerRadius="6"
                         Opacity="0" IsHitTestVisible="False">
                         <Border.RenderTransform>
                             <TranslateTransform Y="60" />
@@ -459,23 +459,33 @@
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
-                            <TextBlock VerticalAlignment="Center" FontSize="14" FontWeight="Medium" TextTrimming="CharacterEllipsis"
-                                Foreground="{DynamicResource PrimaryForegroundSolidColorBrush}" Text="{DynamicResource UnsavedChangesWarningText}" />
+                            <Grid VerticalAlignment="Center">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <Path Width="15" Height="15" Margin="0,0,8,0" Stretch="Uniform" StrokeThickness="1.6"
+                                    Stroke="{DynamicResource SecondaryForegroundSolidColorBrush}" Data="M12,2 A10,10 0 1 1 12,22 A10,10 0 1 1 12,2 M12,7 V13 M12,16 V17" />
+                                <TextBlock Grid.Column="1" VerticalAlignment="Center" FontSize="12" TextTrimming="CharacterEllipsis"
+                                    Foreground="{DynamicResource SecondaryForegroundSolidColorBrush}" Text="{DynamicResource SkinUnsavedChanges}" />
+                            </Grid>
                             <StackPanel Grid.Column="1" Orientation="Horizontal">
                                 <Button Padding="8,8" Command="{Binding ResetChangesCommand}" Content="{DynamicResource Reset}"
                                     FontWeight="Medium" Foreground="{DynamicResource PrimaryForegroundSolidColorBrush}" Style="{StaticResource TextButton}" />
-                                <controls:AdvancedButton Height="32" Margin="8,0,0,0" Padding="12,0" Command="{Binding ConfirmChangesCommand}"
-                                    Content="{DynamicResource SaveChanges}" FontSize="12" ToolTipService.ShowOnDisabled="True">
-                                    <controls:AdvancedButton.Style>
-                                        <Style TargetType="controls:AdvancedButton" BasedOn="{StaticResource sm-default}">
+                                <Button Height="30" Margin="8,0,0,0" Padding="14,0" Command="{Binding ConfirmChangesCommand}"
+                                    Content="{DynamicResource SkinConfirm}" FontSize="12" FontWeight="Medium"
+                                    HorizontalContentAlignment="Center" VerticalContentAlignment="Center" ToolTipService.ShowOnDisabled="True">
+                                    <Button.Style>
+                                        <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
                                             <Style.Triggers>
-                                                <DataTrigger Binding="{Binding CanConfirmChanges}" Value="False">
+                                                <Trigger Property="IsEnabled" Value="False">
+                                                    <Setter Property="Opacity" Value="0.45" />
                                                     <Setter Property="ToolTip" Value="{DynamicResource SkinApplyUnavailable}" />
-                                                </DataTrigger>
+                                                </Trigger>
                                             </Style.Triggers>
                                         </Style>
-                                    </controls:AdvancedButton.Style>
-                                </controls:AdvancedButton>
+                                    </Button.Style>
+                                </Button>
                             </StackPanel>
                         </Grid>
                     </Border>

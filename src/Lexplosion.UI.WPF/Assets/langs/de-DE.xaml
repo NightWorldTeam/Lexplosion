@@ -986,4 +986,6 @@
     <s:String x:Key="SkinApplySimulated">Testvorgang abgeschlossen. Das Konto wurde nicht geändert.</s:String>
     <s:String x:Key="SkinApplyFailed">Änderungen konnten nicht angewendet werden.</s:String>
     <s:String x:Key="SkinCatalogEmpty">Keine passenden Skins gefunden.</s:String>
+    <s:String x:Key="SkinUnsavedChanges">Ungespeicherte Änderungen</s:String>
+    <s:String x:Key="SkinConfirm">Anwenden</s:String>
 </ResourceDictionary>
