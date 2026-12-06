@@ -15,9 +15,9 @@ public sealed class SkinCardSizeConverter : IValueConverter
             width = 0;
 
         if (parameter is string mode && mode == "Preview")
-            return Math.Max(144, width * 1.18);
+            return Math.Max(1, width * 1.18);
 
-        return Math.Max(124, Math.Min(184, width / 4 - 10));
+        return Math.Max(1, Math.Floor(width / 3) - 12);
     }
 
     public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture)
