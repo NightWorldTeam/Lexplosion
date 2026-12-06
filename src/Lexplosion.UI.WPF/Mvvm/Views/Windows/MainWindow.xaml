@@ -27,6 +27,7 @@
     ResizeMode="CanResize"
     SnapsToDevicePixels="True"
     UseLayoutRounding="True"
+    Background="{DynamicResource PageSolidColorBrush}"
     WindowStyle="SingleBorderWindow"
     mc:Ignorable="d">
 

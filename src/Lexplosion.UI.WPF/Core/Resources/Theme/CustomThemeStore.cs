@@ -145,20 +145,8 @@ public sealed class CustomThemeStore(string directory)
             throw new InvalidDataException("The theme file was changed outside the editor.");
 
         var updated = Create(definition);
-        var temporaryPath = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
-
-        try
-        {
-            File.WriteAllText(temporaryPath, ThemeToml.Serialize(updated.CustomDefinition));
-            File.Replace(temporaryPath, path, null);
-            updated.CustomThemePath = path;
-            return updated;
-        }
-        finally
-        {
-            if (File.Exists(temporaryPath))
-                File.Delete(temporaryPath);
-        }
+        WriteTheme(updated, path, replace: true);
+        return updated;
     }
 
     /// <summary>
@@ -208,12 +196,25 @@ public sealed class CustomThemeStore(string directory)
         var theme = Create(definition);
         Directory.CreateDirectory(_directory);
         var path = Path.Combine(_directory, Guid.NewGuid().ToString("N") + ".lexTheme");
-        var temporaryPath = path + ".tmp";
+        WriteTheme(theme, path, replace: false);
+        return theme;
+    }
 
+    /// <summary>
+    /// Publishes a complete theme file and removes temporary data on failure.
+    /// New files must not overwrite an existing theme.
+    /// </summary>
+    private static void WriteTheme(ThemeModel theme, string path, bool replace)
+    {
+        var temporaryPath = replace ? path + "." + Guid.NewGuid().ToString("N") + ".tmp" : path + ".tmp";
         try
         {
             File.WriteAllText(temporaryPath, ThemeToml.Serialize(theme.CustomDefinition));
-            File.Move(temporaryPath, path);
+            if (replace)
+                File.Replace(temporaryPath, path, null);
+            else
+                File.Move(temporaryPath, path);
+
             theme.CustomThemePath = path;
         }
         finally
@@ -221,6 +222,5 @@ public sealed class CustomThemeStore(string directory)
             if (File.Exists(temporaryPath))
                 File.Delete(temporaryPath);
         }
-        return theme;
     }
 }

@@ -3,6 +3,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Media;
+using System.Windows.Input;
 using Forms = System.Windows.Forms;
 
 namespace Lexplosion.UI.WPF.Core
@@ -121,7 +122,18 @@ namespace Lexplosion.UI.WPF.Core
         private static void OnOpened(object sender, RoutedEventArgs e)
         {
             var tooltip = (ToolTip)sender;
-            if (!TryGetWindowBounds(tooltip.PlacementTarget, out var bounds, out _))
+            RestoreSize(tooltip);
+            if (tooltip.PlacementTarget is not FrameworkElement target)
+                return;
+
+            if (!target.IsLoaded || !target.IsVisible)
+            {
+                tooltip.IsOpen = false;
+                return;
+            }
+
+            AttachLifetime(tooltip, target);
+            if (!TryGetWindowBounds(target, out var bounds, out _))
                 return;
 
             // Explicit placement on an individual tooltip must not bypass the constraint.
@@ -130,22 +142,55 @@ namespace Lexplosion.UI.WPF.Core
             tooltip.SetCurrentValue(FrameworkElement.MaxWidthProperty, Math.Min(tooltip.MaxWidth, bounds.Width));
             tooltip.SetCurrentValue(FrameworkElement.MaxHeightProperty, Math.Min(tooltip.MaxHeight, bounds.Height));
 
-            // Popups are independent HWNDs. Close on owner movement or resizing
-            // instead of leaving a tooltip at its old screen position.
-            var owner = Window.GetWindow(tooltip.PlacementTarget);
-            if (owner == null)
-                return;
+        }
 
-            EventHandler close = (s, args) => tooltip.IsOpen = false;
-            SizeChangedEventHandler resize = (s, args) => tooltip.IsOpen = false;
-            owner.LocationChanged += close;
-            owner.Deactivated += close;
-            owner.SizeChanged += resize;
+        /// <summary>
+        /// Closes a popup when its target is removed, recycled or moved by scrolling.
+        /// All subscriptions are removed when the tooltip closes.
+        /// </summary>
+        private static void AttachLifetime(ToolTip tooltip, FrameworkElement target)
+        {
+            var owner = Window.GetWindow(target);
+            EventHandler close = (sender, args) => tooltip.IsOpen = false;
+            RoutedEventHandler unloaded = (sender, args) => tooltip.IsOpen = false;
+            DependencyPropertyChangedEventHandler changed = (sender, args) => tooltip.IsOpen = false;
+            SizeChangedEventHandler resize = (sender, args) => tooltip.IsOpen = false;
+            KeyEventHandler key = (sender, args) =>
+            {
+                if (args.Key == Key.Escape)
+                    tooltip.IsOpen = false;
+            };
+            ScrollChangedEventHandler scroll = (sender, args) =>
+            {
+                if (args.VerticalChange != 0 || args.HorizontalChange != 0)
+                    tooltip.IsOpen = false;
+            };
+
+            target.Unloaded += unloaded;
+            target.IsVisibleChanged += changed;
+            target.DataContextChanged += changed;
+            if (owner != null)
+            {
+                owner.LocationChanged += close;
+                owner.Deactivated += close;
+                owner.SizeChanged += resize;
+                owner.AddHandler(UIElement.PreviewKeyDownEvent, key, true);
+                owner.AddHandler(ScrollViewer.ScrollChangedEvent, scroll, true);
+            }
+
             tooltip.SetValue(DetachOwnerProperty, (Action)(() =>
             {
-                owner.LocationChanged -= close;
-                owner.Deactivated -= close;
-                owner.SizeChanged -= resize;
+                target.Unloaded -= unloaded;
+                target.IsVisibleChanged -= changed;
+                target.DataContextChanged -= changed;
+                if (owner != null)
+                {
+                    owner.LocationChanged -= close;
+                    owner.Deactivated -= close;
+                    owner.SizeChanged -= resize;
+                    owner.RemoveHandler(UIElement.PreviewKeyDownEvent, key);
+                    owner.RemoveHandler(ScrollViewer.ScrollChangedEvent, scroll);
+                }
             }));
         }
 

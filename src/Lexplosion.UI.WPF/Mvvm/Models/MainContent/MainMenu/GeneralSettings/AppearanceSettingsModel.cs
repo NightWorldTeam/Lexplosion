@@ -258,7 +258,7 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.MainContent.Content.GeneralSettings
             {
                 _isToolTipsEnabled = value;
                 OnPropertyChanged();
-                OnToolTipStateChanged();
+                RuntimeApp.ChangeToolTipState(IsToolTipsEnabled);
             }
         }
 
@@ -270,7 +270,7 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.MainContent.Content.GeneralSettings
             {
                 _initialShowDelay = value;
                 OnPropertyChanged();
-                OnInitialShowDelayChanged();
+                RuntimeApp.ChangeSettingInitialShowDelay(InitialShowDelay);
             }
         }
 
@@ -281,7 +281,7 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.MainContent.Content.GeneralSettings
             {
                 _betweenShowDelay = value;
                 OnPropertyChanged();
-                OnBetweenShowDelayChanged();
+                RuntimeApp.ChangeSettingBetweenShowDelay(BetweenShowDelay);
             }
         }
 
@@ -323,28 +323,6 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.MainContent.Content.GeneralSettings
             OnPropertyChanged(nameof(NewHexActivityColor));
         }
 
-        #region Private Methods
 
-
-        /// <summary>
-        /// Изменяет состояние всплывающих подсказок
-        /// </summary>
-        private void OnToolTipStateChanged()
-        {
-            RuntimeApp.ChangeToolTipState(IsToolTipsEnabled);
-        }
-
-        private void OnInitialShowDelayChanged()
-        {
-            RuntimeApp.ChangeSettingInitialShowDelay(InitialShowDelay);
-        }
-
-        private void OnBetweenShowDelayChanged()
-        {
-            RuntimeApp.ChangeSettingBetweenShowDelay(BetweenShowDelay);
-        }
-
-
-        #endregion Private Methods
     }
 }

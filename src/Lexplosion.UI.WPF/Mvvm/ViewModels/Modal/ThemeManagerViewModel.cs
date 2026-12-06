@@ -73,7 +73,7 @@ public sealed class ThemeManagerViewModel : ModalViewModelBase
         Editor = new ThemeEditorViewModel(_appCore, theme, duplicate, saved =>
         {
             if (saved && (theme == null || duplicate || _themeService.IsAuthoredTheme(theme)))
-                ShowAuthoredThemes();
+                ShowThemesTab(AuthoredThemesTab);
 
             Editor = null;
         }, Preview);
@@ -264,19 +264,18 @@ public sealed class ThemeManagerViewModel : ModalViewModelBase
         Closed += ReleaseViews;
     }
 
-    /// <summary>
-    /// Reveals locally created themes after a successful save.
-    /// </summary>
-    private void ShowAuthoredThemes()
-    {
-        ResetFilters();
-        SelectedTab = AuthoredThemesTab;
-    }
-
     private void ShowImportedThemes()
     {
+        ShowThemesTab(0);
+    }
+
+    /// <summary>
+    /// Reveals newly created or imported themes without retaining filters that hide them.
+    /// </summary>
+    private void ShowThemesTab(int tab)
+    {
         ResetFilters();
-        SelectedTab = 0;
+        SelectedTab = tab;
     }
 
     /// <summary>

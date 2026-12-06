@@ -20,6 +20,12 @@ namespace Lexplosion.UI.WPF.Mvvm.Views.Pages.MainContent.MainMenu
         public AppearanceSettingsView()
         {
             InitializeComponent();
+            Unloaded += (sender, args) =>
+            {
+                _favoriteExpansion.Cancel();
+                FavoriteThemesArrow?.BeginAnimation(RotateTransform.AngleProperty, null);
+                CompleteFavoriteThemesExpansion(FavoriteThemesExpander.IsExpanded);
+            };
             ThemeDragDrop.Attach(this, DragDropField, files =>
             {
                 if (DataContext is AppearanceSettingsViewModel viewModel)

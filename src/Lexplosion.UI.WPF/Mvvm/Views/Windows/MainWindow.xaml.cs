@@ -7,6 +7,8 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using Lexplosion.UI.WPF.Mvvm.ViewModels.Modal;
+using Lexplosion.UI.WPF.Mvvm.Views.Pages.AddonDetails;
+using Lexplosion.UI.WPF.Mvvm.ViewModels.AddonsRepositories;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Media.Imaging;
@@ -43,17 +45,49 @@ namespace Lexplosion.UI.WPF.Mvvm.Views.Windows
             ImageViewer.DataContext = appCore.GalleryManager;
 
             Loaded += MainWindow_Loaded;
-            PreviewKeyDown += OnThemePreviewKeyDown;
+            PreviewKeyDown += OnEscapeKeyDown;
         }
 
-        private void OnThemePreviewKeyDown(object sender, KeyEventArgs e)
+        private void OnEscapeKeyDown(object sender, KeyEventArgs e)
         {
-            if (e.Key != Key.Escape || _appCore.ModalNavigationStore.CurrentViewModel != null ||
-                _appCore.ModalNavigationStore.SuspendedViewModel is not ThemeManagerViewModel manager)
+            if (e.Key != Key.Escape || _appCore.ModalNavigationStore.CurrentViewModel != null || _appCore.GalleryManager.HasSelectedImage)
                 return;
 
-            e.Handled = true;
-            manager.ReturnFromPreview();
+            if (_appCore.ModalNavigationStore.SuspendedViewModel is ThemeManagerViewModel manager)
+            {
+                e.Handled = true;
+                manager.ReturnFromPreview();
+                return;
+            }
+
+            if (_appCore.NavigationStore.CurrentViewModel is not LexplosionAddonsRepositoryViewModel repository || !repository.IsAddonDetailsOpen)
+                return;
+
+            var details = FindVisibleAddonDetails(ContainerGrid);
+            if (details?.TryCloseFromEscape() == true)
+                e.Handled = true;
+        }
+
+        /// <summary>
+        /// Searches only realized, visible visuals without applying control templates.
+        /// </summary>
+        private static AddonDetailsView FindVisibleAddonDetails(DependencyObject element)
+        {
+            if (element is UIElement uiElement && !uiElement.IsVisible)
+                return null;
+
+            if (element is AddonDetailsView details)
+                return details;
+
+            int count = VisualTreeHelper.GetChildrenCount(element);
+            for (int i = 0; i < count; i++)
+            {
+                var child = FindVisibleAddonDetails(VisualTreeHelper.GetChild(element, i));
+                if (child != null)
+                    return child;
+            }
+
+            return null;
         }
 
         private void MainWindow_Loaded(object sender, RoutedEventArgs e)

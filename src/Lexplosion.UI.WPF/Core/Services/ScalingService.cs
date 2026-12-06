@@ -14,6 +14,8 @@ namespace Lexplosion.UI.WPF.Core.Services
         private readonly double _minHeight;
         private double _unscaledWidth;
         private double _unscaledHeight;
+        private double _appliedScale;
+
 
         public ScalingService(AppCore appCore, Window target, FrameworkElement targetContainer)
         {
@@ -46,37 +48,54 @@ namespace Lexplosion.UI.WPF.Core.Services
         }
 
         /// <summary>
-        /// Applies layout scaling once, independently of navigation and data loading.
-        /// Only optional window positioning is animated.
+        /// Applies a proportional resize in one layout pass. A short opacity transition
+        /// avoids fractional transforms and repeated native window resizing.
         /// </summary>
         public void Rescale(Window target, FrameworkElement targetContainer)
         {
             var settings = _appCore.Settings.Core;
-            var scale = settings.ZoomLevel >= 1 && !double.IsInfinity(settings.ZoomLevel) ? settings.ZoomLevel : 1;
+            double scale = settings.ZoomLevel >= 1 && !double.IsInfinity(settings.ZoomLevel) ? settings.ZoomLevel : 1;
+            if (_appliedScale == scale)
+                return;
+
+            bool animate = _appliedScale > 0 && settings.IsScalingAnimationEnabled && AnimationPreferences.Enabled &&
+                target.IsVisible && target.WindowState == WindowState.Normal;
+
+            // Retain the logical size rather than deriving it from a transient layout.
+            double width = Math.Max(_minWidth, _unscaledWidth) * scale;
+            double height = Math.Max(_minHeight, _unscaledHeight) * scale;
+            if (_appliedScale > 0 && target.WindowState == WindowState.Normal)
+            {
+                _unscaledWidth = Math.Max(_minWidth, target.Width / _appliedScale);
+                _unscaledHeight = Math.Max(_minHeight, target.Height / _appliedScale);
+                width = _unscaledWidth * scale;
+                height = _unscaledHeight * scale;
+            }
+
+            _appliedScale = scale;
             targetContainer.LayoutTransform = new ScaleTransform(scale, scale);
             target.MinWidth = _minWidth * scale;
             target.MinHeight = _minHeight * scale;
-            target.Width = Math.Max(target.MinWidth, _unscaledWidth * scale);
-            target.Height = Math.Max(target.MinHeight, _unscaledHeight * scale);
+            target.Width = width;
+            target.Height = height;
 
-            if (!settings.IsCenterWindowAuto || target.WindowState != WindowState.Normal) return;
+            if (settings.IsCenterWindowAuto && target.WindowState == WindowState.Normal)
+            {
+                var area = SystemParameters.WorkArea;
+                target.Left = area.Left + (area.Width - width) / 2;
+                target.Top = area.Top + (area.Height - height) / 2;
+            }
 
-            var area = SystemParameters.WorkArea;
-            var left = area.Left + (area.Width - target.Width) / 2;
-            var top = area.Top + (area.Height - target.Height) / 2;
-            var previousLeft = target.Left;
-            var previousTop = target.Top;
-
-            target.BeginAnimation(Window.LeftProperty, null);
-            target.BeginAnimation(Window.TopProperty, null);
-            target.Left = left;
-            target.Top = top;
-
-            if (!settings.IsScalingAnimationEnabled || !AnimationPreferences.Enabled || !target.IsVisible) return;
-
-            var duration = new Duration(TimeSpan.FromMilliseconds(200));
-            target.BeginAnimation(Window.LeftProperty, new DoubleAnimation(previousLeft, left, duration) { FillBehavior = FillBehavior.Stop });
-            target.BeginAnimation(Window.TopProperty, new DoubleAnimation(previousTop, top, duration) { FillBehavior = FillBehavior.Stop });
+            targetContainer.BeginAnimation(UIElement.OpacityProperty, null);
+            if (animate)
+            {
+                var fade = new DoubleAnimation(0.94, 1, TimeSpan.FromMilliseconds(160))
+                {
+                    EasingFunction = new SineEase { EasingMode = EasingMode.EaseOut },
+                    FillBehavior = FillBehavior.Stop
+                };
+                targetContainer.BeginAnimation(UIElement.OpacityProperty, fade);
+            }
         }
     }
 }

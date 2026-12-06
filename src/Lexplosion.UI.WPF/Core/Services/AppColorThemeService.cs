@@ -215,8 +215,7 @@ namespace Lexplosion.UI.WPF.Core.Services
         /// </summary>
         internal void UpdateCustomTheme(Theme theme, CustomThemeDefinition definition)
         {
-            if (!IsInstalledCustomTheme(theme))
-                throw new InvalidDataException("Theme is no longer installed.");
+            EnsureInstalledCustomTheme(theme);
 
             if (_themes.Any(item => !ReferenceEquals(item, theme) && string.Equals(item.Name, definition.Name, StringComparison.OrdinalIgnoreCase)))
                 throw new InvalidDataException("A theme with this name already exists.");
@@ -289,13 +288,18 @@ namespace Lexplosion.UI.WPF.Core.Services
             return theme?.CustomDefinition != null && _themes.Contains(theme);
         }
 
+        private void EnsureInstalledCustomTheme(Theme theme)
+        {
+            if (!IsInstalledCustomTheme(theme))
+                throw new InvalidDataException("Theme is no longer installed.");
+        }
+
         /// <summary>
         /// Exports a registered theme without modifying its installed file or saved accent.
         /// </summary>
         public void ExportCustomTheme(Theme theme, string path)
         {
-            if (!IsInstalledCustomTheme(theme))
-                throw new InvalidDataException("Theme is no longer installed.");
+            EnsureInstalledCustomTheme(theme);
 
             var directory = Path.GetFullPath(ThemesDirectory).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) + Path.DirectorySeparatorChar;
             if (Path.GetFullPath(path).StartsWith(directory, StringComparison.OrdinalIgnoreCase))
@@ -310,8 +314,7 @@ namespace Lexplosion.UI.WPF.Core.Services
         /// </summary>
         public void DeleteCustomTheme(Theme theme)
         {
-            if (!IsInstalledCustomTheme(theme))
-                throw new InvalidDataException("Theme is no longer installed.");
+            EnsureInstalledCustomTheme(theme);
 
             _customThemes.Delete(theme);
             var settingsChanged = _settingsCore.SetFavoriteTheme(theme.Name, false);
@@ -376,14 +379,22 @@ namespace Lexplosion.UI.WPF.Core.Services
         {
             if (theme.CustomDefinition != null)
             {
-                theme.ChangeActivityBrush(new SolidColorBrush(GetThemeAccent(theme)));
-                theme.IsFavorite = _settingsCore.IsFavoriteTheme(theme.Name);
+                RestoreThemePreferences(theme);
             }
 
             theme.SelectedEvent += SelectedThemeChanged;
             _themes.Add(theme);
             if (theme.IsFavorite)
                 _favoriteThemes.Add(theme);
+        }
+
+        /// <summary>
+        /// Applies persisted preferences to a newly loaded or replaced custom theme.
+        /// </summary>
+        private void RestoreThemePreferences(Theme theme)
+        {
+            theme.ChangeActivityBrush(new SolidColorBrush(GetThemeAccent(theme)));
+            theme.IsFavorite = _settingsCore.IsFavoriteTheme(theme.Name);
         }
 
         /// <summary>
@@ -427,8 +438,7 @@ namespace Lexplosion.UI.WPF.Core.Services
         /// </summary>
         private void ReplaceTheme(Theme previous, Theme updated)
         {
-            updated.ChangeActivityBrush(new SolidColorBrush(GetThemeAccent(updated)));
-            updated.IsFavorite = _settingsCore.IsFavoriteTheme(updated.Name);
+            RestoreThemePreferences(updated);
 
             previous.SelectedEvent -= SelectedThemeChanged;
             previous.IsSelected = false;
@@ -647,7 +657,6 @@ namespace Lexplosion.UI.WPF.Core.Services
             foreach (var theme in _themes)
             {
                 theme.SelectedEvent += SelectedThemeChanged;
-                //Runtime.DebugWrite(theme.Name + " >>> " + GlobalData.GeneralSettings.ThemeName, color: System.ConsoleColor.Red);
             }
 
             LoadCustomThemes();
