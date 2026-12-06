@@ -6,9 +6,12 @@
     xmlns:converters="clr-namespace:Lexplosion.UI.WPF.Core.Converters">
     <UserControl.Resources>
         <BooleanToVisibilityConverter x:Key="SkinVisibility" />
-        <converters:ThemeColumnsConverter x:Key="SkinColumnsConverter" />
+        <converters:SkinCardSizeConverter x:Key="SkinCardSizeConverter" />
+        
         <Style x:Key="SkinCard" TargetType="ListBoxItem">
-            <Setter Property="Padding" Value="8" />
+            <Setter Property="Padding" Value="6" />
+            <Setter Property="VerticalAlignment" Value="Top" />
+            <Setter Property="Width" Value="{Binding ActualWidth, RelativeSource={RelativeSource AncestorType=ListBox}, Converter={StaticResource SkinCardSizeConverter}}" />
             <Setter Property="Margin" Value="0,0,8,8" />
             <Setter Property="HorizontalContentAlignment" Value="Stretch" />
             <Setter Property="Template">
@@ -90,7 +93,7 @@
                             <RowDefinition Height="Auto" />
                             <RowDefinition Height="Auto" />
                         </Grid.RowDefinitions>
-                        <controls:SkinPreview x:Name="Preview" Margin="8" Texture="{Binding SelectedSkin.Texture}" IsSlim="{Binding IsSlim}" />
+                        <controls:SkinPreview x:Name="Preview" Margin="8" Texture="{Binding PreviewTexture}" IsSlim="{Binding IsSlim}" />
                         <TextBlock Grid.Row="1" Margin="12,0,12,8" HorizontalAlignment="Center"
                             Text="{Binding PreviewName}" TextTrimming="CharacterEllipsis"
                             Foreground="{DynamicResource SecondaryForegroundSolidColorBrush}" />
@@ -149,13 +152,13 @@
                             ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Auto">
                             <ListBox.ItemsPanel>
                                 <ItemsPanelTemplate>
-                                    <UniformGrid Columns="{Binding ActualWidth, RelativeSource={RelativeSource AncestorType=ListBox}, Converter={StaticResource SkinColumnsConverter}, ConverterParameter=170}" />
+                                    <WrapPanel />
                                 </ItemsPanelTemplate>
                             </ListBox.ItemsPanel>
                             <ListBox.ItemTemplate>
                                 <DataTemplate>
                                     <StackPanel>
-                                        <Image Source="{Binding Thumbnail}" Height="{Binding ActualWidth, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" MaxHeight="220" Stretch="Uniform" RenderOptions.BitmapScalingMode="NearestNeighbor" />
+                                        <Image Source="{Binding Thumbnail}" Height="{Binding ActualWidth, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Stretch="Uniform" RenderOptions.BitmapScalingMode="NearestNeighbor" />
                                         <TextBlock Margin="0,8,0,0" HorizontalAlignment="Center" Text="{Binding Name}" ToolTip="{Binding Name}" TextTrimming="CharacterEllipsis"
                                             Foreground="{DynamicResource PrimaryForegroundSolidColorBrush}" />
                                     </StackPanel>

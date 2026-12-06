@@ -4,6 +4,9 @@ using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using System.Windows.Media.Imaging;
 using System.Windows.Data;
 using System.Windows.Input;
 using Lexplosion.Logic.Management.Accounts;
@@ -32,11 +35,20 @@ public sealed class SkinManagerViewModel : ModalViewModelBase
     public ICommand OpenFolderCommand { get; }
     public ICommand RefreshCommand { get; }
 
+    private CancellationTokenSource? _accountLoad;
+    private bool _closed;
+    private BitmapSource? _accountTexture;
+    public BitmapSource? PreviewTexture => SelectedSkin?.Texture ?? _accountTexture;
+
     private Account? _selectedAccount;
     public Account? SelectedAccount
     {
         get => _selectedAccount;
-        set => RaiseAndSetIfChanged(ref _selectedAccount, value);
+        set
+        {
+            if (RaiseAndSetIfChanged(ref _selectedAccount, value))
+                _ = LoadAccountSkinAsync(value);
+        }
     }
 
     private LocalSkin? _selectedSkin;
@@ -51,6 +63,7 @@ public sealed class SkinManagerViewModel : ModalViewModelBase
                     ModelIndex = slim ? 1 : 0;
 
                 OnPropertyChanged(nameof(PreviewName));
+                OnPropertyChanged(nameof(PreviewTexture));
             }
         }
     }
@@ -71,7 +84,7 @@ public sealed class SkinManagerViewModel : ModalViewModelBase
     }
 
     public bool IsSlim => ModelIndex == 1;
-    public string PreviewName => SelectedSkin?.Name ?? Resource("Default");
+    public string PreviewName => SelectedSkin?.Name ?? (_accountTexture != null ? SelectedAccount?.Login : null) ?? Resource("Default");
 
     private string _searchText = string.Empty;
     public string SearchText
@@ -109,13 +122,62 @@ public sealed class SkinManagerViewModel : ModalViewModelBase
         _appCore = appCore;
         _store = new LocalSkinStore(Path.Combine(appCore.Settings.ServiceContainer.DirectoryService.DirectoryPath, "skins"));
         Accounts = Account.List.ToArray();
-        SelectedAccount = Account.LaunchAccount ?? Accounts.FirstOrDefault();
         Skins = new ListCollectionView(_skins);
         Skins.Filter = item => item is LocalSkin skin && skin.Name.IndexOf(SearchText ?? string.Empty, StringComparison.OrdinalIgnoreCase) >= 0;
         ImportCommand = new RelayCommand(_ => ChooseFiles());
         OpenFolderCommand = new RelayCommand(_ => OpenFolder());
         RefreshCommand = new RelayCommand(_ => Refresh());
         Refresh();
+        Closed += () =>
+        {
+            _closed = true;
+            _accountLoad?.Cancel();
+        };
+        SelectedAccount = Account.LaunchAccount ?? Accounts.FirstOrDefault();
+    }
+
+    /// <summary>
+    /// Loads the selected account's public texture without changing its authentication or skin.
+    /// A late response must never replace another account or a manually selected wardrobe skin.
+    /// </summary>
+    private async Task LoadAccountSkinAsync(Account? account)
+    {
+        _accountLoad?.Cancel();
+        var request = new CancellationTokenSource();
+        _accountLoad = request;
+        _accountTexture = null;
+        SelectedSkin = null;
+        ModelIndex = 0;
+        OnPropertyChanged(nameof(PreviewTexture));
+        OnPropertyChanged(nameof(PreviewName));
+
+        try
+        {
+            if (account == null)
+                return;
+
+            var result = await AccountSkinLoader.LoadAsync(account, request.Token);
+            if (_closed || request.IsCancellationRequested || !ReferenceEquals(_accountLoad, request))
+                return;
+
+            _accountTexture = result?.Texture;
+            if (SelectedSkin == null)
+            {
+                ModelIndex = result?.IsSlim == true ? 1 : 0;
+                OnPropertyChanged(nameof(PreviewTexture));
+                OnPropertyChanged(nameof(PreviewName));
+            }
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        finally
+        {
+            if (ReferenceEquals(_accountLoad, request))
+                _accountLoad = null;
+
+            request.Dispose();
+        }
     }
 
     private void ChooseFiles()
@@ -175,7 +237,7 @@ public sealed class SkinManagerViewModel : ModalViewModelBase
                 _skins.Add(skin);
             }
 
-            SelectedSkin = _skins.FirstOrDefault(skin => skin.Path == selectedPath) ?? _skins.First();
+            SelectedSkin = _skins.FirstOrDefault(skin => skin.Path == selectedPath);
             Status = string.Empty;
         }
         catch (Exception ex) when (LocalSkinStore.IsFileError(ex))

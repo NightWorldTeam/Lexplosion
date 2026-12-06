@@ -39,6 +39,11 @@ public static class SkinTexture
     public static BitmapSource Load(string path)
     {
         using var stream = File.OpenRead(path);
+        return Load(stream);
+    }
+
+    public static BitmapSource Load(Stream stream)
+    {
         if (stream.Length < 24 || stream.Length > 1024 * 1024)
             throw new InvalidDataException("Invalid skin file size.");
 
