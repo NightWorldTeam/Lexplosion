@@ -30,6 +30,34 @@ public partial class SkinManagerView : UserControl
             Preview?.SetOuterLayerVisible(toggle.IsChecked == true);
     }
 
+    /// <summary>
+    /// Builds the menu for the current recycled container without compiled XAML
+    /// event connections inside the style's property setter.
+    /// </summary>
+    private void OnSkinContextMenuOpening(object sender, ContextMenuEventArgs e)
+    {
+        if (sender is not ListBoxItem container || container.DataContext is not LocalSkin skin)
+        {
+            e.Handled = true;
+            return;
+        }
+
+        var menu = container.ContextMenu;
+        menu.Items.Clear();
+        menu.Items.Add(CreateSkinMenuItem("SkinRename", skin, skin.CanModify, OnRenameSkin));
+        menu.Items.Add(CreateSkinMenuItem("SkinExport", skin, true, OnExportSkin));
+        menu.Items.Add(new Separator());
+        menu.Items.Add(CreateSkinMenuItem("SkinDelete", skin, skin.CanModify, OnDeleteSkin));
+    }
+
+    private MenuItem CreateSkinMenuItem(string resourceKey, LocalSkin skin, bool enabled, RoutedEventHandler handler)
+    {
+        var item = new MenuItem { DataContext = skin, IsEnabled = enabled };
+        item.SetResourceReference(HeaderedItemsControl.HeaderProperty, resourceKey);
+        item.Click += handler;
+        return item;
+    }
+
     private void OnRenameSkin(object sender, RoutedEventArgs e)
     {
         if (DataContext is not SkinManagerViewModel model || sender is not MenuItem item || item.DataContext is not LocalSkin skin || !skin.CanModify)
