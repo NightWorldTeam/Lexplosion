@@ -206,7 +206,6 @@
                         <Grid.RowDefinitions>
                             <RowDefinition Height="*" />
                             <RowDefinition Height="Auto" />
-                            <RowDefinition Height="Auto" />
                         </Grid.RowDefinitions>
                         <controls:SkinPreview x:Name="Preview" Margin="8" Texture="{Binding PreviewTexture}" IsSlim="{Binding IsSlim}" />
                         <Border Grid.Row="1" Padding="6" BorderBrush="{DynamicResource SeparateSolidColorBrush}" BorderThickness="0,1,0,0">
@@ -246,27 +245,11 @@
                                     Style="{StaticResource TransparentAdvancedButton}" />
                             </Grid>
                         </Border>
-                        <StackPanel Grid.Row="2" Margin="8,2,8,8">
-                            <TextBlock Margin="0,0,0,6" HorizontalAlignment="Center"
-                                Foreground="{DynamicResource ActivitySolidColorBrush}" Text="{DynamicResource SkinInstalled}"
-                                Visibility="{Binding IsPreviewInstalled, Converter={StaticResource SkinVisibility}}" />
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="Auto" />
-                                </Grid.ColumnDefinitions>
-                                <Button Height="32" Command="{Binding ApplySkinCommand}" Content="{DynamicResource SkinApply}"
-                                    ToolTip="{DynamicResource SkinApplyHint}" ToolTipService.ShowOnDisabled="True"
-                                    Visibility="{Binding IsSkinsTab, Converter={StaticResource SkinVisibility}}" />
-                                <Button Height="32" Command="{Binding ApplyCapeCommand}" Content="{DynamicResource SkinApplyCape}"
-                                    Visibility="{Binding IsCapesTab, Converter={StaticResource SkinVisibility}}" />
-                                <Button Grid.Column="1" Margin="6,0,0,0" Padding="10,0" Height="32" Command="{Binding ShowCurrentSkinCommand}"
-                                    Content="{DynamicResource SkinCurrent}" Style="{StaticResource GhostButton}" />
-                            </Grid>
-                            <TextBlock Margin="0,6,0,0" TextWrapping="Wrap" Text="{DynamicResource SkinApplyUnavailable}"
-                                Foreground="{DynamicResource SecondaryForegroundSolidColorBrush}"
-                                Visibility="{Binding IsApplyUnavailable, Converter={StaticResource SkinVisibility}}" />
-                        </StackPanel>
+                        <Border HorizontalAlignment="Left" VerticalAlignment="Top" Margin="12" Padding="8,4" CornerRadius="4"
+                            Background="{DynamicResource PrimarySolidColorBrush}" IsHitTestVisible="False"
+                            Visibility="{Binding IsPreviewInstalled, Converter={StaticResource SkinVisibility}}">
+                            <TextBlock Foreground="{DynamicResource ActivitySolidColorBrush}" Text="{DynamicResource SkinInstalled}" />
+                        </Border>
                     </Grid>
                 </Border>
 
@@ -276,12 +259,46 @@
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="*" />
                     </Grid.RowDefinitions>
-                    <controls:UIUnderlineTabControl Height="36" HorizontalAlignment="Left" Background="Transparent"
-                        BorderBrush="Transparent" BorderThickness="0" TabPanelPadding="0" SelectedIndex="{Binding SelectedTab, Mode=TwoWay}">
-                        <TabItem Header="SkinLocal" Style="{StaticResource UITabItem}" />
-                        <TabItem Header="Catalog" Style="{StaticResource UITabItem}" />
-                        <TabItem Header="SkinCapes" Style="{StaticResource UITabItem}" />
-                    </controls:UIUnderlineTabControl>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <controls:UIUnderlineTabControl Height="36" HorizontalAlignment="Left" Background="Transparent"
+                            BorderBrush="Transparent" BorderThickness="0" TabPanelPadding="0" SelectedIndex="{Binding SelectedTab, Mode=TwoWay}">
+                            <TabItem Header="SkinLocal" Style="{StaticResource UITabItem}" />
+                            <TabItem Header="Catalog" Style="{StaticResource UITabItem}" />
+                            <TabItem Header="SkinCapes" Style="{StaticResource UITabItem}" />
+                        </controls:UIUnderlineTabControl>
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                            <Button Height="28" Padding="10,0" Margin="8,0,0,0" Command="{Binding ShowCurrentSkinCommand}"
+                                Content="{DynamicResource SkinCurrent}">
+                                <Button.Style>
+                                    <Style TargetType="Button" BasedOn="{StaticResource GhostButton}">
+                                        <Style.Triggers>
+                                            <Trigger Property="IsEnabled" Value="False">
+                                                <Setter Property="Visibility" Value="Collapsed" />
+                                            </Trigger>
+                                            <DataTrigger Binding="{Binding IsPreviewInstalled}" Value="True">
+                                                <Setter Property="Visibility" Value="Collapsed" />
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding IsCapesTab}" Value="True">
+                                                <Setter Property="Visibility" Value="Collapsed" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Button.Style>
+                            </Button>
+                            <Button Height="28" Padding="12,0" Margin="8,0,0,0" Command="{Binding ApplySkinCommand}"
+                                HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
+                                Content="{DynamicResource SkinApply}" ToolTip="{DynamicResource SkinApplyHint}"
+                                Visibility="{Binding CanApplySkin, Converter={StaticResource SkinVisibility}}" />
+                            <Button Height="28" Padding="12,0" Margin="8,0,0,0" Command="{Binding ApplyCapeCommand}"
+                                HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
+                                Content="{DynamicResource SkinApplyCape}"
+                                Visibility="{Binding CanApplyCape, Converter={StaticResource SkinVisibility}}" />
+                        </StackPanel>
+                    </Grid>
 
                     <Grid Grid.Row="1" Margin="0,8" Visibility="{Binding IsSkinsTab, Converter={StaticResource SkinVisibility}}">
                         <Grid.ColumnDefinitions>
