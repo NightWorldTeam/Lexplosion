@@ -72,10 +72,11 @@ public sealed class LocalSkinStore(string directory)
     }
 }
 
-public sealed class LocalSkin(string path, BitmapSource texture)
+public sealed class LocalSkin(string path, BitmapSource texture, bool? builtInSlim = null)
 {
     public string Path { get; } = path;
     public string Name { get; } = System.IO.Path.GetFileNameWithoutExtension(path);
+    public bool? BuiltInSlim { get; } = builtInSlim;
     public BitmapSource Texture { get; } = texture;
-    public ImageSource Thumbnail { get; } = SkinTexture.CreateThumbnail(texture);
+    public ImageSource Thumbnail { get; } = SkinTexture.CreateThumbnail(texture, builtInSlim == true);
 }

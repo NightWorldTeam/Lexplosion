@@ -8,6 +8,7 @@ using System.Windows.Data;
 using System.Windows.Input;
 using Lexplosion.Logic.Management.Accounts;
 using Lexplosion.UI.WPF.Commands;
+using Lexplosion.UI.WPF.Controls;
 using Lexplosion.UI.WPF.Core;
 using Lexplosion.UI.WPF.Core.Modal;
 using Lexplosion.UI.WPF.Core.Resources.Skin;
@@ -30,7 +31,6 @@ public sealed class SkinManagerViewModel : ModalViewModelBase
     public ICommand ImportCommand { get; }
     public ICommand OpenFolderCommand { get; }
     public ICommand RefreshCommand { get; }
-    public ICommand ResetSkinCommand { get; }
 
     private Account? _selectedAccount;
     public Account? SelectedAccount
@@ -46,7 +46,12 @@ public sealed class SkinManagerViewModel : ModalViewModelBase
         set
         {
             if (RaiseAndSetIfChanged(ref _selectedSkin, value))
+            {
+                if (value?.BuiltInSlim is bool slim)
+                    ModelIndex = slim ? 1 : 0;
+
                 OnPropertyChanged(nameof(PreviewName));
+            }
         }
     }
 
@@ -57,7 +62,11 @@ public sealed class SkinManagerViewModel : ModalViewModelBase
         set
         {
             if (RaiseAndSetIfChanged(ref _modelIndex, value))
+            {
                 OnPropertyChanged(nameof(IsSlim));
+                if (SelectedSkin?.BuiltInSlim is bool slim && slim != IsSlim)
+                    SelectedSkin = _skins.FirstOrDefault(skin => skin.BuiltInSlim == IsSlim) ?? SelectedSkin;
+            }
         }
     }
 
@@ -106,7 +115,6 @@ public sealed class SkinManagerViewModel : ModalViewModelBase
         ImportCommand = new RelayCommand(_ => ChooseFiles());
         OpenFolderCommand = new RelayCommand(_ => OpenFolder());
         RefreshCommand = new RelayCommand(_ => Refresh());
-        ResetSkinCommand = new RelayCommand(_ => SelectedSkin = null);
         Refresh();
     }
 
@@ -160,12 +168,14 @@ public sealed class SkinManagerViewModel : ModalViewModelBase
         {
             var skins = _store.LoadAll().ToArray();
             _skins.Clear();
+            _skins.Add(new LocalSkin("Steve", SkinTexture.GetDefault(false), false));
+            _skins.Add(new LocalSkin("Alex", SkinTexture.GetDefault(true), true));
             foreach (var skin in skins)
             {
                 _skins.Add(skin);
             }
 
-            SelectedSkin = _skins.FirstOrDefault(skin => skin.Path == selectedPath);
+            SelectedSkin = _skins.FirstOrDefault(skin => skin.Path == selectedPath) ?? _skins.First();
             Status = string.Empty;
         }
         catch (Exception ex) when (LocalSkinStore.IsFileError(ex))

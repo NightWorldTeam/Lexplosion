@@ -24,66 +24,16 @@ public static class SkinTexture
 
     private static BitmapSource CreateDefault(bool slim)
     {
-        var pixels = new byte[64 * 64 * 4];
-        var skin = Color.FromRgb(183, 137, 103);
-        var hair = slim ? Color.FromRgb(163, 87, 39) : Color.FromRgb(67, 43, 31);
-        var shirt = slim ? Color.FromRgb(101, 147, 75) : Color.FromRgb(35, 154, 159);
-        var trousers = slim ? Color.FromRgb(101, 74, 54) : Color.FromRgb(65, 62, 132);
-        var shoes = Color.FromRgb(61, 62, 65);
-
-        void Fill(int x, int y, int width, int height, Color color)
-        {
-            for (int row = y; row < y + height; row++)
-            {
-                for (int column = x; column < x + width; column++)
-                {
-                    int index = (row * 64 + column) * 4;
-                    int shade = (row * 7 + column * 11) % 13 - 6;
-                    pixels[index] = (byte)Math.Max(0, Math.Min(255, color.B + shade));
-                    pixels[index + 1] = (byte)Math.Max(0, Math.Min(255, color.G + shade));
-                    pixels[index + 2] = (byte)Math.Max(0, Math.Min(255, color.R + shade));
-                    pixels[index + 3] = 255;
-                }
-            }
-        }
-
-        void Part(int u, int v, int w, int h, int d, Color color)
-        {
-            Fill(u + d, v, w * 2, d, color);
-            Fill(u, v + d, w * 2 + d * 2, h, color);
-        }
-
-        Part(0, 0, 8, 8, 8, skin);
-        Fill(8, 0, 8, 8, hair);
-        Fill(0, 8, 32, 2, hair);
-        Fill(24, 10, 8, 6, hair);
-        Fill(0, 10, 8, 4, hair);
-        Fill(16, 10, 8, 4, hair);
-        Fill(9, 12, 2, 1, Colors.White);
-        Fill(13, 12, 2, 1, Colors.White);
-        Fill(10, 12, 1, 1, slim ? Colors.Green : Colors.DarkSlateBlue);
-        Fill(13, 12, 1, 1, slim ? Colors.Green : Colors.DarkSlateBlue);
-        Fill(11, 14, 2, 1, Color.FromRgb(125, 79, 59));
-        Part(16, 16, 8, 12, 4, shirt);
-
-        int arm = slim ? 3 : 4;
-        foreach (var origin in new[] { new Int32Rect(40, 16, 0, 0), new Int32Rect(32, 48, 0, 0) })
-        {
-            Part(origin.X, origin.Y, arm, 12, 4, skin);
-            Fill(origin.X + 4, origin.Y, arm * 2, 4, shirt);
-            Fill(origin.X, origin.Y + 4, arm * 2 + 8, 4, shirt);
-        }
-
-        foreach (var origin in new[] { new Int32Rect(0, 16, 0, 0), new Int32Rect(16, 48, 0, 0) })
-        {
-            Part(origin.X, origin.Y, 4, 12, 4, trousers);
-            Fill(origin.X, origin.Y + 14, 16, 2, shoes);
-            Fill(origin.X + 8, origin.Y, 4, 4, shoes);
-        }
-
-        var bitmap = BitmapSource.Create(64, 64, 96, 96, PixelFormats.Bgra32, null, pixels, 64 * 4);
-        bitmap.Freeze();
-        return bitmap;
+        string name = slim ? "alex" : "steve";
+        var uri = new Uri("pack://application:,,,/Lexplosion;component/Assets/images/skins/" + name + ".png");
+        var bitmap = new BitmapImage();
+        bitmap.BeginInit();
+        bitmap.UriSource = uri;
+        bitmap.CacheOption = BitmapCacheOption.OnLoad;
+        bitmap.EndInit();
+        var texture = new FormatConvertedBitmap(bitmap, PixelFormats.Bgra32, null, 0);
+        texture.Freeze();
+        return texture;
     }
 
     public static BitmapSource Load(string path)
@@ -119,21 +69,22 @@ public static class SkinTexture
         return crop;
     }
 
-    public static ImageSource CreateThumbnail(BitmapSource texture)
+    public static ImageSource CreateThumbnail(BitmapSource texture, bool slim = false)
     {
+        int arm = slim ? 3 : 4;
         var drawing = new DrawingGroup();
         using (var context = drawing.Open())
         {
             Draw(context, texture, 8, 8, 8, 8, 4, 0);
             Draw(context, texture, 20, 20, 8, 12, 4, 8);
-            Draw(context, texture, 44, 20, 4, 12, 0, 8);
-            Draw(context, texture, 36, 52, 4, 12, 12, 8);
+            Draw(context, texture, 44, 20, arm, 12, 4 - arm, 8);
+            Draw(context, texture, 36, 52, arm, 12, 12, 8);
             Draw(context, texture, 4, 20, 4, 12, 4, 20);
             Draw(context, texture, 20, 52, 4, 12, 8, 20);
             Draw(context, texture, 40, 8, 8, 8, 4, 0);
             Draw(context, texture, 20, 36, 8, 12, 4, 8);
-            Draw(context, texture, 44, 36, 4, 12, 0, 8);
-            Draw(context, texture, 52, 52, 4, 12, 12, 8);
+            Draw(context, texture, 44, 36, arm, 12, 4 - arm, 8);
+            Draw(context, texture, 52, 52, arm, 12, 12, 8);
             Draw(context, texture, 4, 36, 4, 12, 4, 20);
             Draw(context, texture, 4, 52, 4, 12, 8, 20);
         }

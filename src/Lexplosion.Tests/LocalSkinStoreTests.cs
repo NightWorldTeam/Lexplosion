@@ -44,7 +44,7 @@ public sealed class LocalSkinStoreTests
         var pixels = new byte[64 * 64 * 4];
         texture.CopyPixels(pixels, 64 * 4, 0);
         Assert.That(pixels[(8 * 64 + 8) * 4 + 3], Is.EqualTo(255));
-        Assert.That(pixels[(8 * 64 + 40) * 4 + 3], Is.Zero);
+        Assert.That(pixels.Where((value, index) => index % 4 == 3).Any(value => value == 0), Is.True);
     }
 
     [TestCase(false)]

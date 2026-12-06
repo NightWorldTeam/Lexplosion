@@ -399,5 +399,5 @@
     <!--  endregion Profile  -->
     <sys:String x:Key="PDStar">M12,2 L15.1,8.3 L22,9.3 L17,14.2 L18.2,21.1 L12,17.8 L5.8,21.1 L7,14.2 L2,9.3 L8.9,8.3 Z M12,6.5 L10.3,10 L6.4,10.6 L9.2,13.3 L8.5,17.2 L12,15.3 L15.5,17.2 L14.8,13.3 L17.6,10.6 L13.7,10 Z</sys:String>
     <sys:String x:Key="PDStarFilled">M12,2 L15.1,8.3 L22,9.3 L17,14.2 L18.2,21.1 L12,17.8 L5.8,21.1 L7,14.2 L2,9.3 L8.9,8.3 Z</sys:String>
-    <sys:String x:Key="PDSkinManager">M7,3 L10,2 Q12,6 14,2 L17,3 L23,7 L19,13 L17,11 L17,22 L7,22 L7,11 L5,13 L1,7 Z</sys:String>
+    <sys:String x:Key="PDSkinManager">M3,7 L8,4 L10,6 L14,6 L16,4 L21,7 L18,12 L16,11 L16,21 L8,21 L8,11 L6,12 Z M5.7,7.7 L6.8,9.5 L10,8 L10,19 L14,19 L14,8 L17.2,9.5 L18.3,7.7 L15.7,6.1 L14.7,8 L9.3,8 L8.3,6.1 Z</sys:String>
 </ResourceDictionary>
