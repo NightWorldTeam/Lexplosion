@@ -35,27 +35,14 @@ public sealed class HomeViewModel : ViewModelBase, IAsyncLoadable
 	public bool IsFeaturedLoading
 	{
 		get => _isFeaturedLoading;
-		private set
-		{
-			if (_isFeaturedLoading == value)
-				return;
-			_isFeaturedLoading = value;
-			OnPropertyChanged();
-		}
+		private set => RaiseAndSetIfChanged(ref _isFeaturedLoading, value);
 	}
 
 	private bool _isFilterPanelVisible = true;
 	public bool IsFilterPanelVisible
 	{
 		get => _isFilterPanelVisible;
-		set
-		{
-			if (_isFilterPanelVisible == value)
-				return;
-
-			_isFilterPanelVisible = value;
-			OnPropertyChanged();
-		}
+		set => RaiseAndSetIfChanged(ref _isFilterPanelVisible, value);
 	}
 
 

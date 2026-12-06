@@ -382,11 +382,9 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.MainContent
             InstancesCollectionViewSource.Filter = (i =>
             {
                 var instanceModelBase = i as InstanceModelBase;
-                var searchBoxRes = string.IsNullOrEmpty(SearchText) ? true : instanceModelBase.Name.IndexOf(SearchText, System.StringComparison.InvariantCultureIgnoreCase) > -1;
-                var selectedVersionRes = false;
+                bool matchesSearch = string.IsNullOrEmpty(SearchText) ||
+                    instanceModelBase.Name.IndexOf(SearchText, StringComparison.InvariantCultureIgnoreCase) > -1;
 
-
-                // check versions
                 if (FilterPanel.SelectedVersion == null)
                 {
                     FilterPanel.SelectedVersion = FilterPanel.Versions[0];
@@ -394,47 +392,21 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.MainContent
                     OnPropertyChanged(nameof(FilterPanel.SelectedIndex));
                 }
 
-                if (FilterPanel.SelectedVersion.Id == "All" || FilterPanel.SelectedVersion.Id == instanceModelBase.GameVersion.Id)
-                {
-                    selectedVersionRes = true;
-                }
-                else
-                {
+                if (FilterPanel.SelectedVersion.Id != "All" && FilterPanel.SelectedVersion.Id != instanceModelBase.GameVersion.Id)
                     return false;
-                }
 
-                var selectedSourceRes = false;
-
-                // check source
-                if (FilterPanel.SelectedSource.Value == InstanceSource.None || FilterPanel.SelectedSource.Value == instanceModelBase.Source)
-                {
-                    selectedSourceRes = true;
-                }
-                else
-                {
+                if (FilterPanel.SelectedSource.Value != InstanceSource.None && FilterPanel.SelectedSource.Value != instanceModelBase.Source)
                     return false;
-                }
 
-                // categories with or/and operators
-
-                // skip first element because its version.
-                var categories = instanceModelBase.BaseData.Categories.Skip(0);
-
-                var selectedCategoriesRes = false;
                 if (FilterPanel.SelectedCategories.Count == 0)
-                {
-                    return selectedSourceRes && selectedVersionRes && searchBoxRes;
-                }
-                else if (FilterPanel.IsOperatorAnd)
-                {
-                    selectedCategoriesRes = categories.Union(FilterPanel.SelectedCategories).ToArray().Length == categories.Count();
-                }
-                else
-                {
-                    selectedCategoriesRes = categories.Intersect(FilterPanel.SelectedCategories).Any();
-                }
+                    return matchesSearch;
 
-                return selectedCategoriesRes && selectedSourceRes && selectedVersionRes && searchBoxRes;
+                var categories = instanceModelBase.BaseData.Categories;
+                bool matchesCategories = FilterPanel.IsOperatorAnd
+                    ? categories.Union(FilterPanel.SelectedCategories).Count() == categories.Count()
+                    : categories.Intersect(FilterPanel.SelectedCategories).Any();
+
+                return matchesCategories && matchesSearch;
             });
             OnPropertyChanged(nameof(CanReorderInstances));
         }

@@ -24,7 +24,7 @@ namespace Lexplosion.UI.WPF.Stores
             get => _currentViewModel; private set
             {
                 _currentViewModel = value;
-                OnCurrentViewModelChanged();
+                CurrentViewModelChanged?.Invoke();
             }
         }
 
@@ -77,26 +77,23 @@ namespace Lexplosion.UI.WPF.Stores
 
         public void RegisterAbstractFactory(Type type, ModalFactoryBase factory) 
         {
-            if (_modalAbstractFactoriesByType.ContainsKey(type))
-                throw new ArgumentException($"{type.ToString()} уже существует в словаре абстрактных фабрик модального окна");
-
-            _modalAbstractFactoriesByType.Add(type, factory.Create);
+            RegisterAbstractFactory(type, factory.Create);
         }
 
         public void RegisterAbstractFactory(Type type, Func<IModalViewModel> factory)
         {
             if (_modalAbstractFactoriesByType.ContainsKey(type))
-                throw new ArgumentException($"{type.ToString()} уже существует в словаре абстрактных фабрик модального окна");
+                throw new ArgumentException($"A modal factory is already registered for {type}.");
 
             _modalAbstractFactoriesByType.Add(type, factory);
         }
 
         public void OpenModalPageByType(Type type) 
         {
-            if (!_modalAbstractFactoriesByType.ContainsKey(type))
-                throw new ArgumentException($"{type.ToString()} не существует в словаре абстрактных фабрик модального окна");
+            if (!_modalAbstractFactoriesByType.TryGetValue(type, out var factory))
+                throw new ArgumentException($"No modal factory is registered for {type}.");
 
-            Open(_modalAbstractFactoriesByType[type]?.Invoke());
+            Open(factory?.Invoke());
         }
 
         public void Close()
@@ -118,10 +115,5 @@ namespace Lexplosion.UI.WPF.Stores
             Close();
         }
 
-        private void OnCurrentViewModelChanged()
-        {
-            Runtime.DebugWrite("TESLTLKTSEKLTETKS");
-            CurrentViewModelChanged?.Invoke();
-        }
     }
 }

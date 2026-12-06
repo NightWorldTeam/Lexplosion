@@ -13,11 +13,11 @@ namespace Lexplosion.UI.WPF.Mvvm.ViewModels.MainContent.MainMenu
 {
     public sealed class MainMenuLayoutViewModel : ViewModelBase, ILayoutViewModel
     {
-        private readonly ViewModelBase _catalogViewModel;
-        private readonly ViewModelBase _libraryViewModel;
+        private readonly CatalogViewModel _catalogViewModel;
+        private readonly LibraryViewModel _libraryViewModel;
         private readonly ViewModelBase _multiplayerLayoutViewModel;
         private readonly ViewModelBase _friendsLayoutViewModel;
-        private readonly ViewModelBase _generalSettingsLayoutViewModel;
+        private readonly GeneralSettingsLayoutViewModel _generalSettingsLayoutViewModel;
         private readonly HomeViewModel _homeViewModel;
 
 
@@ -37,7 +37,7 @@ namespace Lexplosion.UI.WPF.Mvvm.ViewModels.MainContent.MainMenu
         public ViewModelBase Content { get; private set; }
 
         public HomeViewModel Home => _homeViewModel;
-        public LibraryViewModel Library => (LibraryViewModel)_libraryViewModel;
+        public LibraryViewModel Library => _libraryViewModel;
 
         public Action<InstanceModelBase> ToInstanceProfile { get; }
 
@@ -60,9 +60,7 @@ namespace Lexplosion.UI.WPF.Mvvm.ViewModels.MainContent.MainMenu
 
             // Library Section
             _libraryViewModel = new LibraryViewModel(appCore, mainModel.StartImport, clientsManager, ToMainMenuLayoutCommand, mainModel.LibraryController, OpenCatalog);
-            var toLibraryCommand = new NavigateCommand<ViewModelBase>(appCore.NavigationStore, () => _libraryViewModel);
-
-            _homeViewModel = new HomeViewModel((CatalogViewModel)_catalogViewModel, mainModel.FeaturedCatalogController);
+            _homeViewModel = new HomeViewModel(_catalogViewModel, mainModel.FeaturedCatalogController);
 
             // Multiplayer Section
             var selectInstanceForServerArgs = new SelectInstanceForServerArgs(() => mainModel.LibraryController.Instances, (ic) => 
@@ -83,8 +81,7 @@ namespace Lexplosion.UI.WPF.Mvvm.ViewModels.MainContent.MainMenu
 
             Content = _catalogViewModel;
 
-            var settings = (GeneralSettingsLayoutViewModel)_generalSettingsLayoutViewModel;
-            var accounts = (AccountsSettingsViewModel)settings.GetByTypeOfContent(typeof(AccountsSettingsViewModel)).Content;
+            var accounts = (AccountsSettingsViewModel)_generalSettingsLayoutViewModel.GetByTypeOfContent(typeof(AccountsSettingsViewModel)).Content;
             var toAccountSettings = new RelayCommand(_ => OpenAccountSettings());
             var profile = new ProfileLayoutViewModel(_friendsLayoutViewModel, ToMainMenuLayoutCommand);
             var toFriends = new NavigateCommand<ViewModelBase>(appCore.NavigationStore, () => profile);
@@ -92,7 +89,7 @@ namespace Lexplosion.UI.WPF.Mvvm.ViewModels.MainContent.MainMenu
             LeftPanel = new LeftPanelViewModel(appCore, ToMainMenuLayoutCommand, accounts.DoAccountLauncherCommand, toAccountSettings, toFriends);
             LeftPanel.SelectedItemChanged += OnLeftPanelSelectedItemChanged;
 
-            ToInstanceProfile = (instanceModel) => (_libraryViewModel as LibraryViewModel)!.OpenInstanceProfileMenuCommand.Execute(instanceModel);
+            ToInstanceProfile = instanceModel => _libraryViewModel.OpenInstanceProfileMenuCommand.Execute(instanceModel);
 
             InitDefaultLeftPanelTabs();
         }
@@ -128,8 +125,7 @@ namespace Lexplosion.UI.WPF.Mvvm.ViewModels.MainContent.MainMenu
         private AccountsSettingsViewModel OpenAccountSettings()
         {
             LeftPanel.GetByContentType(typeof(GeneralSettingsLayoutViewModel)).IsSelected = true;
-            var generalSettingsLayout = _generalSettingsLayoutViewModel as GeneralSettingsLayoutViewModel;
-            var accountsSettingsTIM = generalSettingsLayout.GetByTypeOfContent(typeof(AccountsSettingsViewModel));
+            var accountsSettingsTIM = _generalSettingsLayoutViewModel.GetByTypeOfContent(typeof(AccountsSettingsViewModel));
             accountsSettingsTIM.IsSelected = true;
             return accountsSettingsTIM.Content as AccountsSettingsViewModel;
         }

@@ -64,7 +64,6 @@ namespace Lexplosion.UI.WPF.Mvvm.Views.Pages.MainContent.MainMenu
             Unloaded += (sender, args) => AttachModel(null);
             IsVisibleChanged += OnVisibilityChanged;
 			_instanceList.Loaded += OnInstanceListLoaded;
-			Runtime.DebugWrite("LibraryView ctor");
 		}
 
 		private void OnDataContextChanged(object sender, DependencyPropertyChangedEventArgs e)
@@ -92,11 +91,8 @@ namespace Lexplosion.UI.WPF.Mvvm.Views.Pages.MainContent.MainMenu
                 _viewModel.Model.PropertyChanged -= OnModelPropertyChanged;
             }
 
-            if (_observedInstances != null)
-                _observedInstances.CollectionChanged -= OnInstanceListChanged;
-
             _viewModel = model;
-            _observedInstances = _viewModel?.Model.InstanceController.Instances as INotifyCollectionChanged;
+            ObserveInstances(_viewModel?.Model.InstanceController.Instances as INotifyCollectionChanged);
 
             if (_viewModel != null)
             {
@@ -105,6 +101,20 @@ namespace Lexplosion.UI.WPF.Mvvm.Views.Pages.MainContent.MainMenu
                 _viewModel.Model.PropertyChanged += OnModelPropertyChanged;
             }
 
+        }
+
+        /// <summary>
+        /// Keeps the collection subscription paired when the model or selected group changes.
+        /// </summary>
+        private void ObserveInstances(INotifyCollectionChanged? instances)
+        {
+            if (ReferenceEquals(_observedInstances, instances))
+                return;
+
+            if (_observedInstances != null)
+                _observedInstances.CollectionChanged -= OnInstanceListChanged;
+
+            _observedInstances = instances;
             if (_observedInstances != null)
                 _observedInstances.CollectionChanged += OnInstanceListChanged;
         }
@@ -116,12 +126,7 @@ namespace Lexplosion.UI.WPF.Mvvm.Views.Pages.MainContent.MainMenu
                 InvalidateDrag();
                 ClearDeletionEffect();
                 posIndex = 0;
-                if (_observedInstances != null)
-                    _observedInstances.CollectionChanged -= OnInstanceListChanged;
-
-                _observedInstances = _viewModel.Model.InstanceController.Instances as INotifyCollectionChanged;
-                if (_observedInstances != null)
-                    _observedInstances.CollectionChanged += OnInstanceListChanged;
+                ObserveInstances(_viewModel.Model.InstanceController.Instances as INotifyCollectionChanged);
 
                 _instanceList.FindVisualDescendant<ScrollViewer>()?.ScrollToTop();
             }
@@ -259,7 +264,6 @@ namespace Lexplosion.UI.WPF.Mvvm.Views.Pages.MainContent.MainMenu
             if (!IsVisible)
                 return;
 
-			Runtime.DebugWrite($"OnInstanceListLoaded", color: System.ConsoleColor.Red);
 			if (_instanceList.Items.Count > 0)
 			{
 				if (_viewModel != null)
@@ -401,8 +405,7 @@ namespace Lexplosion.UI.WPF.Mvvm.Views.Pages.MainContent.MainMenu
                 return;
             }
 
-            if (_dragInvalidated || !IsLoaded || !IsVisible || _viewModel?.Model.CanReorderInstances != true ||
-                !ReferenceEquals(_dragGroup, _viewModel.Model.SelectedGroup))
+            if (_dragInvalidated || !IsLoaded || !IsVisible || !CanReorderCurrentGroup())
             {
                 e.Action = DragAction.Cancel;
                 e.Handled = true;
@@ -411,8 +414,7 @@ namespace Lexplosion.UI.WPF.Mvvm.Views.Pages.MainContent.MainMenu
 
         private void OnInstanceDragMove(object sender, MouseEventArgs e)
         {
-            if (_isDragging || _dragScroll == null || _draggedInstance == null || e.LeftButton != MouseButtonState.Pressed || _viewModel?.Model.CanReorderInstances != true ||
-                !ReferenceEquals(_dragGroup, _viewModel.Model.SelectedGroup))
+            if (_isDragging || _dragScroll == null || _draggedInstance == null || e.LeftButton != MouseButtonState.Pressed || !CanReorderCurrentGroup())
                 return;
 
             var position = e.GetPosition(_instanceList);
@@ -501,9 +503,7 @@ namespace Lexplosion.UI.WPF.Mvvm.Views.Pages.MainContent.MainMenu
 
             e.Handled = true;
             e.Effects = DragDropEffects.None;
-            if (!_isDragging || _dragInvalidated || _dragScroll == null || _viewModel?.Model.CanReorderInstances != true ||
-                !ReferenceEquals(_dragGroup, _viewModel.Model.SelectedGroup) ||
-                !ReferenceEquals(e.Data.GetData(typeof(InstanceModelBase)), _draggedInstance))
+            if (_dragScroll == null || !CanHandleInstanceDrag(e))
                 return;
 
             ClearGroupDropTarget();
@@ -513,7 +513,6 @@ namespace Lexplosion.UI.WPF.Mvvm.Views.Pages.MainContent.MainMenu
             e.Effects = _isDragging && ReferenceEquals(_dragGroup, _viewModel?.Model.SelectedGroup) && target != null && !ReferenceEquals(target, _draggedInstance)
                 ? DragDropEffects.Move
                 : DragDropEffects.None;
-            e.Handled = true;
         }
 
         private void OnInstanceDragLeave(object sender, DragEventArgs e)
@@ -540,9 +539,7 @@ namespace Lexplosion.UI.WPF.Mvvm.Views.Pages.MainContent.MainMenu
             e.Handled = true;
             e.Effects = DragDropEffects.None;
 
-            if (!_isDragging || _dragInvalidated || _dragScroll == null || _viewModel?.Model.CanReorderInstances != true || _draggedInstance == null ||
-                !ReferenceEquals(_dragGroup, _viewModel.Model.SelectedGroup) ||
-                !ReferenceEquals(e.Data.GetData(typeof(InstanceModelBase)), _draggedInstance))
+            if (_dragScroll == null || _draggedInstance == null || !CanHandleInstanceDrag(e))
                 return;
 
             var target = _dragPreview != null ? _dragPreview.Update(e.GetPosition(_instanceList), showInsertionGap: !_dragScroll.IsScrolling) : GetInstanceAt(e.OriginalSource);
@@ -556,15 +553,30 @@ namespace Lexplosion.UI.WPF.Mvvm.Views.Pages.MainContent.MainMenu
         }
 
         /// <summary>
+        /// Reordering remains valid only while the original group is selected and unfiltered.
+        /// </summary>
+        private bool CanReorderCurrentGroup()
+        {
+            return _viewModel?.Model.CanReorderInstances == true && ReferenceEquals(_dragGroup, _viewModel.Model.SelectedGroup);
+        }
+
+        /// <summary>
+        /// Validates the active drag against the current group and its original payload.
+        /// </summary>
+        private bool CanHandleInstanceDrag(DragEventArgs e)
+        {
+            return _isDragging && !_dragInvalidated && CanReorderCurrentGroup() &&
+                ReferenceEquals(e.Data.GetData(typeof(InstanceModelBase)), _draggedInstance);
+        }
+
+        /// <summary>
         /// Group targets are available only in the wide library presentation.
         /// Adding membership never removes the instance from its original group.
         /// </summary>
         private bool CanDropIntoGroup(RadioButton button, DragEventArgs e)
         {
-            return _isDragging && !_dragInvalidated && _draggedInstance != null &&
-                _viewModel?.Model.CanReorderInstances == true && ReferenceEquals(_dragGroup, _viewModel.Model.SelectedGroup) &&
-                e.Data.GetDataPresent(typeof(InstanceModelBase)) &&
-                ReferenceEquals(e.Data.GetData(typeof(InstanceModelBase)), _draggedInstance) &&
+            return _draggedInstance != null && e.Data.GetDataPresent(typeof(InstanceModelBase)) &&
+                CanHandleInstanceDrag(e) &&
                 button.DataContext is InstancesGroup group && !group.IsDefaultGroup &&
                 !group.Clients.Contains(_draggedInstance.InstanceClient);
         }

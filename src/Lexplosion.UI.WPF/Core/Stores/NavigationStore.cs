@@ -1,4 +1,5 @@
 ﻿using Lexplosion.UI.WPF.Core;
+using System;
 
 namespace Lexplosion.UI.WPF.Stores
 {
@@ -11,14 +12,21 @@ namespace Lexplosion.UI.WPF.Stores
         {
             get => _currentViewModel; set
             {
+                if (ReferenceEquals(_currentViewModel, value))
+                    return;
+
+                var previous = _currentViewModel;
                 _currentViewModel = value;
-                OnCurrentViewModelChanged();
+                try
+                {
+                    CurrentViewModelChanged?.Invoke();
+                }
+                finally
+                {
+                    (previous as IDisposable)?.Dispose();
+                }
             }
         }
 
-        private void OnCurrentViewModelChanged()
-        {
-            CurrentViewModelChanged?.Invoke();
-        }
     }
 }

@@ -150,19 +150,13 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.MainContent.InstanceProfile.Settings
             {
                 var javaPathResult = JavaHelper.TryValidateJavaPath(value, out value);
 
-                if (javaPathResult == JavaHelper.JavaPathCheckResult.Success)
+                if (javaPathResult == JavaHelper.JavaPathCheckResult.Success || javaPathResult == JavaHelper.JavaPathCheckResult.EmptyOrNull)
                 {
+                    bool isCustomJava = javaPathResult == JavaHelper.JavaPathCheckResult.Success;
                     InstanceSettings.JavaPath = value;
                     _instanceSettingsCopy.JavaPath = value;
-                    InstanceSettings.IsCustomJava = true;
-                    _instanceSettingsCopy.IsCustomJava = true;
-                }
-                else if (javaPathResult == JavaHelper.JavaPathCheckResult.EmptyOrNull)
-                {
-                    InstanceSettings.JavaPath = value;
-                    _instanceSettingsCopy.JavaPath = value;
-                    InstanceSettings.IsCustomJava = false;
-                    _instanceSettingsCopy.IsCustomJava = false;
+                    InstanceSettings.IsCustomJava = isCustomJava;
+                    _instanceSettingsCopy.IsCustomJava = isCustomJava;
                 }
 
                 Notify?.Invoke(javaPathResult);

@@ -37,15 +37,12 @@ namespace Lexplosion.UI.WPF.Commands
 
         public static ICommand GetCommand(ref RelayCommand? variable, Action<object> action, Func<object, bool>? canExecute = null)
         {
-            return variable ?? (variable = new RelayCommand(action, canExecute));
+            return variable ??= new RelayCommand(action, canExecute);
         }
 
         public static ICommand GetCommand<T>(ref RelayCommand? variable, Action<T> action, Func<object, bool>? canExecute = null)
         {
-            return variable ?? (variable = new RelayCommand((obj) =>
-            {
-                action((T)obj);
-            }, canExecute));
+            return variable ??= new RelayCommand(obj => action((T)obj), canExecute);
         }
     }
 }

@@ -32,6 +32,12 @@ namespace Lexplosion.UI.WPF.Mvvm.ViewModels.MainContent.InstanceProfile
 
         }
 
+        internal void Detach()
+        {
+            InstanceModel.DownloadStarted -= OnDownloadStarted;
+            InstanceModel.DownloadComplited -= OnInstanceVersionDownloadComplited;
+        }
+
         public Task EnsureLoadedAsync(CancellationToken cancellationToken)
         {
             if (_loadTask == null || _loadTask.IsFaulted || _loadTask.IsCanceled)

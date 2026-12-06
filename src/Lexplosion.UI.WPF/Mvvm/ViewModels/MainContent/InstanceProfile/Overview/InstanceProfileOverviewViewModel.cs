@@ -20,6 +20,7 @@ namespace Lexplosion.UI.WPF.Mvvm.ViewModels.MainContent.InstanceProfile
 		private readonly Action<bool> _changeLoadingStatus;
 		private InstanceData _fullData;
 		private Task _loadTask;
+		private bool _detached;
 		private string _overviewDescription = string.Empty;
 		private bool _isDescriptionReady;
 
@@ -93,9 +94,17 @@ namespace Lexplosion.UI.WPF.Mvvm.ViewModels.MainContent.InstanceProfile
 			}
 		}
 
+		internal void Detach()
+		{
+			_detached = true;
+			InstanceModel.DataChanged -= OnDataChanged;
+			_fullData = null;
+			_loadTask = null;
+		}
+
 		public Task EnsureLoadedAsync(CancellationToken cancellationToken)
 		{
-			if (IsLocal)
+			if (_detached || IsLocal)
 				return Task.CompletedTask;
 
 			if (_loadTask == null || _loadTask.IsCanceled || _loadTask.IsFaulted)
@@ -112,6 +121,9 @@ namespace Lexplosion.UI.WPF.Mvvm.ViewModels.MainContent.InstanceProfile
 				var data = await InstanceModel.GetFullInfoAsync();
 				await Dispatcher.Yield(DispatcherPriority.Background);
 				cancellationToken.ThrowIfCancellationRequested();
+				if (_detached)
+					return;
+
 				_fullData = data;
 				OverviewDiagnostics.Info("_fullData fetched via InstanceModel.GetFullInfoAsync: null=" +
 					(_fullData == null) + "; Description length=" +
@@ -130,11 +142,14 @@ namespace Lexplosion.UI.WPF.Mvvm.ViewModels.MainContent.InstanceProfile
 			catch (Exception ex)
 			{
 				OverviewDiagnostics.Error("Full data request", ex);
-				SetDescription(SelectDescription(), "error-fallback");
+				if (!_detached)
+					SetDescription(SelectDescription(), "error-fallback");
 			}
 			finally
 			{
-				_changeLoadingStatus?.Invoke(false);
+				if (!_detached)
+					_changeLoadingStatus?.Invoke(false);
+
 				OverviewDiagnostics.Info("Full data loading indicator finished");
 			}
 		}

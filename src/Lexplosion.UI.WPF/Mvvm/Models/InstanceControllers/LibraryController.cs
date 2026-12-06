@@ -27,8 +27,8 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.InstanceControllers
         private readonly Action<InstanceModelBase> _addInstanceModel;
         private readonly ClientsManager _clientsManager;
 
-        private ObservableCollection<InstanceModelBase> _instances = new();
-        private ObservableCollection<InstancesGroup> _groups = new();
+        private readonly ObservableCollection<InstanceModelBase> _instances = new();
+        private readonly ObservableCollection<InstancesGroup> _groups;
 
 
         #region Properties
@@ -41,20 +41,7 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.InstanceControllers
         /// <summary>
         /// Выбранная группа
         /// </summary>
-        private InstancesGroup _selectedGroup;
-        public InstancesGroup SelectedGroup
-        {
-            get => _selectedGroup; set
-            {
-                //if (_selectedGroup != null) 
-                //{
-                //    _selectedGroup.NewInstanceAdded -= OnNewInstanceAddedToGroup;
-                //}
-
-                _selectedGroup = value;
-                //_selectedGroup.NewInstanceAdded += OnNewInstanceAddedToGroup;
-            }
-        }
+        public InstancesGroup SelectedGroup { get; set; }
         /// <summary>
         /// Группы сборок
         /// </summary>
@@ -98,7 +85,6 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.InstanceControllers
                 if (_instances.Any(instance => instance.CheckInstanceClient(instanceModelBase.InstanceClient)))
                     return;
 
-                Runtime.DebugWrite(instanceModelBase.Id, color: ConsoleColor.Red);
                 _instances.Add(instanceModelBase);
                 InstanceAdded?.Invoke(instanceModelBase);
                 OnPropertyChanged(nameof(Instances));
@@ -123,8 +109,7 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.InstanceControllers
             {
                 if (instanceModelBase == null)
                 {
-                    var args = new InstanceModelArgs(_appCore, instanceClient, _exportFunc, _setRunningGame, addToLibrary: (ic, id) => Add(ic, id), group: SelectedGroup);
-                    instanceModelBase = new InstanceModelBase(args);
+                    instanceModelBase = CreateModel(instanceClient, SelectedGroup);
                     _addInstanceModel(instanceModelBase);
                 }
                 Add(instanceModelBase);
@@ -142,8 +127,7 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.InstanceControllers
             InstanceModelBase? instanceModelBase = null;
             _appCore.UiDispatcher.Invoke(() =>
             {
-                var args = new InstanceModelArgs(_appCore, instanceClient, _exportFunc, _setRunningGame, instanceDistribution, addToLibrary: (ic, id) => Add(ic, id), group: SelectedGroup);
-                instanceModelBase = new InstanceModelBase(args);
+                instanceModelBase = CreateModel(instanceClient, SelectedGroup, instanceDistribution: instanceDistribution);
                 Add(instanceModelBase);
             });
 
@@ -162,8 +146,7 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.InstanceControllers
                 instanceModelBase = _getInstanceModelByInstanceClient(instanceClient);
                 if (instanceModelBase == null)
                 {
-                    var args = new InstanceModelArgs(_appCore, instanceClient, _exportFunc, _setRunningGame, addToLibrary: (ic, id) => Add(ic, id), importData: importData, group: SelectedGroup);
-                    instanceModelBase = new InstanceModelBase(args);
+                    instanceModelBase = CreateModel(instanceClient, SelectedGroup, importData: importData);
                     _addInstanceModel(instanceModelBase);
                 }
 
@@ -264,11 +247,20 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.InstanceControllers
                 return instance;
 
             var group = _groups.FirstOrDefault(item => item.IsDefaultGroup);
-            var args = new InstanceModelArgs(_appCore, instanceClient, _exportFunc, _setRunningGame, group: group, addToLibrary: (ic, data) => Add(ic, data));
-            instance = new InstanceModelBase(args);
+            instance = CreateModel(instanceClient, group);
             _addInstanceModel(instance);
 
             return instance;
+        }
+
+        /// <summary>
+        /// Creates a library model with the shared callbacks and the requested group.
+        /// Registration remains with the caller because import and distribution use different lifetimes.
+        /// </summary>
+        private InstanceModelBase CreateModel(InstanceClient client, InstancesGroup? group, InstanceDistribution? instanceDistribution = null, ImportData? importData = null)
+        {
+            var args = new InstanceModelArgs(_appCore, client, _exportFunc, _setRunningGame, instanceDistribution: instanceDistribution, importData: importData, group: group, addToLibrary: (ic, data) => Add(ic, data));
+            return new InstanceModelBase(args);
         }
 
         public void GroupItemsChanged(InstanceClient client)

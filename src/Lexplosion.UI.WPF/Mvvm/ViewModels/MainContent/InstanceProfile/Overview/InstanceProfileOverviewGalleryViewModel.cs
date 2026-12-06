@@ -28,13 +28,24 @@ namespace Lexplosion.UI.WPF.Mvvm.ViewModels.MainContent.InstanceProfile
         }
 
         private Task _loadTask;
+        private bool _detached;
         private InstanceData _additionalData;
 
         public InstanceData AdditionalData => _additionalData;
         public bool HasLoadError { get; private set; }
 
+        internal void Detach()
+        {
+            _detached = true;
+            _additionalData = null;
+            _loadTask = null;
+        }
+
         public Task EnsureLoadedAsync(CancellationToken cancellationToken)
         {
+            if (_detached)
+                return Task.CompletedTask;
+
             if (_loadTask == null || _loadTask.IsFaulted || _loadTask.IsCanceled ||
                 (_loadTask.IsCompleted && _additionalData == null))
                 _loadTask = LoadAdditionalDataAsync(cancellationToken);
@@ -54,6 +65,9 @@ namespace Lexplosion.UI.WPF.Mvvm.ViewModels.MainContent.InstanceProfile
 
                 await Dispatcher.Yield(DispatcherPriority.Background);
                 cancellationToken.ThrowIfCancellationRequested();
+                if (_detached)
+                    return;
+
                 _additionalData = data;
                 OnPropertyChanged(nameof(AdditionalData));
                 HasLoadError = data == null;
@@ -65,13 +79,17 @@ namespace Lexplosion.UI.WPF.Mvvm.ViewModels.MainContent.InstanceProfile
             }
             catch (System.Exception error)
             {
-                HasLoadError = true;
-                OnPropertyChanged(nameof(HasLoadError));
+                if (!_detached)
+                {
+                    HasLoadError = true;
+                    OnPropertyChanged(nameof(HasLoadError));
+                }
                 Runtime.DebugWrite("Instance gallery load failed: " + error.GetType().Name);
             }
             finally
             {
-                IsLoading = false;
+                if (!_detached)
+                    IsLoading = false;
             }
         }
 

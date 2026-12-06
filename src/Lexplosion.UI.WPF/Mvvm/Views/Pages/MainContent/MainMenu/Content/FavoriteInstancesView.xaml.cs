@@ -128,10 +128,7 @@ namespace Lexplosion.UI.WPF.Mvvm.Views.Pages.MainContent.MainMenu
         /// </summary>
         private void FinishDrag(bool moved)
         {
-            _dragging = false;
-            _source = null;
-            if (FavoriteList.IsMouseCaptured)
-                FavoriteList.ReleaseMouseCapture();
+            ReleaseDrag();
 
             var preview = _preview;
             if (preview != null && IsLoaded && IsVisible)
@@ -150,12 +147,19 @@ namespace Lexplosion.UI.WPF.Mvvm.Views.Pages.MainContent.MainMenu
 
         private void CancelDrag()
         {
+            ReleaseDrag();
+            ClearPreview();
+        }
+
+        /// <summary>
+        /// Clears drag state before releasing capture, which can raise LostMouseCapture.
+        /// </summary>
+        private void ReleaseDrag()
+        {
             _dragging = false;
             _source = null;
             if (FavoriteList.IsMouseCaptured)
                 FavoriteList.ReleaseMouseCapture();
-
-            ClearPreview();
         }
 
         private void ClearPreview()

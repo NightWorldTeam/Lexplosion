@@ -20,7 +20,7 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.InstanceControllers
         private readonly Action<InstanceModelBase> _setRunningGame;
         private readonly Func<InstanceClient, InstanceModelBase> _getInstanceModelByInstanceClient;
         private readonly Action<InstanceModelBase> _addInstanceModel;
-        private BulkObservableCollection<InstanceModelBase> _instances = new BulkObservableCollection<InstanceModelBase>();
+        private readonly BulkObservableCollection<InstanceModelBase> _instances = new();
 
 
         #region Properties
@@ -38,10 +38,6 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.InstanceControllers
         public CatalogController(AppCore appCore, Action<InstanceClient> exportFunc, Action<InstanceModelBase> setRunningGame, Func<InstanceClient, InstanceModelBase> getInstanceModelByInstanceClient, Action<InstanceModelBase> addInstanceModel)
         {
             _appCore = appCore;
-
-            //InstanceModelBase.GlobalAddedToLibrary += Add;
-            // Лол, а зачем удалять из каталога?
-            //InstanceModelBase.GlobalDeletedEvent += Remove;
 
             _exportFunc = exportFunc;
             _setRunningGame = setRunningGame;
@@ -71,13 +67,7 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.InstanceControllers
 
             _appCore.UiDispatcher.Invoke(() =>
             {
-                instanceModelBase = _getInstanceModelByInstanceClient(instanceClient);
-                if (instanceModelBase == null) 
-                {
-                    var args = new InstanceModelArgs(_appCore, instanceClient, _exportFunc, _setRunningGame, group: null, instanceLocation: InstanceLocation.Catalog);
-                    instanceModelBase = new InstanceModelBase(args);
-                    _addInstanceModel(instanceModelBase);
-                }
+                instanceModelBase = GetOrCreateModel(instanceClient);
                 _instances.Add(instanceModelBase);
             });
 
@@ -92,20 +82,27 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.InstanceControllers
             var models = new List<InstanceModelBase>();
             foreach (var instanceClient in clients)
             {
-                var model = _getInstanceModelByInstanceClient(instanceClient);
-                if (model == null)
-                {
-                    var args = new InstanceModelArgs(_appCore, instanceClient, _exportFunc,
-                        _setRunningGame, group: null, instanceLocation: InstanceLocation.Catalog);
-                    model = new InstanceModelBase(args);
-                    _addInstanceModel(model);
-                }
-
-                models.Add(model);
+                models.Add(GetOrCreateModel(instanceClient));
             }
 
             // One Reset replaces a Clear followed by an Add for each result.
             _instances.ReplaceAll(models);
+        }
+
+        /// <summary>
+        /// Resolves a shared catalog model without modifying the visible collection.
+        /// Must be called on the UI thread.
+        /// </summary>
+        private InstanceModelBase GetOrCreateModel(InstanceClient instanceClient)
+        {
+            var model = _getInstanceModelByInstanceClient(instanceClient);
+            if (model != null)
+                return model;
+
+            var args = new InstanceModelArgs(_appCore, instanceClient, _exportFunc, _setRunningGame, group: null, instanceLocation: InstanceLocation.Catalog);
+            model = new InstanceModelBase(args);
+            _addInstanceModel(model);
+            return model;
         }
 
         public void Remove(InstanceClient instanceClient)
