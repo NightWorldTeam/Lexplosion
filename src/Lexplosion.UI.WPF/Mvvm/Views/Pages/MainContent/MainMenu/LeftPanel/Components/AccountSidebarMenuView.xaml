@@ -179,12 +179,17 @@
                     Command="{Binding ViewProfileSettingsCommand}"
                     IconData="{DynamicResource PDSettings}"
                     Style="{StaticResource AccountSidebarButton}"
-                    Text="Account Settings" />
+                    Text="{DynamicResource SidebarAccountSettings}" />
+                <controls:AdvancedButton
+                    Click="OnOpenSkinManager"
+                    IconData="{DynamicResource PDSkinManager}"
+                    Style="{StaticResource AccountSidebarButton}"
+                    Text="{DynamicResource SkinManagerTitle}" />
                 <controls:AdvancedButton
                     Command="{Binding ViewFriendsCommand}"
                     IconData="{DynamicResource PDCatalog}"
                     Style="{StaticResource AccountSidebarButton}"
-                    Text="Friends" />
+                    Text="{DynamicResource Friends}" />
             </StackPanel>
 
             <!--  Accounts  -->
@@ -206,7 +211,7 @@
                         FontSize="11"
                         FontWeight="Medium"
                         Foreground="{DynamicResource SecondaryForegroundSolidColorBrush}"
-                        Text="Switch Account" />
+                        Text="{DynamicResource SidebarSwitchAccount}" />
 
                     <ListBox
                         Grid.Row="1"
