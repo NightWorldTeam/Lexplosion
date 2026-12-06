@@ -5,6 +5,7 @@ using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Shapes;
+using Lexplosion.UI.WPF.Extensions;
 
 namespace Lexplosion.UI.WPF.Controls
 {
@@ -231,7 +232,7 @@ namespace Lexplosion.UI.WPF.Controls
                 //    _iconPath.Data = Geometry.Parse(IconData);
                 //}
 
-                _iconPath.Data = Geometry.Parse(IconData);
+                _iconPath.Data = PathExtensions.GetIconGeometry(IconData);
             }
 
             _textBlock = Template.FindName(PART_TEXT_NAME, this) as TextBlock;
@@ -320,7 +321,7 @@ namespace Lexplosion.UI.WPF.Controls
                     }
 
                     _this._iconViewBox.Visibility = Visibility.Visible;
-                    _this._iconPath.Data = Geometry.Parse(_this.IconData);
+                    _this._iconPath.Data = PathExtensions.GetIconGeometry(_this.IconData);
                     _this.HasIcon = true;
                 }
             }
