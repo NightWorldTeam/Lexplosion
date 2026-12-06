@@ -4,15 +4,16 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:controls="clr-namespace:Lexplosion.UI.WPF.Controls"
     xmlns:virtualization="clr-namespace:WpfToolkit.Controls;assembly=VirtualizingWrapPanel"
+    xmlns:extensions="clr-namespace:Lexplosion.UI.WPF.Extensions"
     xmlns:converters="clr-namespace:Lexplosion.UI.WPF.Core.Converters">
     <UserControl.Resources>
         <BooleanToVisibilityConverter x:Key="SkinVisibility" />
         <converters:SkinCardSizeConverter x:Key="SkinCardSizeConverter" />
         
         <Style x:Key="SkinMotionButton" TargetType="RadioButton">
-            <Setter Property="Width" Value="32" />
-            <Setter Property="Height" Value="32" />
-            <Setter Property="Margin" Value="2,0" />
+            <Setter Property="Width" Value="28" />
+            <Setter Property="Height" Value="28" />
+            <Setter Property="Margin" Value="0" />
             <Setter Property="Foreground" Value="{DynamicResource SecondaryForegroundSolidColorBrush}" />
             <Setter Property="Background" Value="Transparent" />
             <Setter Property="Template">
@@ -35,9 +36,9 @@
             </Setter>
         </Style>
         <Style x:Key="SkinLayerButton" TargetType="CheckBox">
-            <Setter Property="Width" Value="32" />
-            <Setter Property="Height" Value="32" />
-            <Setter Property="Margin" Value="2,0" />
+            <Setter Property="Width" Value="28" />
+            <Setter Property="Height" Value="28" />
+            <Setter Property="Margin" Value="0" />
             <Setter Property="Foreground" Value="{DynamicResource SecondaryForegroundSolidColorBrush}" />
             <Setter Property="Background" Value="Transparent" />
             <Setter Property="Template">
@@ -124,7 +125,7 @@
                                 <StackPanel Orientation="Horizontal">
                                     <Image Source="{Binding HeadImageUrl}" Width="18" Height="18" Margin="0,0,8,0" RenderOptions.BitmapScalingMode="NearestNeighbor" />
                                     <TextBlock Text="{Binding Login}" ToolTip="{Binding Login}" MaxWidth="200" TextTrimming="CharacterEllipsis" />
-                                    <TextBlock Margin="8,0,0,0" Text="{Binding AccountType}"
+                                    <TextBlock Margin="8,0,0,0" extensions:TextBlockExtensions.TextByKey="{Binding AccountType}"
                                         Foreground="{DynamicResource SecondaryForegroundSolidColorBrush}" />
                                 </StackPanel>
                             </DataTemplate>
@@ -148,49 +149,45 @@
                         <Grid.RowDefinitions>
                             <RowDefinition Height="*" />
                             <RowDefinition Height="Auto" />
-                            <RowDefinition Height="Auto" />
-                            <RowDefinition Height="Auto" />
                         </Grid.RowDefinitions>
-                        <controls:SkinPreview x:Name="Preview" Margin="8" Texture="{Binding PreviewTexture}" IsSlim="{Binding IsSlim}" />
-                        <TextBlock Grid.Row="1" Margin="12,0,12,8" HorizontalAlignment="Center"
-                            Text="{Binding PreviewName}" TextTrimming="CharacterEllipsis"
-                            Foreground="{DynamicResource SecondaryForegroundSolidColorBrush}" />
-                        <Border Grid.Row="2" Padding="8" BorderBrush="{DynamicResource SeparateSolidColorBrush}" BorderThickness="0,1,0,0">
+                        <controls:SkinPreview x:Name="Preview" Margin="8" ToolTip="{Binding PreviewName}" Texture="{Binding PreviewTexture}" IsSlim="{Binding IsSlim}" />
+                        <Border Grid.Row="1" Padding="6" BorderBrush="{DynamicResource SeparateSolidColorBrush}" BorderThickness="0,1,0,0">
                             <Grid>
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*" />
                                     <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="Auto" />
                                 </Grid.ColumnDefinitions>
-                                <ComboBox Height="32" Width="180" HorizontalAlignment="Left" SelectedIndex="{Binding ModelIndex, Mode=TwoWay}" ToolTip="{DynamicResource SkinModel}">
-                                    <ComboBoxItem Content="Classic (Steve)" />
-                                    <ComboBoxItem Content="Slim (Alex)" />
+                                <ComboBox Height="28" MinWidth="0" Margin="0,0,4,0" SelectedIndex="{Binding ModelIndex, Mode=TwoWay}" ToolTip="{DynamicResource SkinModel}">
+                                    <ComboBoxItem Content="{DynamicResource SkinClassic}" />
+                                    <ComboBoxItem Content="{DynamicResource SkinSlim}" />
                                 </ComboBox>
-                                <controls:AdvancedButton Grid.Column="1" Margin="4,0,0,0" Padding="6"
+                                <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                                    <RadioButton x:Name="StaticMotion" GroupName="SkinMotion" Tag="0" IsChecked="True" Checked="OnMotionChanged" Style="{StaticResource SkinMotionButton}" ToolTip="{DynamicResource SkinMotionNone}" AutomationProperties.Name="{DynamicResource SkinMotionNone}">
+                                        <Path Data="M6,6 H18 V18 H6 Z" Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}" Width="18" Height="18" Stretch="Uniform" />
+                                    </RadioButton>
+                                    <RadioButton x:Name="IdleMotion" GroupName="SkinMotion" Tag="1" IsChecked="False" Checked="OnMotionChanged" Style="{StaticResource SkinMotionButton}" ToolTip="{DynamicResource SkinMotionIdle}" AutomationProperties.Name="{DynamicResource SkinMotionIdle}">
+                                        <Path Data="M12,2 A2,2 0 1 0 12,6 A2,2 0 1 0 12,2 M8,8 H16 V10 H14 V15 L16,22 H13 L12,16 L11,22 H8 L10,15 V10 H8 Z" Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}" Width="18" Height="18" Stretch="Uniform" />
+                                    </RadioButton>
+                                    <RadioButton x:Name="WalkMotion" GroupName="SkinMotion" Tag="2" IsChecked="False" Checked="OnMotionChanged" Style="{StaticResource SkinMotionButton}" ToolTip="{DynamicResource SkinWalk}" AutomationProperties.Name="{DynamicResource SkinWalk}">
+                                        <Path Data="M13,2 A2,2 0 1 0 13,6 A2,2 0 1 0 13,2 M10,7 L14,8 L17,12 L20,12 V14 H16 L13,11 L12,15 L16,21 L14,22 L10,16 L8,22 H5 L9,13 L9,10 L5,13 L3,11 Z" Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}" Width="18" Height="18" Stretch="Uniform" />
+                                    </RadioButton>
+                                    <RadioButton x:Name="RunMotion" GroupName="SkinMotion" Tag="3" IsChecked="False" Checked="OnMotionChanged" Style="{StaticResource SkinMotionButton}" ToolTip="{DynamicResource SkinMotionRun}" AutomationProperties.Name="{DynamicResource SkinMotionRun}">
+                                        <Path Data="M16,2 A2,2 0 1 0 16,6 A2,2 0 1 0 16,2 M12,7 L16,8 L19,11 L22,10 L23,12 L18,14 L15,11 L12,15 L17,17 L17,22 H14 V19 L9,17 L5,21 L1,21 V18 H4 L9,12 L6,10 L3,12 L2,10 L6,7 L10,9 Z" Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}" Width="18" Height="18" Stretch="Uniform" />
+                                    </RadioButton>
+                                    <Border Width="1" Margin="2,4" Background="{DynamicResource SeparateSolidColorBrush}" />
+                                    <CheckBox x:Name="OuterLayerToggle" IsChecked="True" Checked="OnLayerChanged" Unchecked="OnLayerChanged"
+                                        Style="{StaticResource SkinLayerButton}" ToolTip="{DynamicResource SkinOuterLayer}" AutomationProperties.Name="{DynamicResource SkinOuterLayer}">
+                                        <Path Data="M12,2 L22,8 L12,14 L2,8 Z M2,12 L12,18 L22,12 M2,16 L12,22 L22,16"
+                                            Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=CheckBox}}" StrokeThickness="1.8" StrokeLineJoin="Round" Width="19" Height="19" Stretch="Uniform" />
+                                    </CheckBox>
+                                </StackPanel>
+                                <controls:AdvancedButton Grid.Column="2" Width="28" Height="28" Margin="2,0,0,0" Padding="4"
                                     Click="ResetPreview" IconData="{DynamicResource PDReload}"
                                     ToolTip="{DynamicResource SkinResetView}" AutomationProperties.Name="{DynamicResource SkinResetView}"
                                     Style="{StaticResource TransparentAdvancedButton}" />
                             </Grid>
                         </Border>
-                        <StackPanel Grid.Row="3" Margin="8,0,8,8" Orientation="Horizontal" HorizontalAlignment="Center">
-                            <RadioButton x:Name="StaticMotion" GroupName="SkinMotion" Tag="0" IsChecked="True" Checked="OnMotionChanged" Style="{StaticResource SkinMotionButton}" ToolTip="{DynamicResource SkinMotionNone}" AutomationProperties.Name="{DynamicResource SkinMotionNone}">
-                                <Path Data="M6,6 H18 V18 H6 Z" Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}" Width="18" Height="18" Stretch="Uniform" />
-                            </RadioButton>
-                            <RadioButton x:Name="IdleMotion" GroupName="SkinMotion" Tag="1" IsChecked="False" Checked="OnMotionChanged" Style="{StaticResource SkinMotionButton}" ToolTip="{DynamicResource SkinMotionIdle}" AutomationProperties.Name="{DynamicResource SkinMotionIdle}">
-                                <Path Data="M12,2 A2,2 0 1 0 12,6 A2,2 0 1 0 12,2 M8,8 H16 V10 H14 V15 L16,22 H13 L12,16 L11,22 H8 L10,15 V10 H8 Z" Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}" Width="18" Height="18" Stretch="Uniform" />
-                            </RadioButton>
-                            <RadioButton x:Name="WalkMotion" GroupName="SkinMotion" Tag="2" IsChecked="False" Checked="OnMotionChanged" Style="{StaticResource SkinMotionButton}" ToolTip="{DynamicResource SkinWalk}" AutomationProperties.Name="{DynamicResource SkinWalk}">
-                                <Path Data="M13,2 A2,2 0 1 0 13,6 A2,2 0 1 0 13,2 M10,7 L14,8 L17,12 L20,12 V14 H16 L13,11 L12,15 L16,21 L14,22 L10,16 L8,22 H5 L9,13 L9,10 L5,13 L3,11 Z" Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}" Width="18" Height="18" Stretch="Uniform" />
-                            </RadioButton>
-                            <RadioButton x:Name="RunMotion" GroupName="SkinMotion" Tag="3" IsChecked="False" Checked="OnMotionChanged" Style="{StaticResource SkinMotionButton}" ToolTip="{DynamicResource SkinMotionRun}" AutomationProperties.Name="{DynamicResource SkinMotionRun}">
-                                <Path Data="M16,2 A2,2 0 1 0 16,6 A2,2 0 1 0 16,2 M12,7 L16,8 L19,11 L22,10 L23,12 L18,14 L15,11 L12,15 L17,17 L17,22 H14 V19 L9,17 L5,21 L1,21 V18 H4 L9,12 L6,10 L3,12 L2,10 L6,7 L10,9 Z" Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}" Width="18" Height="18" Stretch="Uniform" />
-                            </RadioButton>
-                            <Border Width="1" Margin="6,4" Background="{DynamicResource SeparateSolidColorBrush}" />
-                            <CheckBox x:Name="OuterLayerToggle" IsChecked="True" Checked="OnLayerChanged" Unchecked="OnLayerChanged"
-                                Style="{StaticResource SkinLayerButton}" ToolTip="{DynamicResource SkinOuterLayer}" AutomationProperties.Name="{DynamicResource SkinOuterLayer}">
-                                <Path Data="M12,2 L22,8 L12,14 L2,8 Z M2,12 L12,18 L22,12 M2,16 L12,22 L22,16"
-                                    Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=CheckBox}}" StrokeThickness="1.8" StrokeLineJoin="Round" Width="19" Height="19" Stretch="Uniform" />
-                            </CheckBox>
-                        </StackPanel>
                     </Grid>
                 </Border>
 

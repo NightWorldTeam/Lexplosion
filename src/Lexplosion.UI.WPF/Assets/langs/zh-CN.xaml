@@ -626,4 +626,8 @@
     <s:String x:Key="SkinDelete">删除</s:String>
     <s:String x:Key="SkinDeleteConfirm">从衣柜删除皮肤“{0}”？</s:String>
     <s:String x:Key="SkinFileOperationFailed">无法完成皮肤文件操作。</s:String>
+    <s:String x:Key="SidebarAccountSettings">账户设置</s:String>
+    <s:String x:Key="SidebarSwitchAccount">切换账户</s:String>
+    <s:String x:Key="SkinClassic">经典</s:String>
+    <s:String x:Key="SkinSlim">纤细</s:String>
 </ResourceDictionary>

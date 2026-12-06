@@ -1248,4 +1248,8 @@
     <s:String x:Key="SkinDelete">Delete</s:String>
     <s:String x:Key="SkinDeleteConfirm">Delete skin “{0}” from the wardrobe?</s:String>
     <s:String x:Key="SkinFileOperationFailed">Could not complete the skin file operation.</s:String>
+    <s:String x:Key="SidebarAccountSettings">Account settings</s:String>
+    <s:String x:Key="SidebarSwitchAccount">Switch account</s:String>
+    <s:String x:Key="SkinClassic">Classic</s:String>
+    <s:String x:Key="SkinSlim">Slim</s:String>
 </ResourceDictionary>

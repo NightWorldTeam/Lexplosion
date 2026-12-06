@@ -1248,4 +1248,8 @@
     <s:String x:Key="SkinDelete">Удалить</s:String>
     <s:String x:Key="SkinDeleteConfirm">Удалить скин «{0}» из гардероба?</s:String>
     <s:String x:Key="SkinFileOperationFailed">Не удалось выполнить операцию со скином.</s:String>
+    <s:String x:Key="SidebarAccountSettings">Настройки аккаунта</s:String>
+    <s:String x:Key="SidebarSwitchAccount">Смена аккаунта</s:String>
+    <s:String x:Key="SkinClassic">Обычная</s:String>
+    <s:String x:Key="SkinSlim">Узкая</s:String>
 </ResourceDictionary>

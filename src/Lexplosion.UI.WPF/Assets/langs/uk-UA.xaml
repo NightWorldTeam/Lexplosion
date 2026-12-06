@@ -953,4 +953,8 @@
     <s:String x:Key="SkinDelete">Видалити</s:String>
     <s:String x:Key="SkinDeleteConfirm">Видалити скін «{0}» з гардероба?</s:String>
     <s:String x:Key="SkinFileOperationFailed">Не вдалося виконати операцію зі скіном.</s:String>
+    <s:String x:Key="SidebarAccountSettings">Налаштування акаунта</s:String>
+    <s:String x:Key="SidebarSwitchAccount">Зміна акаунта</s:String>
+    <s:String x:Key="SkinClassic">Звичайна</s:String>
+    <s:String x:Key="SkinSlim">Вузька</s:String>
 </ResourceDictionary>
