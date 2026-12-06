@@ -57,8 +57,8 @@ public sealed class LocalSkinStoreTests
         var body = scene.Children.OfType<Model3DGroup>().Single();
 
         Assert.That(viewport.Camera, Is.TypeOf<OrthographicCamera>());
-        Assert.That(body.Children.Count, Is.GreaterThan(0));
-        foreach (GeometryModel3D model in body.Children)
+        Assert.That(body.Children.Count, Is.EqualTo(6));
+        foreach (GeometryModel3D model in body.Children.OfType<Model3DGroup>().SelectMany(part => part.Children).OfType<GeometryModel3D>())
         {
             Assert.That(((DiffuseMaterial)model.Material).Brush, Is.TypeOf<SolidColorBrush>());
             var mesh = (MeshGeometry3D)model.Geometry;

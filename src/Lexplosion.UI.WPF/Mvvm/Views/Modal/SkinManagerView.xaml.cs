@@ -13,7 +13,13 @@ public partial class SkinManagerView : UserControl
 
     private void ResetPreview(object sender, RoutedEventArgs e)
     {
+        WalkToggle.IsChecked = false;
         Preview.ResetView();
+    }
+
+    private void OnWalkingChanged(object sender, RoutedEventArgs e)
+    {
+        Preview?.SetWalking(WalkToggle.IsChecked == true);
     }
 
     private void OnDragOver(object sender, DragEventArgs e)

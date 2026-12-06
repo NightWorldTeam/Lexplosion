@@ -82,7 +82,7 @@
 
             <Grid Grid.Row="1" Margin="12,10">
                 <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="2*" MaxWidth="360" />
+                    <ColumnDefinition Width="2*" MaxWidth="420" />
                     <ColumnDefinition Width="12" />
                     <ColumnDefinition Width="3*" />
                 </Grid.ColumnDefinitions>
@@ -103,12 +103,15 @@
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*" />
                                     <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="Auto" />
                                 </Grid.ColumnDefinitions>
                                 <ComboBox Height="32" Width="180" HorizontalAlignment="Left" SelectedIndex="{Binding ModelIndex, Mode=TwoWay}" ToolTip="{DynamicResource SkinModel}">
                                     <ComboBoxItem Content="Classic (Steve)" />
                                     <ComboBoxItem Content="Slim (Alex)" />
                                 </ComboBox>
-                                <controls:AdvancedButton Grid.Column="1" Margin="4,0,0,0" Padding="6"
+                                <ToggleButton x:Name="WalkToggle" Grid.Column="1" Width="32" Height="32" Margin="4,0,0,0" Checked="OnWalkingChanged" Unchecked="OnWalkingChanged"
+                                    Content="▶" ToolTip="{DynamicResource SkinWalk}" AutomationProperties.Name="{DynamicResource SkinWalk}" />
+                                <controls:AdvancedButton Grid.Column="2" Margin="4,0,0,0" Padding="6"
                                     Click="ResetPreview" IconData="{DynamicResource PDReload}"
                                     ToolTip="{DynamicResource SkinResetView}" AutomationProperties.Name="{DynamicResource SkinResetView}"
                                     Style="{StaticResource TransparentAdvancedButton}" />

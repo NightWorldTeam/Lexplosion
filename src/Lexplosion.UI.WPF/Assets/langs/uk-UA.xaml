@@ -943,4 +943,5 @@
     <s:String x:Key="SkinOnlineUnavailable">Онлайн-вміст ще не підключено.</s:String>
     <s:String x:Key="SkinImportFailed">Не вдалося імпортувати файлів: {0}. Використовуйте коректні PNG 64 × 64.</s:String>
     <s:String x:Key="SkinFolderFailed">Не вдалося відкрити папку скінів.</s:String>
+    <s:String x:Key="SkinWalk">Анімація ходьби</s:String>
 </ResourceDictionary>

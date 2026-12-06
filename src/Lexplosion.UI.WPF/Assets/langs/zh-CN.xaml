@@ -616,4 +616,5 @@
     <s:String x:Key="SkinOnlineUnavailable">尚未连接在线内容。</s:String>
     <s:String x:Key="SkinImportFailed">无法导入 {0} 个文件。请使用有效的 64 × 64 PNG 皮肤。</s:String>
     <s:String x:Key="SkinFolderFailed">无法访问皮肤文件夹。</s:String>
+    <s:String x:Key="SkinWalk">行走动画</s:String>
 </ResourceDictionary>
