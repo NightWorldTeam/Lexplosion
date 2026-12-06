@@ -1,7 +1,11 @@
+using System;
+using System.ComponentModel;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Data;
 using System.Windows.Media;
+using System.Windows.Media.Animation;
+using Lexplosion.UI.WPF.Core;
 using System.Windows.Shapes;
 using Lexplosion.UI.WPF.Core.Resources.Skin;
 using Lexplosion.UI.WPF.Mvvm.ViewModels.Modal;
@@ -10,9 +14,78 @@ namespace Lexplosion.UI.WPF.Mvvm.Views.Modal;
 
 public partial class SkinManagerView : UserControl
 {
+    private SkinManagerViewModel? _observedViewModel;
+    private bool _changesVisible;
+
     public SkinManagerView()
     {
         InitializeComponent();
+        Loaded += OnLoaded;
+        Unloaded += OnUnloaded;
+    }
+
+    private void OnLoaded(object sender, RoutedEventArgs e)
+    {
+        if (_observedViewModel != null)
+            _observedViewModel.PropertyChanged -= OnViewModelPropertyChanged;
+
+        _observedViewModel = DataContext as SkinManagerViewModel;
+        if (_observedViewModel != null)
+            _observedViewModel.PropertyChanged += OnViewModelPropertyChanged;
+
+        UpdateChangesVisibility(_observedViewModel?.HasPendingChanges == true, false);
+    }
+
+    private void OnUnloaded(object sender, RoutedEventArgs e)
+    {
+        if (_observedViewModel != null)
+            _observedViewModel.PropertyChanged -= OnViewModelPropertyChanged;
+
+        _observedViewModel = null;
+        UpdateChangesVisibility(false, false);
+    }
+
+    private void OnViewModelPropertyChanged(object sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(SkinManagerViewModel.HasPendingChanges))
+            UpdateChangesVisibility(_observedViewModel?.HasPendingChanges == true, AnimationPreferences.Enabled);
+    }
+
+    /// <summary>
+    /// Slides the confirmation panel independently of the preview and respects
+    /// the launcher's global animation preference.
+    /// </summary>
+    private void UpdateChangesVisibility(bool visible, bool animate)
+    {
+        if (animate && _changesVisible == visible)
+            return;
+
+        _changesVisible = visible;
+        var transform = (TranslateTransform)ChangesAlertBorder.RenderTransform;
+        double offset = visible ? 0 : 60;
+        double opacity = visible ? 1 : 0;
+        double currentOffset = transform.Y;
+        double currentOpacity = ChangesAlertBorder.Opacity;
+
+        transform.BeginAnimation(TranslateTransform.YProperty, null);
+        ChangesAlertBorder.BeginAnimation(OpacityProperty, null);
+        transform.Y = offset;
+        ChangesAlertBorder.Opacity = opacity;
+        ChangesAlertBorder.IsHitTestVisible = visible;
+
+        if (!animate)
+            return;
+
+        var duration = TimeSpan.FromMilliseconds(visible ? 200 : 120);
+        transform.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(currentOffset, offset, duration)
+        {
+            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut },
+            FillBehavior = FillBehavior.Stop
+        });
+        ChangesAlertBorder.BeginAnimation(OpacityProperty, new DoubleAnimation(currentOpacity, opacity, duration)
+        {
+            FillBehavior = FillBehavior.Stop
+        });
     }
 
     private void ResetPreview(object sender, RoutedEventArgs e)
@@ -40,6 +113,12 @@ public partial class SkinManagerView : UserControl
     private void OnSkinContextMenuOpening(object sender, ContextMenuEventArgs e)
     {
         if (sender is not ListBoxItem container || container.DataContext is not LocalSkin skin)
+        {
+            e.Handled = true;
+            return;
+        }
+
+        if (DataContext is SkinManagerViewModel model && !model.IsLocalTab)
         {
             e.Handled = true;
             return;

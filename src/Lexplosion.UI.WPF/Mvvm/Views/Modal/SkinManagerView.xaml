@@ -253,52 +253,18 @@
                     </Grid>
                 </Border>
 
-                <Grid Grid.Column="2">
+                <Grid Grid.Column="2" ClipToBounds="True">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="*" />
                     </Grid.RowDefinitions>
-                    <Grid>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-                        <controls:UIUnderlineTabControl Height="36" HorizontalAlignment="Left" Background="Transparent"
-                            BorderBrush="Transparent" BorderThickness="0" TabPanelPadding="0" SelectedIndex="{Binding SelectedTab, Mode=TwoWay}">
-                            <TabItem Header="SkinLocal" Style="{StaticResource UITabItem}" />
-                            <TabItem Header="Catalog" Style="{StaticResource UITabItem}" />
-                            <TabItem Header="SkinCapes" Style="{StaticResource UITabItem}" />
-                        </controls:UIUnderlineTabControl>
-                        <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                            <Button Height="28" Padding="10,0" Margin="8,0,0,0" Command="{Binding ShowCurrentSkinCommand}"
-                                Content="{DynamicResource SkinCurrent}">
-                                <Button.Style>
-                                    <Style TargetType="Button" BasedOn="{StaticResource GhostButton}">
-                                        <Style.Triggers>
-                                            <Trigger Property="IsEnabled" Value="False">
-                                                <Setter Property="Visibility" Value="Collapsed" />
-                                            </Trigger>
-                                            <DataTrigger Binding="{Binding IsPreviewInstalled}" Value="True">
-                                                <Setter Property="Visibility" Value="Collapsed" />
-                                            </DataTrigger>
-                                            <DataTrigger Binding="{Binding IsCapesTab}" Value="True">
-                                                <Setter Property="Visibility" Value="Collapsed" />
-                                            </DataTrigger>
-                                        </Style.Triggers>
-                                    </Style>
-                                </Button.Style>
-                            </Button>
-                            <Button Height="28" Padding="12,0" Margin="8,0,0,0" Command="{Binding ApplySkinCommand}"
-                                HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
-                                Content="{DynamicResource SkinApply}" ToolTip="{DynamicResource SkinApplyHint}"
-                                Visibility="{Binding CanApplySkin, Converter={StaticResource SkinVisibility}}" />
-                            <Button Height="28" Padding="12,0" Margin="8,0,0,0" Command="{Binding ApplyCapeCommand}"
-                                HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
-                                Content="{DynamicResource SkinApplyCape}"
-                                Visibility="{Binding CanApplyCape, Converter={StaticResource SkinVisibility}}" />
-                        </StackPanel>
-                    </Grid>
+                    <controls:UIUnderlineTabControl Height="36" HorizontalAlignment="Left" Background="Transparent"
+                        BorderBrush="Transparent" BorderThickness="0" TabPanelPadding="0" SelectedIndex="{Binding SelectedTab, Mode=TwoWay}">
+                        <TabItem Header="SkinLocal" Style="{StaticResource UITabItem}" />
+                        <TabItem Header="Catalog" Style="{StaticResource UITabItem}" />
+                        <TabItem Header="SkinCapes" Style="{StaticResource UITabItem}" />
+                    </controls:UIUnderlineTabControl>
 
                     <Grid Grid.Row="1" Margin="0,8" Visibility="{Binding IsSkinsTab, Converter={StaticResource SkinVisibility}}">
                         <Grid.ColumnDefinitions>
@@ -318,18 +284,16 @@
                     </Grid>
 
                     <Grid Grid.Row="2" Visibility="{Binding IsSkinsTab, Converter={StaticResource SkinVisibility}}">
-                        <Grid.RowDefinitions>
-                            <RowDefinition Height="Auto" />
-                            <RowDefinition Height="*" />
-                        </Grid.RowDefinitions>
-                        <Border Margin="0,0,0,10" Padding="10,8" CornerRadius="6" Background="{DynamicResource SecondarySolidColorBrush}"
-                            Visibility="{Binding IsCatalogTab, Converter={StaticResource SkinVisibility}}">
-                            <StackPanel>
-                                <TextBlock FontWeight="Medium" Text="{DynamicResource SkinBuiltInCatalog}" Foreground="{DynamicResource PrimaryForegroundSolidColorBrush}" />
-                                <TextBlock Margin="0,4,0,0" TextWrapping="Wrap" Text="{DynamicResource SkinCatalogHint}" Foreground="{DynamicResource SecondaryForegroundSolidColorBrush}" />
-                            </StackPanel>
-                        </Border>
-                        <ListBox Grid.Row="1" Margin="0,0,-10,0" Padding="0" ItemsSource="{Binding DisplayedSkins}" SelectedItem="{Binding SelectedSkin, Mode=TwoWay}"
+                        <Grid.Style>
+                            <Style TargetType="Grid">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding HasPendingChanges}" Value="True">
+                                        <Setter Property="Margin" Value="0,0,0,60" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Grid.Style>
+                        <ListBox Margin="0,0,-10,0" Padding="0" ItemsSource="{Binding DisplayedSkins}" SelectedItem="{Binding SelectedSkin, Mode=TwoWay}"
                             Background="Transparent" BorderThickness="0" ItemContainerStyle="{StaticResource SkinCard}"
                             ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Visible"
                             ScrollViewer.CanContentScroll="True" VirtualizingPanel.IsVirtualizing="True"
@@ -382,7 +346,7 @@
                                 </DataTemplate>
                             </ListBox.ItemTemplate>
                         </ListBox>
-                        <TextBlock Grid.Row="1" HorizontalAlignment="Center" VerticalAlignment="Center" TextWrapping="Wrap" Margin="16"
+                        <TextBlock HorizontalAlignment="Center" VerticalAlignment="Center" TextWrapping="Wrap" Margin="16"
                             Foreground="{DynamicResource SecondaryForegroundSolidColorBrush}">
                             <TextBlock.Style>
                                 <Style TargetType="TextBlock">
@@ -400,13 +364,23 @@
                             </TextBlock.Style>
                         </TextBlock>
                     </Grid>
-                    <Grid Grid.Row="1" Grid.RowSpan="2" Margin="0,8,0,0" Visibility="{Binding IsCapesTab, Converter={StaticResource SkinVisibility}}">
+                    <Grid Grid.Row="1" Grid.RowSpan="2" Visibility="{Binding IsCapesTab, Converter={StaticResource SkinVisibility}}">
+                        <Grid.Style>
+                            <Style TargetType="Grid">
+                                <Setter Property="Margin" Value="0,8,0,0" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding HasPendingChanges}" Value="True">
+                                        <Setter Property="Margin" Value="0,8,0,60" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Grid.Style>
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto" />
                             <RowDefinition Height="*" />
                         </Grid.RowDefinitions>
                         <TextBlock Margin="0,0,0,10" TextWrapping="Wrap" Foreground="{DynamicResource SecondaryForegroundSolidColorBrush}" Text="{DynamicResource SkinCapesHint}" />
-                        <ListBox Grid.Row="1" ItemsSource="{Binding Capes}" SelectedItem="{Binding SelectedCape, Mode=TwoWay}"
+                        <ListBox Grid.Row="1" ItemsSource="{Binding SkinCapes}" SelectedItem="{Binding SelectedCape, Mode=TwoWay}"
                             Background="Transparent" BorderThickness="0" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                             VirtualizingPanel.IsVirtualizing="True">
                             <ListBox.ItemContainerStyle>
@@ -472,6 +446,39 @@
                             <TextBlock Text="{DynamicResource SkinNoCapes}" TextAlignment="Center" TextWrapping="Wrap" Foreground="{DynamicResource SecondaryForegroundSolidColorBrush}" />
                         </StackPanel>
                     </Grid>
+
+                    <Border x:Name="ChangesAlertBorder" Grid.Row="2" Height="48" Margin="0,0,0,8" Padding="12,5"
+                        VerticalAlignment="Bottom" Background="{DynamicResource ConfirmAlertSolidColorBrush}"
+                        BorderBrush="{DynamicResource ConfirmAlertBorderSolidColorBrush}" BorderThickness="1" CornerRadius="10"
+                        Opacity="0" IsHitTestVisible="False">
+                        <Border.RenderTransform>
+                            <TranslateTransform Y="60" />
+                        </Border.RenderTransform>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock VerticalAlignment="Center" FontSize="14" FontWeight="Medium" TextTrimming="CharacterEllipsis"
+                                Foreground="{DynamicResource PrimaryForegroundSolidColorBrush}" Text="{DynamicResource UnsavedChangesWarningText}" />
+                            <StackPanel Grid.Column="1" Orientation="Horizontal">
+                                <Button Padding="8,8" Command="{Binding ResetChangesCommand}" Content="{DynamicResource Reset}"
+                                    FontWeight="Medium" Foreground="{DynamicResource PrimaryForegroundSolidColorBrush}" Style="{StaticResource TextButton}" />
+                                <controls:AdvancedButton Height="32" Margin="8,0,0,0" Padding="12,0" Command="{Binding ConfirmChangesCommand}"
+                                    Content="{DynamicResource SaveChanges}" FontSize="12" ToolTipService.ShowOnDisabled="True">
+                                    <controls:AdvancedButton.Style>
+                                        <Style TargetType="controls:AdvancedButton" BasedOn="{StaticResource sm-default}">
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding CanConfirmChanges}" Value="False">
+                                                    <Setter Property="ToolTip" Value="{DynamicResource SkinApplyUnavailable}" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </controls:AdvancedButton.Style>
+                                </controls:AdvancedButton>
+                            </StackPanel>
+                        </Grid>
+                    </Border>
                 </Grid>
             </Grid>
 

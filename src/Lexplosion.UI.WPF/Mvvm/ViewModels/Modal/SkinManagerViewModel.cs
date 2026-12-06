@@ -29,18 +29,15 @@ public sealed class SkinManagerViewModel : ModalViewModelBase
 {
     private readonly AppCore _appCore;
     private readonly LocalSkinStore _store;
-    private readonly ObservableCollection<LocalSkin> _skins = new();
-    private readonly ObservableCollection<LocalSkin> _catalog = new();
+    private readonly ObservableCollection<LocalSkin> _localSkins = new();
+    private readonly ObservableCollection<LocalSkin> _catalogSkins = new();
     private readonly ObservableCollection<CapeData> _capes = new();
     private readonly CancellationTokenSource _lifetime = new();
 
-    public ICollectionView Catalog { get; }
-    public ICollectionView DisplayedSkins => IsCatalogTab ? Catalog : Skins;
-    public IEnumerable<CapeData> Capes => _capes;
+    public ICollectionView SkinCatalog { get; }
+    public ICollectionView DisplayedSkins => IsCatalogTab ? SkinCatalog : LocalSkins;
+    public IEnumerable<CapeData> SkinCapes => _capes;
     public bool HasCapes => _capes.Count != 0;
-    public ICommand ApplySkinCommand { get; }
-    public ICommand ApplyCapeCommand { get; }
-    public ICommand ShowCurrentSkinCommand { get; }
     private bool _accountSlim;
     private bool _busy;
     private bool _loadingAccount;
@@ -50,12 +47,18 @@ public sealed class SkinManagerViewModel : ModalViewModelBase
     public bool IsCapesTab => SelectedTab == 2;
     public bool IsSkinsTab => !IsCapesTab;
     public bool HasCurrentSkin => _accountTexture != null && !IsNightWorldMock;
-    public bool IsPreviewInstalled => HasCurrentSkin && IsSlim == _accountSlim && (SelectedSkin == null || SelectedSkin.IsInstalled);
+    public bool IsPreviewInstalled => HasCurrentSkin && IsSlim == _accountSlim && (SelectedSkin == null || TexturesEqual(SelectedSkin.Texture, _accountTexture!));
     public bool CanApplySkin => !_closed && !_busy && !_loadingAccount && IsSkinsTab && SelectedAccount != null &&
         (SelectedSkin != null || _accountTexture != null) && !IsPreviewInstalled && _appCore.Settings.ServiceContainer.SkinsService.CanSetSkin(SelectedAccount);
     public bool CanApplyCape => !_closed && !_busy && !_loadingAccount && IsCapesTab && SelectedAccount?.AccountType == AccountType.NightWorld &&
         SelectedCape != null && !SelectedCape.IsActive;
-    public bool IsApplyUnavailable => IsSkinsTab && SelectedAccount != null && !_appCore.Settings.ServiceContainer.SkinsService.CanSetSkin(SelectedAccount);
+    public bool HasPendingChanges => SelectedAccount != null && (IsCapesTab
+        ? SelectedCape != null && !SelectedCape.IsActive
+        : (SelectedSkin != null || (_accountTexture != null && IsSlim != _accountSlim)) && !IsPreviewInstalled);
+
+    public bool CanConfirmChanges => IsCapesTab ? CanApplyCape : CanApplySkin;
+    public ICommand ConfirmChangesCommand { get; }
+    public ICommand ResetChangesCommand { get; }
 
     public CapeData? SelectedCape
     {
@@ -73,7 +76,8 @@ public sealed class SkinManagerViewModel : ModalViewModelBase
         OnPropertyChanged(nameof(IsPreviewInstalled));
         OnPropertyChanged(nameof(CanApplySkin));
         OnPropertyChanged(nameof(CanApplyCape));
-        OnPropertyChanged(nameof(IsApplyUnavailable));
+        OnPropertyChanged(nameof(HasPendingChanges));
+        OnPropertyChanged(nameof(CanConfirmChanges));
         CommandManager.InvalidateRequerySuggested();
     }
 
@@ -99,7 +103,7 @@ public sealed class SkinManagerViewModel : ModalViewModelBase
 
     private void UpdateInstalledCards()
     {
-        foreach (var skin in _skins.Concat(_catalog))
+        foreach (var skin in _localSkins.Concat(_catalogSkins))
         {
             skin.IsInstalled = HasCurrentSkin && (skin.BuiltInSlim == null || skin.BuiltInSlim == _accountSlim) &&
                 TexturesEqual(skin.Texture, _accountTexture!);
@@ -109,7 +113,7 @@ public sealed class SkinManagerViewModel : ModalViewModelBase
     }
 
     public Account[] Accounts { get; }
-    public ICollectionView Skins { get; }
+    public ICollectionView LocalSkins { get; }
     public ICommand ImportCommand { get; }
     public ICommand OpenFolderCommand { get; }
     public ICommand RefreshCommand { get; }
@@ -177,8 +181,8 @@ public sealed class SkinManagerViewModel : ModalViewModelBase
         {
             if (RaiseAndSetIfChanged(ref _searchText, value))
             {
-                Skins.Refresh();
-                Catalog.Refresh();
+                LocalSkins.Refresh();
+                SkinCatalog.Refresh();
             }
         }
     }
@@ -217,21 +221,19 @@ public sealed class SkinManagerViewModel : ModalViewModelBase
         _appCore = appCore;
         _store = new LocalSkinStore(Path.Combine(appCore.Settings.ServiceContainer.DirectoryService.DirectoryPath, "skins"));
         Accounts = Account.List.ToArray();
-        Skins = new ListCollectionView(_skins);
-        Catalog = new ListCollectionView(_catalog);
-        Skins.Filter = Catalog.Filter = item => item is LocalSkin skin && skin.Name.IndexOf(SearchText ?? string.Empty, StringComparison.OrdinalIgnoreCase) >= 0;
-        // A small built-in collection is usable without inventing an online catalog.
-        _catalog.Add(new LocalSkin("Steve", SkinTexture.GetDefault(false), false));
-        _catalog.Add(new LocalSkin("Alex", SkinTexture.GetDefault(true), true));
-        ApplySkinCommand = new RelayCommand(async _ => await ApplySkinAsync(), _ => CanApplySkin);
-        ApplyCapeCommand = new RelayCommand(async _ => await ApplyCapeAsync(), _ => CanApplyCape);
-        ShowCurrentSkinCommand = new RelayCommand(_ =>
-        {
-            SelectedSkin = null;
-            ModelIndex = _accountSlim ? 1 : 0;
-        }, _ => HasCurrentSkin || IsNightWorldMock);
+        LocalSkins = new ListCollectionView(_localSkins);
+        SkinCatalog = new ListCollectionView(_catalogSkins);
+        LocalSkins.Filter = SkinCatalog.Filter = item => item is LocalSkin skin && skin.Name.IndexOf(SearchText ?? string.Empty, StringComparison.OrdinalIgnoreCase) >= 0;
         ImportCommand = new RelayCommand(_ => ChooseFiles());
         OpenFolderCommand = new RelayCommand(_ => OpenFolder());
+        ConfirmChangesCommand = new RelayCommand(async _ =>
+        {
+            if (IsCapesTab)
+                await ApplyCapeAsync();
+            else
+                await ApplySkinAsync();
+        }, _ => CanConfirmChanges);
+        ResetChangesCommand = new RelayCommand(_ => ResetPendingChanges(), _ => HasPendingChanges && !_busy);
         RefreshCommand = new RelayCommand(_ => Refresh());
         Refresh();
         Closed += () =>
@@ -358,6 +360,9 @@ public sealed class SkinManagerViewModel : ModalViewModelBase
                 UpdateInstalledCards();
             }
 
+            if (result == SkinOperationResult.Simulated && IsSkinsTab && ReferenceEquals(PreviewTexture, texture) && IsSlim == slim)
+                ResetPendingChanges();
+
             ShowOperationResult(result);
         }
         catch (OperationCanceledException)
@@ -411,6 +416,9 @@ public sealed class SkinManagerViewModel : ModalViewModelBase
                 OnPropertyChanged(nameof(HasCapes));
             }
 
+            if (result == SkinOperationResult.Simulated && IsCapesTab && ReferenceEquals(SelectedCape, cape))
+                ResetPendingChanges();
+
             ShowOperationResult(result);
         }
         catch (OperationCanceledException)
@@ -447,6 +455,37 @@ public sealed class SkinManagerViewModel : ModalViewModelBase
         }
     }
 
+    /// <summary>
+    /// Restores the confirmed account selection without contacting its provider.
+    /// </summary>
+    private void ResetPendingChanges()
+    {
+        if (IsCapesTab)
+            SelectedCape = _capes.FirstOrDefault(cape => cape.IsActive);
+        else
+        {
+            SelectedSkin = null;
+            ModelIndex = _accountSlim ? 1 : 0;
+        }
+
+        Status = string.Empty;
+        UpdateActions();
+    }
+
+    /// <summary>
+    /// Populates the temporary catalog from the local collection until a catalog
+    /// provider is connected. Separate entries prevent selection and file actions
+    /// from coupling the two collections.
+    /// </summary>
+    private void RefreshCatalog()
+    {
+        _catalogSkins.Clear();
+        foreach (var skin in _localSkins)
+        {
+            _catalogSkins.Add(new LocalSkin(skin.Path, skin.Texture, skin.BuiltInSlim));
+        }
+    }
+
     private void ChooseFiles()
     {
         var dialog = new OpenFileDialog
@@ -472,11 +511,11 @@ public sealed class SkinManagerViewModel : ModalViewModelBase
             try
             {
                 latest = _store.Import(path);
-                var existing = _skins.FirstOrDefault(skin => string.Equals(skin.Path, latest.Path, StringComparison.OrdinalIgnoreCase));
+                var existing = _localSkins.FirstOrDefault(skin => string.Equals(skin.Path, latest.Path, StringComparison.OrdinalIgnoreCase));
                 if (existing != null)
-                    _skins.Remove(existing);
+                    _localSkins.Remove(existing);
 
-                _skins.Add(latest);
+                _localSkins.Add(latest);
             }
             catch (Exception ex) when (LocalSkinStore.IsFileError(ex))
             {
@@ -487,6 +526,7 @@ public sealed class SkinManagerViewModel : ModalViewModelBase
         if (latest != null)
             SelectedSkin = latest;
 
+        RefreshCatalog();
         UpdateInstalledCards();
         Status = failed == 0 ? string.Empty : string.Format(Resource("SkinImportFailed"), failed);
     }
@@ -497,15 +537,16 @@ public sealed class SkinManagerViewModel : ModalViewModelBase
         try
         {
             var skins = _store.LoadAll().ToArray();
-            _skins.Clear();
-            _skins.Add(new LocalSkin("Steve", SkinTexture.GetDefault(false), false));
-            _skins.Add(new LocalSkin("Alex", SkinTexture.GetDefault(true), true));
+            _localSkins.Clear();
+            _localSkins.Add(new LocalSkin("Steve", SkinTexture.GetDefault(false), false));
+            _localSkins.Add(new LocalSkin("Alex", SkinTexture.GetDefault(true), true));
             foreach (var skin in skins)
             {
-                _skins.Add(skin);
+                _localSkins.Add(skin);
             }
 
-            SelectedSkin = _skins.FirstOrDefault(skin => skin.Path == selectedPath);
+            RefreshCatalog();
+            SelectedSkin = _localSkins.FirstOrDefault(skin => skin.Path == selectedPath);
             UpdateInstalledCards();
             Status = string.Empty;
         }
@@ -519,16 +560,17 @@ public sealed class SkinManagerViewModel : ModalViewModelBase
     {
         try
         {
-            int index = _skins.IndexOf(skin);
+            int index = _localSkins.IndexOf(skin);
             if (index < 0)
                 return;
 
             bool selected = ReferenceEquals(SelectedSkin, skin);
             var renamed = _store.Rename(skin, name);
-            _skins[index] = renamed;
+            _localSkins[index] = renamed;
             if (selected)
                 SelectedSkin = renamed;
 
+            RefreshCatalog();
             UpdateInstalledCards();
             Status = string.Empty;
         }
@@ -546,7 +588,9 @@ public sealed class SkinManagerViewModel : ModalViewModelBase
             if (ReferenceEquals(SelectedSkin, skin))
                 SelectedSkin = null;
 
-            _skins.Remove(skin);
+            _localSkins.Remove(skin);
+            RefreshCatalog();
+            UpdateInstalledCards();
             Status = string.Empty;
         }
         catch (Exception ex) when (LocalSkinStore.IsFileError(ex))

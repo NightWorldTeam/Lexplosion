@@ -1274,13 +1274,7 @@
     <s:String x:Key="SidebarSwitchAccount">Смена аккаунта</s:String>
     <s:String x:Key="SkinNightWorldMock">NightWorld: тестовые данные, сервер не подключён.</s:String>
     <s:String x:Key="SkinInstalled">Установлен</s:String>
-    <s:String x:Key="SkinCurrent">Текущий</s:String>
-    <s:String x:Key="SkinApply">Применить скин</s:String>
-    <s:String x:Key="SkinApplyCape">Применить плащ</s:String>
-    <s:String x:Key="SkinApplyHint">Применить выбранный скин и модель к выбранному аккаунту.</s:String>
     <s:String x:Key="SkinApplyUnavailable">Установка скина для этого типа аккаунта пока не подключена.</s:String>
-    <s:String x:Key="SkinBuiltInCatalog">Встроенная коллекция</s:String>
-    <s:String x:Key="SkinCatalogHint">Предпросмотр стандартных скинов. Онлайн-каталог пока не подключён.</s:String>
     <s:String x:Key="SkinCapesHint">Выберите доступный плащ для этого аккаунта.</s:String>
     <s:String x:Key="SkinCapeMock">Тестовый плащ · текстура недоступна</s:String>
     <s:String x:Key="SkinNoCapes">Нет доступных плащей или поставщик ещё не подключён.</s:String>

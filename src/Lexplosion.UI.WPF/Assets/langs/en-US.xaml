@@ -1274,13 +1274,7 @@
     <s:String x:Key="SidebarSwitchAccount">Switch account</s:String>
     <s:String x:Key="SkinNightWorldMock">NightWorld: mock data, server not connected.</s:String>
     <s:String x:Key="SkinInstalled">Installed</s:String>
-    <s:String x:Key="SkinCurrent">Current</s:String>
-    <s:String x:Key="SkinApply">Apply skin</s:String>
-    <s:String x:Key="SkinApplyCape">Apply cape</s:String>
-    <s:String x:Key="SkinApplyHint">Apply the selected skin and model to the selected account.</s:String>
     <s:String x:Key="SkinApplyUnavailable">Skin application is not connected for this account type.</s:String>
-    <s:String x:Key="SkinBuiltInCatalog">Built-in collection</s:String>
-    <s:String x:Key="SkinCatalogHint">Preview the built-in skins. The online catalog is not connected yet.</s:String>
     <s:String x:Key="SkinCapesHint">Select an available cape for this account.</s:String>
     <s:String x:Key="SkinCapeMock">Demo cape · texture unavailable</s:String>
     <s:String x:Key="SkinNoCapes">No available capes or cape provider not connected.</s:String>
