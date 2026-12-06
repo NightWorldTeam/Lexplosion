@@ -1222,4 +1222,20 @@
     <s:String x:Key="TrayLaunchInstance">Launch instance</s:String>
     <s:String x:Key="TrayRecentInstances">Recent instances</s:String>
     <s:String x:Key="TrayFavoriteInstances">Favorite instances</s:String>
+    <s:String x:Key="SkinManagerTitle">Skin Manager</s:String>
+    <s:String x:Key="SkinAccount">Account</s:String>
+    <s:String x:Key="SkinPreviewEmpty">Choose a skin to preview</s:String>
+    <s:String x:Key="SkinResetView">Reset view</s:String>
+    <s:String x:Key="SkinModel">Model</s:String>
+    <s:String x:Key="SkinPreviewOnly">Local preview only. The account skin is not changed.</s:String>
+    <s:String x:Key="SkinLocal">Local skins</s:String>
+    <s:String x:Key="SkinCapes">Capes</s:String>
+    <s:String x:Key="SkinSearch">Search skins</s:String>
+    <s:String x:Key="SkinImport">Import PNG</s:String>
+    <s:String x:Key="SkinFolder">Open skins folder</s:String>
+    <s:String x:Key="SkinRefresh">Refresh skins</s:String>
+    <s:String x:Key="SkinEmpty">No skins found. Import a 64 × 64 PNG or drop it here.</s:String>
+    <s:String x:Key="SkinOnlineUnavailable">Online content is not connected yet.</s:String>
+    <s:String x:Key="SkinImportFailed">Could not import {0} file(s). Use valid 64 × 64 PNG skins.</s:String>
+    <s:String x:Key="SkinFolderFailed">Could not access the skins folder.</s:String>
 </ResourceDictionary>

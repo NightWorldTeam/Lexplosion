@@ -600,4 +600,20 @@
     <s:String x:Key="TrayLaunchInstance">启动整合包</s:String>
     <s:String x:Key="TrayRecentInstances">最近运行的整合包</s:String>
     <s:String x:Key="TrayFavoriteInstances">收藏的整合包</s:String>
+    <s:String x:Key="SkinManagerTitle">皮肤管理器</s:String>
+    <s:String x:Key="SkinAccount">账户</s:String>
+    <s:String x:Key="SkinPreviewEmpty">选择要预览的皮肤</s:String>
+    <s:String x:Key="SkinResetView">重置视角</s:String>
+    <s:String x:Key="SkinModel">模型</s:String>
+    <s:String x:Key="SkinPreviewOnly">仅本地预览。不会更改账户皮肤。</s:String>
+    <s:String x:Key="SkinLocal">本地皮肤</s:String>
+    <s:String x:Key="SkinCapes">披风</s:String>
+    <s:String x:Key="SkinSearch">搜索皮肤</s:String>
+    <s:String x:Key="SkinImport">导入 PNG</s:String>
+    <s:String x:Key="SkinFolder">打开皮肤文件夹</s:String>
+    <s:String x:Key="SkinRefresh">刷新皮肤</s:String>
+    <s:String x:Key="SkinEmpty">未找到皮肤。请导入 64 × 64 PNG 或拖放到此处。</s:String>
+    <s:String x:Key="SkinOnlineUnavailable">尚未连接在线内容。</s:String>
+    <s:String x:Key="SkinImportFailed">无法导入 {0} 个文件。请使用有效的 64 × 64 PNG 皮肤。</s:String>
+    <s:String x:Key="SkinFolderFailed">无法访问皮肤文件夹。</s:String>
 </ResourceDictionary>

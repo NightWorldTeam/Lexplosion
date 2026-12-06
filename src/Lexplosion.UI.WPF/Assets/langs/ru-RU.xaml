@@ -1222,4 +1222,20 @@
     <s:String x:Key="TrayLaunchInstance">Запустить сборку</s:String>
     <s:String x:Key="TrayRecentInstances">Недавние сборки</s:String>
     <s:String x:Key="TrayFavoriteInstances">Избранные сборки</s:String>
+    <s:String x:Key="SkinManagerTitle">Менеджер скинов</s:String>
+    <s:String x:Key="SkinAccount">Аккаунт</s:String>
+    <s:String x:Key="SkinPreviewEmpty">Выберите скин для предпросмотра</s:String>
+    <s:String x:Key="SkinResetView">Сбросить ракурс</s:String>
+    <s:String x:Key="SkinModel">Модель</s:String>
+    <s:String x:Key="SkinPreviewOnly">Локальный предпросмотр. Скин аккаунта не изменяется.</s:String>
+    <s:String x:Key="SkinLocal">Локальные</s:String>
+    <s:String x:Key="SkinCapes">Плащи</s:String>
+    <s:String x:Key="SkinSearch">Поиск скинов</s:String>
+    <s:String x:Key="SkinImport">Импорт PNG</s:String>
+    <s:String x:Key="SkinFolder">Открыть папку скинов</s:String>
+    <s:String x:Key="SkinRefresh">Обновить список</s:String>
+    <s:String x:Key="SkinEmpty">Скины не найдены. Импортируйте PNG 64 × 64 или перетащите сюда.</s:String>
+    <s:String x:Key="SkinOnlineUnavailable">Онлайн-содержимое пока не подключено.</s:String>
+    <s:String x:Key="SkinImportFailed">Не удалось импортировать файлов: {0}. Используйте корректные PNG 64 × 64.</s:String>
+    <s:String x:Key="SkinFolderFailed">Не удалось открыть папку скинов.</s:String>
 </ResourceDictionary>

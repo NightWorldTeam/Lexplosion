@@ -5,6 +5,7 @@ using Lexplosion.UI.WPF.Commands;
 using Lexplosion.UI.WPF.Core;
 using Lexplosion.UI.WPF.Core.Objects;
 using Lexplosion.UI.WPF.Mvvm.ViewModels.MainContent.NewsHub;
+using Lexplosion.UI.WPF.Mvvm.ViewModels.Modal;
 using Newtonsoft.Json.Linq;
 using System;
 using System.Collections.Generic;
@@ -99,6 +100,7 @@ namespace Lexplosion.UI.WPF.Mvvm.ViewModels.MainContent.MainMenu
         public ICommand SelectAccountCommand { get; }
         public ICommand ViewProfileSettingsCommand { get; }
         public ICommand ViewFriendsCommand { get; }
+        public ICommand OpenSkinManagerCommand { get; }
         public ICommand ToNewsHubCommand { get; }
 
 
@@ -115,6 +117,7 @@ namespace Lexplosion.UI.WPF.Mvvm.ViewModels.MainContent.MainMenu
             SelectAccountCommand = selectAccountCommand;
             ViewProfileSettingsCommand = toProfileSettingsCommand;
             ViewFriendsCommand = viewFriendsCommand;
+            OpenSkinManagerCommand = new RelayCommand(_ => appCore.ModalNavigationStore.Open(new SkinManagerViewModel(appCore)));
             Account.LaunchAccountChanged += (acc) => SetUserDataToHeader();
             Account.ActiveAccountChanged += (acc) => SetUserDataToHeader();
 

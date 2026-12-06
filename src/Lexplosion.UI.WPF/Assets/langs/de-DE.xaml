@@ -926,4 +926,20 @@
     <s:String x:Key="TrayLaunchInstance">Instanz starten</s:String>
     <s:String x:Key="TrayRecentInstances">Letzte Instanzen</s:String>
     <s:String x:Key="TrayFavoriteInstances">Favorisierte Instanzen</s:String>
+    <s:String x:Key="SkinManagerTitle">Skin-Manager</s:String>
+    <s:String x:Key="SkinAccount">Konto</s:String>
+    <s:String x:Key="SkinPreviewEmpty">Skin für die Vorschau auswählen</s:String>
+    <s:String x:Key="SkinResetView">Ansicht zurücksetzen</s:String>
+    <s:String x:Key="SkinModel">Modell</s:String>
+    <s:String x:Key="SkinPreviewOnly">Nur lokale Vorschau. Der Konto-Skin wird nicht geändert.</s:String>
+    <s:String x:Key="SkinLocal">Lokale Skins</s:String>
+    <s:String x:Key="SkinCapes">Umhänge</s:String>
+    <s:String x:Key="SkinSearch">Skins suchen</s:String>
+    <s:String x:Key="SkinImport">PNG importieren</s:String>
+    <s:String x:Key="SkinFolder">Skin-Ordner öffnen</s:String>
+    <s:String x:Key="SkinRefresh">Skins aktualisieren</s:String>
+    <s:String x:Key="SkinEmpty">Keine Skins gefunden. PNG 64 × 64 importieren oder hier ablegen.</s:String>
+    <s:String x:Key="SkinOnlineUnavailable">Online-Inhalte sind noch nicht verbunden.</s:String>
+    <s:String x:Key="SkinImportFailed">{0} Datei(en) konnten nicht importiert werden. Gültige PNG-Skins (64 × 64) verwenden.</s:String>
+    <s:String x:Key="SkinFolderFailed">Der Skin-Ordner konnte nicht geöffnet werden.</s:String>
 </ResourceDictionary>

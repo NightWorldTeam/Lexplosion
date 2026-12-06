@@ -181,6 +181,11 @@
                     Style="{StaticResource AccountSidebarButton}"
                     Text="Account Settings" />
                 <controls:AdvancedButton
+                    Click="OnOpenSkinManager"
+                    IconData="{DynamicResource PDSkinManager}"
+                    Style="{StaticResource AccountSidebarButton}"
+                    Text="{DynamicResource SkinManagerTitle}" />
+                <controls:AdvancedButton
                     Command="{Binding ViewFriendsCommand}"
                     IconData="{DynamicResource PDCatalog}"
                     Style="{StaticResource AccountSidebarButton}"
