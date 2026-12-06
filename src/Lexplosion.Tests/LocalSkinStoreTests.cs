@@ -168,6 +168,27 @@ public sealed class LocalSkinStoreTests
         Assert.That(depths.All(depth => depth > 2 && depth <= 2.25), Is.True);
     }
 
+    [TestCase(false)]
+    [TestCase(true)]
+    public void ThumbnailContainsRenderedModelAtCardResolution(bool slim)
+    {
+        var skin = new LocalSkin(slim ? "Alex" : "Steve", SkinTexture.GetDefault(slim), slim);
+        var thumbnail = (BitmapSource)skin.Thumbnail;
+
+        Assert.That(thumbnail.PixelWidth, Is.EqualTo(256));
+        Assert.That(thumbnail.PixelHeight, Is.EqualTo(384));
+        Assert.That(thumbnail.IsFrozen, Is.True);
+        Assert.That(skin.Thumbnail, Is.SameAs(thumbnail));
+
+        int stride = thumbnail.PixelWidth * 4;
+        var pixels = new byte[stride * thumbnail.PixelHeight];
+        thumbnail.CopyPixels(pixels, stride, 0);
+        int opaquePixels = pixels.Where((value, index) => index % 4 == 3 && value == 255).Count();
+
+        Assert.That(opaquePixels, Is.GreaterThan(1000));
+        Assert.That(pixels[3], Is.Zero);
+    }
+
     [Test]
     public void ImportsValidSkinWithoutRetainingSourceFile()
     {

@@ -317,7 +317,7 @@
                             <ListBox.ItemTemplate>
                                 <DataTemplate>
                                     <StackPanel>
-                                        <Image Source="{Binding Thumbnail}" Height="{Binding ActualWidth, RelativeSource={RelativeSource AncestorType=ListBoxItem}, Converter={StaticResource SkinCardSizeConverter}, ConverterParameter=Preview}" Stretch="Uniform" RenderOptions.BitmapScalingMode="NearestNeighbor" />
+                                        <Image Source="{Binding Thumbnail}" Height="{Binding ActualWidth, RelativeSource={RelativeSource AncestorType=ListBoxItem}, Converter={StaticResource SkinCardSizeConverter}, ConverterParameter=Preview}" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality" />
                                         <TextBlock Margin="0,8,0,0" HorizontalAlignment="Center" Text="{Binding Name}" ToolTip="{Binding Name}" TextTrimming="CharacterEllipsis"
                                             Foreground="{DynamicResource PrimaryForegroundSolidColorBrush}" />
                                     </StackPanel>

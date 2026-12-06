@@ -121,6 +121,22 @@ public sealed class LocalSkin(string path, BitmapSource texture, bool? builtInSl
     public BitmapSource Texture { get; } = texture;
     public bool CanModify => !BuiltInSlim.HasValue;
 
-    private ImageSource? _thumbnail;
-    public ImageSource Thumbnail => _thumbnail ??= SkinPreview.CreateThumbnail(Texture, BuiltInSlim == true);
+    private WeakReference<ImageSource>? _thumbnail;
+
+    /// <summary>
+    /// Reuses the rendered image while it is retained by a visible card.
+    /// Off-screen thumbnails can be collected instead of growing with the wardrobe.
+    /// </summary>
+    public ImageSource Thumbnail
+    {
+        get
+        {
+            if (_thumbnail != null && _thumbnail.TryGetTarget(out var image))
+                return image;
+
+            image = SkinPreview.CreateThumbnail(Texture, BuiltInSlim == true);
+            _thumbnail = new WeakReference<ImageSource>(image);
+            return image;
+        }
+    }
 }
