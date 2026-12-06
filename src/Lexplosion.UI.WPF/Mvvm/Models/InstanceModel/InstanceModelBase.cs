@@ -943,6 +943,14 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.Mvvm.InstanceModel
             _appCore.ModalNavigationStore.Open(viewModel);
         }
 
+        /// <summary>
+        /// Opens the JVM argument editor using this instance's modal navigation.
+        /// </summary>
+        internal void OpenJvmArgsEditor(string args, Action<string> onSave)
+        {
+            _appCore.ModalNavigationStore.Open(new JvmArgsEditorViewModel(args, onSave, _appCore.MessageService));
+        }
+
         public void OpenCoping()
         {
             var viewModel = new InstanceCopyViewModel(_appCore, _clientsManager, this, _addToLibrary);

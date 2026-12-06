@@ -325,4 +325,7 @@
     <DataTemplate DataType="{x:Type modalvm:ThemeEditorViewModel}">
         <modalviews:ThemeEditorView />
     </DataTemplate>
+    <DataTemplate DataType="{x:Type modalvm:JvmArgsEditorViewModel}">
+        <modalviews:JvmArgsEditorView />
+    </DataTemplate>
 </ResourceDictionary>

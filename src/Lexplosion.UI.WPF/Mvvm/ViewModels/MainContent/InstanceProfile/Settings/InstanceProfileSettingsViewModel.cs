@@ -28,6 +28,18 @@ namespace Lexplosion.UI.WPF.Mvvm.ViewModels.MainContent.InstanceProfile
         }
 
 
+        private RelayCommand _openJvmArgsEditorCommand;
+        public ICommand OpenJvmArgsEditorCommand
+        {
+            get => RelayCommand.GetCommand(ref _openJvmArgsEditorCommand, Model.OpenJvmArgsEditor);
+        }
+
+        private RelayCommand _resetJvmArgsCommand;
+        public ICommand ResetJvmArgsCommand
+        {
+            get => RelayCommand.GetCommand(ref _resetJvmArgsCommand, Model.ResetJvmArgs);
+        }
+
         #endregion Commands
 
 

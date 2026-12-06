@@ -1,0 +1,229 @@
+<UserControl
+    x:Class="Lexplosion.UI.WPF.Mvvm.Views.Modal.JvmArgsEditorView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="clr-namespace:Lexplosion.UI.WPF.Controls"
+    xmlns:converters="clr-namespace:Lexplosion.UI.WPF.Core.Converters"
+    Focusable="True"
+    PreviewKeyDown="OnPreviewKeyDown">
+
+    <UserControl.Resources>
+        <converters:BooleanToVisibilityConverter x:Key="BooleanToVisibility" />
+
+        <Style x:Key="ArgumentInput" TargetType="TextBox">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Foreground" Value="{DynamicResource PrimaryForegroundSolidColorBrush}" />
+            <Setter Property="CaretBrush" Value="{DynamicResource TextBoxCaretSolidColorBrush}" />
+            <Setter Property="SelectionBrush" Value="{DynamicResource TextBoxSelectionSolidColorBrush}" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Padding" Value="8,4" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+            <Setter Property="FontFamily" Value="Consolas" />
+            <Setter Property="FontSize" Value="14" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="TextBox">
+                        <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="4">
+                            <ScrollViewer x:Name="PART_ContentHost" Margin="{TemplateBinding Padding}" VerticalAlignment="Center" />
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+            <Style.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter Property="BorderBrush" Value="{DynamicResource SeparateSolidColorBrush}" />
+                </Trigger>
+                <Trigger Property="IsKeyboardFocused" Value="True">
+                    <Setter Property="BorderBrush" Value="{DynamicResource ActivitySolidColorBrush}" />
+                    <Setter Property="Background" Value="{DynamicResource PrimarySolidColorBrush}" />
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+
+        <Style x:Key="ArgumentRow" TargetType="ListBoxItem">
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="Focusable" Value="False" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ListBoxItem">
+                        <Border x:Name="Row" Background="Transparent" BorderBrush="{DynamicResource SeparateSolidColorBrush}"
+                                BorderThickness="0,0,0,1" Margin="0,0,12,0" Padding="8,1">
+                            <ContentPresenter />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Row" Property="Background" Value="{DynamicResource SecondarySolidColorBrush}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </UserControl.Resources>
+
+    <Grid>
+    <Border
+        Width="{Binding ActualWidth, RelativeSource={RelativeSource AncestorType=Window}, Converter={converters:WindowWidthToXProcentWidth}, ConverterParameter=80}"
+        Height="{Binding ActualHeight, RelativeSource={RelativeSource AncestorType=Window}, Converter={converters:WindowHeightToXProcentHeight}, ConverterParameter=85}"
+        MaxWidth="1000"
+        MaxHeight="700"
+        Background="{DynamicResource PrimarySolidColorBrush}"
+        CornerRadius="10">
+        <Border.Style>
+            <Style TargetType="Border">
+                <Style.Triggers>
+                    <DataTrigger Binding="{Binding IsConfirming}" Value="True">
+                        <Setter Property="IsEnabled" Value="False" />
+                    </DataTrigger>
+                </Style.Triggers>
+            </Style>
+        </Border.Style>
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+
+            <Border Padding="16,12,16,8" BorderBrush="{DynamicResource SeparateSolidColorBrush}" BorderThickness="0,0,0,1">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock VerticalAlignment="Center" FontSize="18" FontWeight="Medium"
+                               Foreground="{DynamicResource PrimaryForegroundSolidColorBrush}" Text="{DynamicResource JVMArgsEditor}" />
+                    <controls:AdvancedButton Grid.Column="1" Width="32" Height="32" Padding="4" Command="{Binding CloseCommand}"
+                                             IconData="{DynamicResource PDClose}" Style="{StaticResource TransparentAdvancedButton}" />
+                </Grid>
+            </Border>
+
+            <Grid Grid.Row="1" Margin="16,12,16,8">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <controls:SearchBox Height="32" Style="{StaticResource sm-searchbox-default}"
+                                    Placeholder="{DynamicResource JVMArgsEditorSearchPlaceholder}"
+                                    Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}" />
+                <StackPanel Grid.Column="1" Margin="8,0,0,0" Orientation="Horizontal">
+                    <Button Command="{Binding ClearAllCommand}" Content="Delete" FontSize="16"
+                            ToolTip="{DynamicResource JVMArgsEditorClearAll}"
+                            AutomationProperties.Name="{DynamicResource JVMArgsEditorClearAll}"
+                            IsEnabled="{Binding HasEntries}" Style="{StaticResource x32IconButtonActivityColor}" />
+                    <Border x:Name="ResetButtonHost" Width="0" Opacity="0" ClipToBounds="True" IsHitTestVisible="False">
+                        <Button Margin="8,0,0,0" Width="32" HorizontalAlignment="Left"
+                                Command="{Binding ResetCommand}" Content="Reload" FontSize="16"
+                                ToolTip="{DynamicResource JVMArgsEditorReset}"
+                                AutomationProperties.Name="{DynamicResource JVMArgsEditorReset}"
+                                IsEnabled="{Binding HasChanges}" Style="{StaticResource x32IconButtonActivityColor}" />
+                    </Border>
+                    <Border Width="1" Height="24" Margin="8,0" Background="{DynamicResource SeparateSolidColorBrush}" />
+                    <Button Click="OnCopyClick" Content="Copy" FontSize="16"
+                            ToolTip="{DynamicResource JVMArgsEditorCopyAll}"
+                            AutomationProperties.Name="{DynamicResource JVMArgsEditorCopyAll}"
+                            IsEnabled="{Binding HasEntries}" Style="{StaticResource x32IconButtonActivityColor}" />
+                    <Button Margin="8,0,0,0" Click="OnPasteClick" Content="Paste" FontSize="16"
+                            ToolTip="{DynamicResource JVMArgsEditorPasteClipboard}"
+                            AutomationProperties.Name="{DynamicResource JVMArgsEditorPasteClipboard}"
+                            Style="{StaticResource x32IconButtonActivityColor}" />
+                </StackPanel>
+                <controls:AdvancedButton Grid.Column="2" Margin="8,0,0,0" Height="32" Padding="12,0"
+                                         Command="{Binding AddEntryCommand}" Content="{DynamicResource JVMArgsEditorAdd}"
+                                         Style="{StaticResource sm-default}" />
+            </Grid>
+
+            <Grid Grid.Row="2" Margin="16,0,0,0">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+                <Border Margin="0,0,16,0" Background="{DynamicResource SecondarySolidColorBrush}" CornerRadius="5" Padding="8,8,8,8">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="2*" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="36" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Margin="9,0" FontWeight="Medium" Foreground="{DynamicResource SecondaryForegroundSolidColorBrush}"
+                                   Text="{DynamicResource JVMArgsEditorKeyColumn}" />
+                        <TextBlock Grid.Column="1" Margin="9,0" FontWeight="Medium" Foreground="{DynamicResource SecondaryForegroundSolidColorBrush}"
+                                   Text="{DynamicResource JVMArgsEditorValueColumn}" />
+                    </Grid>
+                </Border>
+                <ListBox x:Name="ArgsList" Grid.Row="1" Margin="0,4,0,0" Background="Transparent" BorderThickness="0"
+                         ItemsSource="{Binding FilteredEntries}" ItemContainerStyle="{StaticResource ArgumentRow}"
+                         ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Auto"
+                         ScrollViewer.CanContentScroll="True" VirtualizingPanel.IsVirtualizing="True"
+                         VirtualizingPanel.VirtualizationMode="Recycling" VirtualizingPanel.ScrollUnit="Pixel"
+                         PreviewMouseWheel="OnArgsMouseWheel" PreviewMouseDown="OnArgsPreviewMouseDown">
+                    <ListBox.Template>
+                        <ControlTemplate TargetType="ListBox">
+                            <ScrollViewer x:Name="PART_ScrollViewer" Focusable="False"
+                                          CanContentScroll="{TemplateBinding ScrollViewer.CanContentScroll}"
+                                          HorizontalScrollBarVisibility="Disabled"
+                                          VerticalScrollBarVisibility="Auto">
+                                <ItemsPresenter />
+                            </ScrollViewer>
+                        </ControlTemplate>
+                    </ListBox.Template>
+                    <ListBox.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <VirtualizingStackPanel />
+                        </ItemsPanelTemplate>
+                    </ListBox.ItemsPanel>
+                    <ListBox.ItemTemplate>
+                        <DataTemplate>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="2*" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="36" />
+                                </Grid.ColumnDefinitions>
+                                <TextBox x:Name="ArgumentKey" Height="32" Margin="0,0,4,0" Style="{StaticResource ArgumentInput}"
+                                         AutomationProperties.Name="{DynamicResource JVMArgsEditorKeyColumn}"
+                                         Text="{Binding Key, UpdateSourceTrigger=PropertyChanged}" />
+                                <TextBox Grid.Column="1" Height="32" Margin="0,0,4,0" Style="{StaticResource ArgumentInput}"
+                                         AutomationProperties.Name="{DynamicResource JVMArgsEditorValueColumn}"
+                                         Text="{Binding Value, UpdateSourceTrigger=PropertyChanged}" />
+                                <controls:AdvancedButton Grid.Column="2" Width="32" Height="32" Padding="2"
+                                                         HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                         Command="{Binding DataContext.RemoveEntryCommand, RelativeSource={RelativeSource AncestorType=ListBox}}"
+                                                         CommandParameter="{Binding}" IconData="{DynamicResource PDDelete}"
+                                                         ToolTip="{DynamicResource JVMArgsEditorRemove}"
+                                                         AutomationProperties.Name="{DynamicResource JVMArgsEditorRemove}"
+                                                         Style="{StaticResource TransparentAdvancedButton}" />
+                            </Grid>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+                <StackPanel Grid.Row="1" Margin="0,0,16,0" HorizontalAlignment="Center" VerticalAlignment="Center"
+                            Visibility="{Binding HasNoVisibleEntries, Converter={StaticResource BooleanToVisibility}}">
+                    <TextBlock HorizontalAlignment="Center" Foreground="{DynamicResource SecondaryForegroundSolidColorBrush}"
+                               Text="{Binding EmptyMessage}" />
+                </StackPanel>
+            </Grid>
+
+            <Border Grid.Row="3" Padding="16,12" BorderBrush="{DynamicResource SeparateSolidColorBrush}" BorderThickness="0,1,0,0">
+                <DockPanel>
+                    <TextBlock DockPanel.Dock="Left" VerticalAlignment="Center"
+                               Foreground="{DynamicResource SecondaryForegroundSolidColorBrush}"
+                               Text="{Binding EntriesSummary}" />
+                    <StackPanel HorizontalAlignment="Right" Orientation="Horizontal">
+                        <controls:AdvancedButton Height="32" Padding="16,0" Command="{Binding CloseCommand}" IsCancel="True"
+                                                 Content="{DynamicResource JVMArgsEditorCancel}" Style="{StaticResource sm-ghost}" />
+                        <controls:AdvancedButton Height="32" Margin="8,0,0,0" Padding="16,0" Command="{Binding ActionCommand}"
+                                                 Content="{DynamicResource JVMArgsEditorSave}" Style="{StaticResource sm-default}" />
+                    </StackPanel>
+                </DockPanel>
+            </Border>
+        </Grid>
+    </Border>
+        <controls:ModalControl Content="{Binding Confirmation}" IsOpen="{Binding IsConfirming}" />
+    </Grid>
+</UserControl>

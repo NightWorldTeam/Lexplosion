@@ -635,13 +635,17 @@
                             </StackPanel>
 
                             <!--  Content  -->
-                            <controls:AdvancedTextBox
+                            <Button
                                 Grid.Column="1"
-                                Width="300"
-                                Height="32"
-                                Margin="16,0,0,0"
                                 HorizontalAlignment="Right"
-                                Text="{Binding Model.JVMArgs, UpdateSourceTrigger=PropertyChanged}" />
+                                Margin="16,0,0,0"
+                                Command="{Binding OpenJvmArgsEditorCommand}"
+                                Content="Edit"
+                                FontSize="16"
+                                Foreground="{DynamicResource ActivitySolidColorBrush}"
+                                Style="{StaticResource x32IconButtonActivityColor}"
+                                ToolTip="{DynamicResource JVMArgsEditor}"
+                                AutomationProperties.Name="{DynamicResource JVMArgsEditor}" />
                         </Grid>
                     </Border>
                 </StackPanel>

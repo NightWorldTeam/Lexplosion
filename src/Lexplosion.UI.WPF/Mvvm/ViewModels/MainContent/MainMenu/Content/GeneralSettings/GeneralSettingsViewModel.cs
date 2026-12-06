@@ -2,6 +2,7 @@
 using Lexplosion.UI.WPF.Commands;
 using Lexplosion.UI.WPF.Core;
 using Lexplosion.UI.WPF.Mvvm.Models.MainContent.Content.GeneralSettings;
+using Lexplosion.UI.WPF.Mvvm.ViewModels.Modal;
 using System.IO;
 using System.Windows.Input;
 using static Lexplosion.Core.Tools.JavaHelper;
@@ -62,6 +63,16 @@ namespace Lexplosion.UI.WPF.Mvvm.ViewModels.MainContent.MainMenu
             }));
         }
 
+
+        private RelayCommand _openJvmArgsEditorCommand;
+        public ICommand OpenJvmArgsEditorCommand
+        {
+            get => RelayCommand.GetCommand(ref _openJvmArgsEditorCommand, obj =>
+            {
+                var editorVm = new JvmArgsEditorViewModel(Model.JVMArgs, result => Model.JVMArgs = result, _appCore.MessageService);
+                _appCore.ModalNavigationStore.Open(editorVm);
+            });
+        }
 
         #endregion Commands
 
