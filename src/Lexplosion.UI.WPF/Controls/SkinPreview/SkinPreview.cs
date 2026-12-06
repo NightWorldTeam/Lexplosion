@@ -1,12 +1,12 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Media.Media3D;
-using System.Diagnostics;
 
 namespace Lexplosion.UI.WPF.Controls;
 
@@ -23,7 +23,7 @@ public sealed class SkinPreview : Grid
         nameof(IsSlim), typeof(bool), typeof(SkinPreview), new PropertyMetadata(false, OnSkinChanged));
 
     private readonly Model3DGroup _body = new();
-    private readonly Dictionary<Color, MeshGeometry3D> _pixelMeshes = new();
+    private readonly Dictionary<(Color Color, bool OuterLayer), MeshGeometry3D> _pixelMeshes = new();
     private readonly AxisAngleRotation3D _yaw = new(new Vector3D(0, 1, 0), -25);
     private readonly AxisAngleRotation3D _pitch = new(new Vector3D(1, 0, 0), 8);
     private readonly OrthographicCamera _camera = new(new Point3D(0, 0, 64), new Vector3D(0, 0, -1), new Vector3D(0, 1, 0), 40) { NearPlaneDistance = 1, FarPlaneDistance = 128 };
@@ -63,8 +63,10 @@ public sealed class SkinPreview : Grid
         _body.Transform = rotation;
 
         var scene = new Model3DGroup();
-        scene.Children.Add(new AmbientLight(Color.FromRgb(190, 190, 190)));
-        scene.Children.Add(new DirectionalLight(Color.FromRgb(65, 65, 65), new Vector3D(-1, -2, -3)));
+        // A fixed key and weaker fill keep the front readable while revealing side planes.
+        scene.Children.Add(new AmbientLight(Color.FromRgb(145, 145, 145)));
+        scene.Children.Add(new DirectionalLight(Color.FromRgb(115, 115, 115), new Vector3D(1, -1.5, -2)));
+        scene.Children.Add(new DirectionalLight(Color.FromRgb(35, 35, 35), new Vector3D(-2, -0.5, -1)));
         scene.Children.Add(_body);
 
         var viewport = new Viewport3D { Camera = _camera, IsHitTestVisible = false };
@@ -170,22 +172,29 @@ public sealed class SkinPreview : Grid
 
         _body.Children.Clear();
         _pixelMeshes.Clear();
-        var texture = Texture ?? SkinTexture.GetDefault(IsSlim);
+        // Model type only changes the geometry and UV layout, never the source image.
+        var texture = Texture ?? SkinTexture.GetDefault(false);
         if (texture.PixelWidth != 64 || texture.PixelHeight != 64)
             return;
 
         int arm = IsSlim ? 3 : 4;
-        // Adjacent clothing shells overlap at joints. Distinct shell depths prevent
-        // coplanar fragments from competing in WPF's depth buffer.
-        _headPitch = BuildPart(texture, 0, 0, 32, 0, 0, 12, 8, 8, 8, 0.5);
+        // A small separation avoids coincident inner faces on adjacent limbs.
+        // Clothing shells also retain distinct depths at their overlapping seams.
+        const double JointClearance = 0.08;
+        double armX = 4 + arm / 2d + JointClearance;
+        double legX = 2 + JointClearance;
+        var rightShoulder = new Point3D(-5 - JointClearance, 6, 0);
+        var leftShoulder = new Point3D(5 + JointClearance, 6, 0);
+
+        _headPitch = BuildPart(texture, 0, 0, 32, 0, 0, 12, 8, 8, 8, 0.5, new Point3D(0, 8, 0));
         _headYaw = AddJointRotation((Model3DGroup)_body.Children[0], new Vector3D(0, 1, 0), new Point3D(0, 8, 0));
-        BuildPart(texture, 16, 16, 16, 32, 0, 2, 8, 12, 4, 0.25);
-        _limbs[0] = BuildPart(texture, 40, 16, 40, 32, -4 - arm / 2d, 2, arm, 12, 4, 0.24);
-        _limbs[1] = BuildPart(texture, 32, 48, 48, 48, 4 + arm / 2d, 2, arm, 12, 4, 0.23);
-        _limbs[2] = BuildPart(texture, 0, 16, 0, 32, -2, -10, 4, 12, 4, 0.22);
-        _limbs[3] = BuildPart(texture, 16, 48, 0, 48, 2, -10, 4, 12, 4, 0.21);
-        _armRoll[0] = AddJointRotation((Model3DGroup)_body.Children[2], new Vector3D(0, 0, 1), new Point3D(-4 - arm / 2d, 8, 0));
-        _armRoll[1] = AddJointRotation((Model3DGroup)_body.Children[3], new Vector3D(0, 0, 1), new Point3D(4 + arm / 2d, 8, 0));
+        BuildPart(texture, 16, 16, 16, 32, 0, 2, 8, 12, 4, 0.25, new Point3D(0, 8, 0));
+        _limbs[0] = BuildPart(texture, 40, 16, 40, 32, -armX, 2, arm, 12, 4, 0.24, rightShoulder);
+        _limbs[1] = BuildPart(texture, 32, 48, 48, 48, armX, 2, arm, 12, 4, 0.23, leftShoulder);
+        _limbs[2] = BuildPart(texture, 0, 16, 0, 32, -legX, -10, 4, 12, 4, 0.22, new Point3D(-legX, -4, 0));
+        _limbs[3] = BuildPart(texture, 16, 48, 0, 48, legX, -10, 4, 12, 4, 0.21, new Point3D(legX, -4, 0));
+        _armRoll[0] = AddJointRotation((Model3DGroup)_body.Children[2], new Vector3D(0, 0, 1), rightShoulder);
+        _armRoll[1] = AddJointRotation((Model3DGroup)_body.Children[3], new Vector3D(0, 0, 1), leftShoulder);
         ApplyMotion();
     }
 
@@ -290,7 +299,7 @@ public sealed class SkinPreview : Grid
         return rotation;
     }
 
-    private AxisAngleRotation3D BuildPart(BitmapSource texture, int u, int v, int layerU, int layerV, double x, double y, int width, int height, int depth, double inflation)
+    private AxisAngleRotation3D BuildPart(BitmapSource texture, int u, int v, int layerU, int layerV, double x, double y, int width, int height, int depth, double inflation, Point3D pivot)
     {
         AddPart(texture, u, v, x, y, width, height, depth);
         if (_showOuterLayer)
@@ -299,15 +308,19 @@ public sealed class SkinPreview : Grid
         var rotation = new AxisAngleRotation3D(new Vector3D(1, 0, 0), 0);
         var part = new Model3DGroup
         {
-            Transform = new RotateTransform3D(rotation, new Point3D(x, height == 8 ? y - height / 2d : y + height / 2d, 0))
+            Transform = new RotateTransform3D(rotation, pivot)
         };
 
         foreach (var entry in _pixelMeshes)
         {
             entry.Value.Freeze();
-            var material = new DiffuseMaterial(new SolidColorBrush(entry.Key));
+            var material = new DiffuseMaterial(new SolidColorBrush(entry.Key.Color));
             material.Freeze();
             var model = new GeometryModel3D(entry.Value, material);
+            // Like the in-game clothing shell, visible texels can also be seen from inside.
+            if (entry.Key.OuterLayer)
+                model.BackMaterial = material;
+
             model.Freeze();
             part.Children.Add(model);
         }
@@ -329,7 +342,7 @@ public sealed class SkinPreview : Grid
 
         AddFace(texture, u + depth, v + depth, width, height, new(l, t, front), new(l, b, front), new(r, t, front), inflation);
         AddFace(texture, u + depth * 2 + width, v + depth, width, height, new(r, t, back), new(r, b, back), new(l, t, back), inflation);
-        AddFace(texture, u, v + depth, depth, height, new(l, t, back), new(l, b, back), new(l,t,front), inflation);
+        AddFace(texture, u, v + depth, depth, height, new(l, t, back), new(l, b, back), new(l, t, front), inflation);
         AddFace(texture, u + depth + width, v + depth, depth, height, new(r, t, front), new(r, b, front), new(r, t, back), inflation);
         AddFace(texture, u + depth, v, width, depth, new(l, t, back), new(l,t,front), new(r, t, back), inflation);
         AddFace(texture, u + depth + width, v, width, depth, new(l, b, front), new(l, b, back), new(r, b, front), inflation, flipV: true);
@@ -344,6 +357,8 @@ public sealed class SkinPreview : Grid
         // depth sorting is involved, and equal colors share a single mesh.
         Vector3D horizontal = (d - a) / width;
         Vector3D vertical = (b - a) / height;
+        Vector3D normal = Vector3D.CrossProduct(vertical, horizontal);
+        normal.Normalize();
         for (int row = 0; row < height; row++)
         {
             for (int column = 0; column < width; column++)
@@ -354,18 +369,25 @@ public sealed class SkinPreview : Grid
                     continue;
 
                 var color = Color.FromRgb(pixels[index + 2], pixels[index + 1], pixels[index]);
-                if (!_pixelMeshes.TryGetValue(color, out var mesh))
+                var key = (color, inflation > 0);
+                if (!_pixelMeshes.TryGetValue(key, out var mesh))
                 {
                     mesh = new MeshGeometry3D();
-                    _pixelMeshes.Add(color, mesh);
+                    _pixelMeshes.Add(key, mesh);
                 }
 
-                Point3D topLeft = a + horizontal * column + vertical * row;
+                // Neighbouring texels use exactly the same corner coordinates.
+                // Explicit flat normals prevent unwanted smoothing between cube faces.
                 int first = mesh.Positions.Count;
-                mesh.Positions.Add(topLeft);
-                mesh.Positions.Add(topLeft + vertical);
-                mesh.Positions.Add(topLeft + vertical + horizontal);
-                mesh.Positions.Add(topLeft + horizontal);
+                mesh.Positions.Add(a + horizontal * column + vertical * row);
+                mesh.Positions.Add(a + horizontal * column + vertical * (row + 1));
+                mesh.Positions.Add(a + horizontal * (column + 1) + vertical * (row + 1));
+                mesh.Positions.Add(a + horizontal * (column + 1) + vertical * row);
+                for (int vertex = 0; vertex < 4; vertex++)
+                {
+                    mesh.Normals.Add(normal);
+                }
+
                 mesh.TriangleIndices.Add(first);
                 mesh.TriangleIndices.Add(first + 1);
                 mesh.TriangleIndices.Add(first + 2);

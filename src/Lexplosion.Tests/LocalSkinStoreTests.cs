@@ -63,7 +63,87 @@ public sealed class LocalSkinStoreTests
             Assert.That(((DiffuseMaterial)model.Material).Brush, Is.TypeOf<SolidColorBrush>());
             var mesh = (MeshGeometry3D)model.Geometry;
             Assert.That(mesh.Positions.Count % 4, Is.Zero);
+            Assert.That(mesh.Normals.Count, Is.EqualTo(mesh.Positions.Count));
             Assert.That(mesh.TriangleIndices.Count, Is.EqualTo(mesh.Positions.Count / 4 * 6));
+        }
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public void ChangingModelTypePreservesTextureAndChangesArmWidth(bool explicitTexture)
+    {
+        var preview = new SkinPreview();
+        if (explicitTexture)
+            preview.Texture = SkinTexture.GetDefault(false);
+
+        preview.SetOuterLayerVisible(false);
+        var viewport = (Viewport3D)preview.Children[0];
+        var scene = (Model3DGroup)((ModelVisual3D)viewport.Children[0]).Content;
+        var body = scene.Children.OfType<Model3DGroup>().Single();
+        var texture = preview.Texture;
+
+        var classicArm = (Model3DGroup)body.Children[2];
+        var classicHead = (Model3DGroup)body.Children[0];
+        var colors = classicHead.Children.OfType<GeometryModel3D>()
+            .Select(model => ((SolidColorBrush)((DiffuseMaterial)model.Material).Brush).Color).ToArray();
+        Assert.That(classicArm.Bounds.SizeX, Is.EqualTo(4).Within(0.0001));
+
+        preview.IsSlim = true;
+
+        var slimArm = (Model3DGroup)body.Children[2];
+        var slimHead = (Model3DGroup)body.Children[0];
+        Assert.That(preview.Texture, Is.SameAs(texture));
+        Assert.That(slimArm.Bounds.SizeX, Is.EqualTo(3).Within(0.0001));
+        Assert.That(slimHead.Children.OfType<GeometryModel3D>()
+            .Select(model => ((SolidColorBrush)((DiffuseMaterial)model.Material).Brush).Color), Is.EquivalentTo(colors));
+    }
+
+    [Test]
+    public void HeadFacesUseOutwardNormalsAndCorrectTextureRegions()
+    {
+        // Distinct opaque colors in the six UV rectangles of a head.
+        var pixels = new byte[64 * 64 * 4];
+        var faces = new[]
+        {
+            (X: 8, Y: 8, Color: Colors.Red, Normal: new Vector3D(0, 0, 1)),
+            (X: 24, Y: 8, Color: Colors.Blue, Normal: new Vector3D(0, 0, -1)),
+            (X: 0, Y: 8, Color: Colors.Green, Normal: new Vector3D(-1, 0, 0)),
+            (X: 16, Y: 8, Color: Colors.Yellow, Normal: new Vector3D(1, 0, 0)),
+            (X: 8, Y: 0, Color: Colors.Magenta, Normal: new Vector3D(0, 1, 0)),
+            (X: 16, Y: 0, Color: Colors.Cyan, Normal: new Vector3D(0, -1, 0))
+        };
+
+        foreach (var face in faces)
+        {
+            for (int y = face.Y; y < face.Y + 8; y++)
+            {
+                for (int x = face.X; x < face.X + 8; x++)
+                {
+                    int index = (y * 64 + x) * 4;
+                    pixels[index] = face.Color.B;
+                    pixels[index + 1] = face.Color.G;
+                    pixels[index + 2] = face.Color.R;
+                    pixels[index + 3] = 255;
+                }
+            }
+        }
+
+        var texture = BitmapSource.Create(64, 64, 96, 96, PixelFormats.Bgra32, null, pixels, 64 * 4);
+        var preview = new SkinPreview { Texture = texture };
+        preview.SetOuterLayerVisible(false);
+        var viewport = (Viewport3D)preview.Children[0];
+        var scene = (Model3DGroup)((ModelVisual3D)viewport.Children[0]).Content;
+        var body = scene.Children.OfType<Model3DGroup>().Single();
+        var head = (Model3DGroup)body.Children[0];
+
+        foreach (var face in faces)
+        {
+            var model = head.Children.OfType<GeometryModel3D>().Single(item =>
+                ((SolidColorBrush)((DiffuseMaterial)item.Material).Brush).Color == face.Color);
+            var mesh = (MeshGeometry3D)model.Geometry;
+            Assert.That(mesh.Normals.All(normal => normal == face.Normal), Is.True);
+            Assert.That(mesh.Positions.Count, Is.EqualTo(8 * 8 * 4));
+            Assert.That(model.BackMaterial, Is.Null);
         }
     }
 

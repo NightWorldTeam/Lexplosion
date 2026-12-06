@@ -38,7 +38,7 @@ public sealed class SkinManagerViewModel : ModalViewModelBase
     private CancellationTokenSource? _accountLoad;
     private bool _closed;
     private BitmapSource? _accountTexture;
-    public BitmapSource? PreviewTexture => SelectedSkin?.Texture ?? _accountTexture;
+    public BitmapSource PreviewTexture => SelectedSkin?.Texture ?? _accountTexture ?? SkinTexture.GetDefault(false);
 
     private Account? _selectedAccount;
     public Account? SelectedAccount
@@ -75,11 +75,7 @@ public sealed class SkinManagerViewModel : ModalViewModelBase
         set
         {
             if (RaiseAndSetIfChanged(ref _modelIndex, value))
-            {
                 OnPropertyChanged(nameof(IsSlim));
-                if (SelectedSkin?.BuiltInSlim is bool slim && slim != IsSlim)
-                    SelectedSkin = _skins.FirstOrDefault(skin => skin.BuiltInSlim == IsSlim) ?? SelectedSkin;
-            }
         }
     }
 
