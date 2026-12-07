@@ -89,6 +89,7 @@ namespace Lexplosion.UI.WPF
             //return;
             // Подписываемся на эвент для загрузки всех строенных dll'ников
             AppDomain.CurrentDomain.AssemblyResolve += AssemblyResolve;
+            App.ApplyRenderingMode(Settings.Default.SoftwareRendering);
             App.Current.DispatcherUnhandledException += (sender, args) =>
             {
                 Debug.WriteLine(args.Exception);

@@ -1246,4 +1246,6 @@
     <s:String x:Key="JVMArgsEditorTotal">Arguments: {0}</s:String>
     <s:String x:Key="JVMArgsEditorClearConfirmation">Clear all JVM arguments? You can restore the original list using Reset before saving.</s:String>
     <s:String x:Key="JVMArgsEditorResetConfirmation">Discard all unsaved changes and restore the original JVM arguments?</s:String>
+    <s:String x:Key="SoftwareRendering">Software rendering</s:String>
+    <s:String x:Key="SoftwareRenderingDescription">Disables hardware acceleration for the interface. CPU usage may increase; lower memory usage is not guaranteed.</s:String>
 </ResourceDictionary>

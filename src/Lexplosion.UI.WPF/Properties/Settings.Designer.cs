@@ -17,6 +17,15 @@ namespace Lexplosion.UI.WPF.Properties {
         
         private static Settings defaultInstance = ((Settings)(global::System.Configuration.ApplicationSettingsBase.Synchronized(new Settings())));
         
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("False")]
+        public bool SoftwareRendering
+        {
+            get => (bool)this["SoftwareRendering"];
+            set => this["SoftwareRendering"] = value;
+        }
+
         public static Settings Default {
             get {
                 return defaultInstance;

@@ -950,4 +950,6 @@
     <s:String x:Key="JVMArgsEditorTotal">Argumente: {0}</s:String>
     <s:String x:Key="JVMArgsEditorClearConfirmation">Alle JVM-Argumente löschen? Vor dem Speichern kann die ursprüngliche Liste zurückgesetzt werden.</s:String>
     <s:String x:Key="JVMArgsEditorResetConfirmation">Alle ungespeicherten Änderungen verwerfen und die ursprünglichen JVM-Argumente wiederherstellen?</s:String>
+    <s:String x:Key="SoftwareRendering">Software-Rendering</s:String>
+    <s:String x:Key="SoftwareRenderingDescription">Deaktiviert die Hardwarebeschleunigung der Oberfläche. Die CPU-Auslastung kann steigen; ein geringerer Speicherverbrauch ist nicht garantiert.</s:String>
 </ResourceDictionary>

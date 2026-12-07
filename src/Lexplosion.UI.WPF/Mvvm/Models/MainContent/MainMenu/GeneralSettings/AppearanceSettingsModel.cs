@@ -219,6 +219,20 @@ namespace Lexplosion.UI.WPF.Mvvm.Models.MainContent.Content.GeneralSettings
             }
         }
 
+        public bool SoftwareRendering
+        {
+            get => Properties.Settings.Default.SoftwareRendering; set
+            {
+                if (Properties.Settings.Default.SoftwareRendering == value)
+                    return;
+
+                App.ApplyRenderingMode(value);
+                Properties.Settings.Default.SoftwareRendering = value;
+                Properties.Settings.Default.Save();
+                OnPropertyChanged();
+            }
+        }
+
         public bool EnableAnimations
         {
             get => Properties.Settings.Default.EnableAnimations; set

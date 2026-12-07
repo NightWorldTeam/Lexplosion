@@ -446,6 +446,38 @@
                         </Grid>
                     </Border>
 
+                    <Border
+                        Margin="0,16,0,0"
+                        Padding="0,0,0,16">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+
+                            <StackPanel Margin="0,0,12,0">
+                                <TextBlock
+                                    extensions:TextBlockExtensions.TextByKey="SoftwareRendering"
+                                    FontSize="16"
+                                    FontWeight="Medium"
+                                    Foreground="{DynamicResource PrimaryForegroundSolidColorBrush}" />
+                                <TextBlock
+                                    extensions:TextBlockExtensions.TextByKey="SoftwareRenderingDescription"
+                                    FontSize="14"
+                                    FontWeight="Medium"
+                                    Foreground="{DynamicResource SecondaryForegroundSolidColorBrush}"
+                                    TextWrapping="Wrap" />
+                            </StackPanel>
+
+                            <ToggleButton
+                                Grid.Column="1"
+                                HorizontalAlignment="Right"
+                                VerticalAlignment="Center"
+                                IsChecked="{Binding Model.SoftwareRendering}"
+                                Style="{StaticResource SwitchButton}" />
+                        </Grid>
+                    </Border>
+
                     <StackPanel>
 
                         <!--  Header  -->

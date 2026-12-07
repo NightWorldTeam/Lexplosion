@@ -600,4 +600,6 @@
     <s:String x:Key="TrayLaunchInstance">启动整合包</s:String>
     <s:String x:Key="TrayRecentInstances">最近运行的整合包</s:String>
     <s:String x:Key="TrayFavoriteInstances">收藏的整合包</s:String>
+    <s:String x:Key="SoftwareRendering">软件渲染</s:String>
+    <s:String x:Key="SoftwareRenderingDescription">禁用界面硬件加速。可能增加 CPU 负载，不保证降低内存占用。</s:String>
 </ResourceDictionary>
