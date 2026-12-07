@@ -38,6 +38,16 @@ public sealed class NightWorldSkinTests
     }
 
     [Test]
+    public async Task MockCapeRemovalDoesNotReportServerSuccess()
+    {
+        var api = new NightWorldApi(null);
+
+        Assert.That(await api.SetCapeAsync("test-account", null, null), Is.EqualTo(SkinOperationResult.Simulated));
+        var capes = await api.GetCapesAsync("test-account", null);
+        Assert.That(capes[0].IsActive, Is.False);
+    }
+
+    [Test]
     public async Task UnsupportedAccountDoesNotReportSuccessfulApplication()
     {
         var manager = new Lexplosion.Logic.Management.SkinsManager(null);
@@ -46,6 +56,7 @@ public sealed class NightWorldSkinTests
         Assert.That(await manager.SetSkinAsync(null, null), Is.EqualTo(SkinOperationResult.Unsupported));
         Assert.That(await manager.GetCapesAsync(null), Is.Empty);
         Assert.That(await manager.SetCapeAsync(null, "mock-cape"), Is.EqualTo(SkinOperationResult.Unsupported));
+        Assert.That(await manager.SetCapeAsync(null, null), Is.EqualTo(SkinOperationResult.Unsupported));
     }
 
     [Test]
