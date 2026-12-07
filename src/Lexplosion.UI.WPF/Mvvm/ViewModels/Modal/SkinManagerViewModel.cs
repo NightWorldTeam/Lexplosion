@@ -75,7 +75,7 @@ public sealed class SkinManagerViewModel : ModalViewModelBase
     public BitmapSource? PreviewCapeTexture => SelectedCape == null ? null :
         SelectedCape.IsMock ? MigrationCape.Value : null;
 
-    public ICommand RemoveCapeCommand { get; }
+    public ICommand ToggleCapeCommand { get; }
     private static readonly Lazy<BitmapSource> MigrationThumbnail = new(() => SkinTexture.Crop(MigrationCape.Value, 1, 1, 10, 16));
     public BitmapSource CapeThumbnail => MigrationThumbnail.Value;
 
@@ -101,28 +101,20 @@ public sealed class SkinManagerViewModel : ModalViewModelBase
     public bool IsPreviewInstalled => HasCurrentSkin && IsSlim == _accountSlim && (SelectedSkin == null || TexturesEqual(SelectedSkin.Texture, _accountTexture!));
     private bool HasPendingSkin => SelectedAccount != null &&
         (SelectedSkin != null || (_accountTexture != null && IsSlim != _accountSlim)) && !IsPreviewInstalled;
-    private bool HasPendingCape => SelectedAccount != null && SelectedCape != null && !SelectedCape.IsActive;
+    private bool HasPendingCape => SelectedAccount != null && (SelectedCape == null
+        ? _capes.Any(cape => cape.IsActive)
+        : !SelectedCape.IsActive);
 
     public bool CanApplySkin => !_closed && !_busy && !_loadingAccount && HasPendingSkin &&
         _appCore.Settings.ServiceContainer.SkinsService.CanSetSkin(SelectedAccount!);
     public bool CanApplyCape => !_closed && !_busy && !_loadingAccount && HasPendingCape &&
-        SelectedAccount?.AccountType == AccountType.NightWorld && SelectedCape?.Id != PreviewCapeId;
+        SelectedAccount?.AccountType == AccountType.NightWorld && SelectedCape != null && SelectedCape.Id != PreviewCapeId;
     public bool HasPendingChanges => HasPendingSkin || HasPendingCape;
 
     public bool CanConfirmChanges => HasPendingChanges &&
         (!HasPendingSkin || CanApplySkin) && (!HasPendingCape || CanApplyCape);
     public ICommand ConfirmChangesCommand { get; }
     public ICommand ResetChangesCommand { get; }
-
-    public CapeData? DisplayedCape
-    {
-        get => SelectedCape;
-        set
-        {
-            if (value != null && IsCapesTab)
-                SelectedCape = value;
-        }
-    }
 
     public CapeData? SelectedCape
     {
@@ -132,7 +124,6 @@ public sealed class SkinManagerViewModel : ModalViewModelBase
             if (RaiseAndSetIfChanged(ref _selectedCape, value))
             {
                 OnPropertyChanged(nameof(PreviewCapeTexture));
-                OnPropertyChanged(nameof(DisplayedCape));
                 UpdateActions();
             }
         }
@@ -313,7 +304,11 @@ public sealed class SkinManagerViewModel : ModalViewModelBase
         }, _ => CanConfirmChanges);
         ResetChangesCommand = new RelayCommand(_ => ResetPendingChanges(), _ => HasPendingChanges && !_busy);
         RefreshCommand = new RelayCommand(_ => Refresh());
-        RemoveCapeCommand = new RelayCommand(_ => SelectedCape = null, _ => SelectedCape != null);
+        ToggleCapeCommand = new RelayCommand(parameter =>
+        {
+            if (parameter is CapeData cape && IsCapesTab)
+                SelectedCape = ReferenceEquals(SelectedCape, cape) ? null : cape;
+        });
         Refresh();
         Closed += () =>
         {

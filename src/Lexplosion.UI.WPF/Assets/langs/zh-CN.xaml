@@ -629,7 +629,6 @@
     <s:String x:Key="SkinNightWorldMock">NightWorld：模拟数据，尚未连接服务器。</s:String>
     <s:String x:Key="SkinInstalled">已安装</s:String>
     <s:String x:Key="SkinApplyUnavailable">此账户类型尚不支持更换皮肤。</s:String>
-    <s:String x:Key="SkinCapesHint">为此账户选择可用的披风。</s:String>
     <s:String x:Key="SkinCapeMock">测试披风</s:String>
     <s:String x:Key="SkinNoCapes">没有可用披风或提供商尚未连接。</s:String>
     <s:String x:Key="SkinApplied">更改已应用。</s:String>
@@ -638,5 +637,4 @@
     <s:String x:Key="SkinCatalogEmpty">未找到匹配的皮肤。</s:String>
     <s:String x:Key="SkinUnsavedChanges">未保存的更改</s:String>
     <s:String x:Key="SkinConfirm">应用</s:String>
-    <s:String x:Key="SkinRemoveCape">移除披风</s:String>
 </ResourceDictionary>

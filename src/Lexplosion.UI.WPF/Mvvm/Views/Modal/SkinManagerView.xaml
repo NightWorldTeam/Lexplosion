@@ -152,7 +152,42 @@
                 </Setter.Value>
             </Setter>
         </Style>
-        <Style x:Key="CapeCard" TargetType="ListBoxItem" BasedOn="{StaticResource WardrobeCard}" />
+        <Style x:Key="CapeCard" TargetType="ListBoxItem" BasedOn="{StaticResource WardrobeCard}">
+            <Setter Property="Focusable" Value="False" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ListBoxItem">
+                        <ToggleButton Padding="{TemplateBinding Padding}" FocusVisualStyle="{x:Null}"
+                            IsChecked="{Binding IsSelected, RelativeSource={RelativeSource TemplatedParent}, Mode=OneWay}"
+                            Command="{Binding DataContext.ToggleCapeCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                            CommandParameter="{Binding}">
+                            <ToggleButton.Template>
+                                <ControlTemplate TargetType="ToggleButton">
+                                    <Border x:Name="Card" Padding="{TemplateBinding Padding}"
+                                        Background="{DynamicResource SecondarySolidColorBrush}"
+                                        BorderBrush="{DynamicResource SeparateSolidColorBrush}" BorderThickness="1" CornerRadius="6">
+                                        <ContentPresenter />
+                                    </Border>
+                                    <ControlTemplate.Triggers>
+                                        <Trigger Property="IsMouseOver" Value="True">
+                                            <Setter TargetName="Card" Property="BorderBrush" Value="{DynamicResource SecondaryForegroundSolidColorBrush}" />
+                                        </Trigger>
+                                        <Trigger Property="IsKeyboardFocused" Value="True">
+                                            <Setter TargetName="Card" Property="BorderBrush" Value="{DynamicResource SecondaryForegroundSolidColorBrush}" />
+                                        </Trigger>
+                                        <Trigger Property="IsChecked" Value="True">
+                                            <Setter TargetName="Card" Property="BorderBrush" Value="{DynamicResource ActivitySolidColorBrush}" />
+                                        </Trigger>
+                                    </ControlTemplate.Triggers>
+                                </ControlTemplate>
+                            </ToggleButton.Template>
+                            <ContentPresenter Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"
+                                ContentTemplateSelector="{TemplateBinding ContentTemplateSelector}" />
+                        </ToggleButton>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
         <Style x:Key="SkinWardrobeList" TargetType="ListBox" BasedOn="{StaticResource {x:Type ListBox}}">
             <Setter Property="Template">
                 <Setter.Value>
@@ -424,17 +459,8 @@
                         </TabItem>
                         <TabItem Header="SkinCapes" Style="{StaticResource UITabItem}">
                             <Grid Margin="0,8,0,0">
-                                <Grid.RowDefinitions>
-                                    <RowDefinition Height="Auto" />
-                                    <RowDefinition Height="*" />
-                                </Grid.RowDefinitions>
-                                <DockPanel Margin="0,0,0,10">
-                                    <Button DockPanel.Dock="Right" Command="{Binding RemoveCapeCommand}" Content="{DynamicResource SkinRemoveCape}"
-                                        Style="{StaticResource GhostButton}" Padding="10,4" />
-                                    <TextBlock VerticalAlignment="Center" TextWrapping="Wrap" Foreground="{DynamicResource SecondaryForegroundSolidColorBrush}" Text="{DynamicResource SkinCapesHint}" />
-                                </DockPanel>
-                                <ListBox Grid.Row="1" Margin="0,0,-10,0" Padding="0"
-                                    ItemsSource="{Binding SkinCapes}" SelectedItem="{Binding DisplayedCape, Mode=TwoWay}" IsSynchronizedWithCurrentItem="False"
+                                <ListBox Margin="0,0,-10,0" Padding="0"
+                                    ItemsSource="{Binding SkinCapes}" SelectedItem="{Binding SelectedCape, Mode=OneWay}" IsSynchronizedWithCurrentItem="False"
                                     Background="Transparent" BorderThickness="0" Style="{StaticResource SkinWardrobeList}" ItemContainerStyle="{StaticResource CapeCard}"
                                     ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Visible"
                                     ScrollViewer.CanContentScroll="True" VirtualizingPanel.IsVirtualizing="True"
@@ -473,7 +499,7 @@
                                         </DataTemplate>
                                     </ListBox.ItemTemplate>
                                 </ListBox>
-                                <StackPanel Grid.Row="1" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="20">
+                                <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Margin="20">
                                     <StackPanel.Style>
                                         <Style TargetType="StackPanel">
                                             <Setter Property="Visibility" Value="Collapsed" />
