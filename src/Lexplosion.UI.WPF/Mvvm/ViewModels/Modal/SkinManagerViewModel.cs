@@ -64,15 +64,18 @@ public sealed class SkinManagerViewModel : ModalViewModelBase
     public bool IsSkinsTab => !IsCapesTab;
     public bool HasCurrentSkin => _accountTexture != null && !IsNightWorldMock;
     public bool IsPreviewInstalled => HasCurrentSkin && IsSlim == _accountSlim && (SelectedSkin == null || TexturesEqual(SelectedSkin.Texture, _accountTexture!));
-    public bool CanApplySkin => !_closed && !_busy && !_loadingAccount && IsSkinsTab && SelectedAccount != null &&
-        (SelectedSkin != null || _accountTexture != null) && !IsPreviewInstalled && _appCore.Settings.ServiceContainer.SkinsService.CanSetSkin(SelectedAccount);
-    public bool CanApplyCape => !_closed && !_busy && !_loadingAccount && IsCapesTab && SelectedAccount?.AccountType == AccountType.NightWorld &&
-        SelectedCape != null && !SelectedCape.IsActive;
-    public bool HasPendingChanges => SelectedAccount != null && (IsCapesTab
-        ? SelectedCape != null && !SelectedCape.IsActive
-        : (SelectedSkin != null || (_accountTexture != null && IsSlim != _accountSlim)) && !IsPreviewInstalled);
+    private bool HasPendingSkin => SelectedAccount != null &&
+        (SelectedSkin != null || (_accountTexture != null && IsSlim != _accountSlim)) && !IsPreviewInstalled;
+    private bool HasPendingCape => SelectedAccount != null && SelectedCape != null && !SelectedCape.IsActive;
 
-    public bool CanConfirmChanges => IsCapesTab ? CanApplyCape : CanApplySkin;
+    public bool CanApplySkin => !_closed && !_busy && !_loadingAccount && HasPendingSkin &&
+        _appCore.Settings.ServiceContainer.SkinsService.CanSetSkin(SelectedAccount!);
+    public bool CanApplyCape => !_closed && !_busy && !_loadingAccount && HasPendingCape &&
+        SelectedAccount?.AccountType == AccountType.NightWorld;
+    public bool HasPendingChanges => HasPendingSkin || HasPendingCape;
+
+    public bool CanConfirmChanges => HasPendingChanges &&
+        (!HasPendingSkin || CanApplySkin) && (!HasPendingCape || CanApplyCape);
     public ICommand ConfirmChangesCommand { get; }
     public ICommand ResetChangesCommand { get; }
 
@@ -246,10 +249,19 @@ public sealed class SkinManagerViewModel : ModalViewModelBase
         OpenFolderCommand = new RelayCommand(_ => OpenFolder());
         ConfirmChangesCommand = new RelayCommand(async _ =>
         {
-            if (IsCapesTab)
-                await ApplyCapeAsync();
-            else
+            if (!CanConfirmChanges)
+                return;
+
+            var account = SelectedAccount;
+            var cape = SelectedCape;
+            bool applyCape = HasPendingCape;
+
+            if (HasPendingSkin)
                 await ApplySkinAsync();
+
+            if (!_closed && ReferenceEquals(account, SelectedAccount) &&
+                applyCape && ReferenceEquals(cape, SelectedCape) && CanApplyCape)
+                await ApplyCapeAsync();
         }, _ => CanConfirmChanges);
         ResetChangesCommand = new RelayCommand(_ => ResetPendingChanges(), _ => HasPendingChanges && !_busy);
         RefreshCommand = new RelayCommand(_ => Refresh());
@@ -472,13 +484,9 @@ public sealed class SkinManagerViewModel : ModalViewModelBase
     /// </summary>
     private void ResetPendingChanges()
     {
-        if (IsCapesTab)
-            SelectedCape = _capes.FirstOrDefault(cape => cape.IsActive);
-        else
-        {
-            SelectedSkin = null;
-            ModelIndex = _accountSlim ? 1 : 0;
-        }
+        SelectedCape = _capes.FirstOrDefault(cape => cape.IsActive);
+        SelectedSkin = null;
+        ModelIndex = _accountSlim ? 1 : 0;
 
         Status = string.Empty;
         UpdateActions();
