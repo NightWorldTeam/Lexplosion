@@ -154,8 +154,6 @@ public sealed class ThemeResourceTests
     [TestCase("#25C68B")]
     [TestCase("#000000")]
     [TestCase("#FFFFFF")]
-    [TestCase("#808080")]
-    [TestCase("#FF0000")]
     [TestCase("#0000FF")]
     public void InteractionStatesKeepReadableForeground(string accentHex)
     {
@@ -180,7 +178,7 @@ public sealed class ThemeResourceTests
     }
 
 
-    [TestCase("Auto", "#FF000000")]
+    [TestCase("Auto", "#FFFFFFFF")]
     [TestCase("Light", "#FFFFFFFF")]
     [TestCase("Dark", "#FF000000")]
     [TestCase("#DDEEFF", "#FFDDEEFF")]
@@ -232,5 +230,34 @@ public sealed class ThemeResourceTests
         ThemeResources.ApplyAccent(theme.ResourceDictionary, Colors.Black);
         Assert.That(theme.ResourceDictionary["BrandColorForegroundColor"], Is.EqualTo(Colors.White));
         Assert.That(theme.CustomDefinition.AccentForeground, Is.Null);
+    }
+
+    [TestCase("#167FFC", true)]
+    [TestCase("#25C68B", false)]
+    [TestCase("#9333EA", true)]
+    [TestCase("#DC2626", true)]
+    [TestCase("#FACC15", false)]
+    [TestCase("#F5D0FE", false)]
+    [TestCase("#202020", true)]
+    [TestCase("#F5F5F5", false)]
+    [TestCase("#808080", true)]
+    [TestCase("#FF0000", true)]
+    public void AutomaticAccentPrefersPerceptuallyBalancedForeground(string accentHex, bool light)
+    {
+        var accent = (Color)ColorConverter.ConvertFromString(accentHex);
+        var dictionary = new ResourceDictionary { ["PrimaryColor"] = Colors.Black };
+        ThemeResources.ApplyAccent(dictionary, accent);
+
+        var foreground = (Color)dictionary["DefaultButtonForegroundColor"];
+        Assert.That(foreground, Is.EqualTo(light ? Colors.White : Colors.Black));
+        Assert.That(dictionary["BrandColorForegroundColor"], Is.EqualTo(foreground));
+
+        foreach (string state in new[] { "Background", "HoverBackground", "PressedBackground" })
+        {
+            var background = (Color)dictionary["DefaultButton" + state + "Color"];
+            double luminance = 0.2126 * LinearChannel(background.R) + 0.7152 * LinearChannel(background.G) + 0.0722 * LinearChannel(background.B);
+            double ratio = light ? 1.05 / (luminance + 0.05) : (luminance + 0.05) / 0.05;
+            Assert.That(ratio, Is.GreaterThanOrEqualTo(3), state);
+        }
     }
 }

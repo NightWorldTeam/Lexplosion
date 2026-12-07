@@ -103,6 +103,39 @@ namespace Lexplosion.UI.WPF.Tools
         }
 
         /// <summary>
+        /// Selects a visually balanced foreground for accent controls.
+        /// Prefers white in the moderately dark, perceptually saturated range
+        /// when its contrast is at least 3:1. Otherwise maximizes contrast.
+        /// This UI preference is not a guarantee of WCAG AA for normal text.
+        /// </summary>
+        public static Color AccentForegroundByColor(Color color)
+        {
+            double luminance = CalculateRelativeLuminance(color);
+            double whiteContrast = 1.05 / (luminance + 0.05);
+            if (whiteContrast >= 3 && CalculatePerceptualLightness(color) <= 0.65)
+                return Colors.White;
+
+            return ForegroundByColor(color);
+        }
+
+        /// <summary>
+        /// Computes OKLab lightness from linear sRGB. Unlike weighted RGB,
+        /// this approximates perceived lightness across different hues.
+        /// </summary>
+        public static double CalculatePerceptualLightness(Color color)
+        {
+            double red = Linearize(color.R);
+            double green = Linearize(color.G);
+            double blue = Linearize(color.B);
+
+            double l = Math.Pow(0.4122214708 * red + 0.5363325363 * green + 0.0514459929 * blue, 1d / 3);
+            double m = Math.Pow(0.2119034982 * red + 0.6806995451 * green + 0.1073969566 * blue, 1d / 3);
+            double s = Math.Pow(0.0883024619 * red + 0.2817188376 * green + 0.6299787005 * blue, 1d / 3);
+
+            return 0.2104542553 * l + 0.7936177850 * m - 0.0040720468 * s;
+        }
+
+        /// <summary>
         /// Accepts WPF hexadecimal colors with or without a leading hash,
         /// and named WPF colors. Invalid input returns null.
         /// </summary>

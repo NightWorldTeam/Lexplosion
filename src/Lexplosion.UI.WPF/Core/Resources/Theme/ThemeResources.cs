@@ -71,7 +71,7 @@ public static class ThemeResources
         // An explicit foreground is authoritative, including after a runtime accent change.
         var foreground = dictionary.Contains("AccentForegroundPreference") && dictionary["AccentForegroundPreference"] is Color preferred
             ? preferred
-            : ColorTools.ForegroundByColor(effectiveAccent);
+            : ColorTools.AccentForegroundByColor(effectiveAccent);
         // Explicit foregrounds are respected even if the author chooses a low
         // contrast combination. Interaction colors still favor readable text.
         var target = ColorTools.CalculateRelativeLuminance(foreground) > 0.5 ? Colors.White : Colors.Black;
