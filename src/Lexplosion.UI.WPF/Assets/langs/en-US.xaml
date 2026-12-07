@@ -1276,7 +1276,7 @@
     <s:String x:Key="SkinInstalled">Installed</s:String>
     <s:String x:Key="SkinApplyUnavailable">Skin application is not connected for this account type.</s:String>
     <s:String x:Key="SkinCapesHint">Select an available cape for this account.</s:String>
-    <s:String x:Key="SkinCapeMock">Demo cape · texture unavailable</s:String>
+    <s:String x:Key="SkinCapeMock">Demo cape</s:String>
     <s:String x:Key="SkinNoCapes">No available capes or cape provider not connected.</s:String>
     <s:String x:Key="SkinApplied">Changes applied.</s:String>
     <s:String x:Key="SkinApplySimulated">Test operation completed. The account was not changed.</s:String>
@@ -1284,4 +1284,5 @@
     <s:String x:Key="SkinCatalogEmpty">No matching skins.</s:String>
     <s:String x:Key="SkinUnsavedChanges">Unsaved changes</s:String>
     <s:String x:Key="SkinConfirm">Apply</s:String>
+    <s:String x:Key="SkinRemoveCape">Remove cape</s:String>
 </ResourceDictionary>

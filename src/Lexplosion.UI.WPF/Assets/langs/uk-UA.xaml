@@ -981,7 +981,7 @@
     <s:String x:Key="SkinInstalled">Встановлено</s:String>
     <s:String x:Key="SkinApplyUnavailable">Встановлення скінів для цього типу облікового запису ще не підключено.</s:String>
     <s:String x:Key="SkinCapesHint">Виберіть доступний плащ для цього облікового запису.</s:String>
-    <s:String x:Key="SkinCapeMock">Тестовий плащ · текстура недоступна</s:String>
+    <s:String x:Key="SkinCapeMock">Тестовий плащ</s:String>
     <s:String x:Key="SkinNoCapes">Немає доступних плащів або постачальник ще не підключений.</s:String>
     <s:String x:Key="SkinApplied">Зміни застосовано.</s:String>
     <s:String x:Key="SkinApplySimulated">Тестову операцію завершено. Обліковий запис не змінено.</s:String>
@@ -989,4 +989,5 @@
     <s:String x:Key="SkinCatalogEmpty">Скіни не знайдено.</s:String>
     <s:String x:Key="SkinUnsavedChanges">Незбережені зміни</s:String>
     <s:String x:Key="SkinConfirm">Застосувати</s:String>
+    <s:String x:Key="SkinRemoveCape">Зняти плащ</s:String>
 </ResourceDictionary>

@@ -273,7 +273,7 @@
                             <RowDefinition Height="*" />
                             <RowDefinition Height="Auto" />
                         </Grid.RowDefinitions>
-                        <controls:SkinPreview x:Name="Preview" Margin="8" Texture="{Binding PreviewTexture}" IsSlim="{Binding IsSlim}" />
+                        <controls:SkinPreview x:Name="Preview" Margin="8" Texture="{Binding PreviewTexture}" IsSlim="{Binding IsSlim}" CapeTexture="{Binding PreviewCapeTexture}" />
                         <Border Grid.Row="1" Padding="6" BorderBrush="{DynamicResource SeparateSolidColorBrush}" BorderThickness="0,1,0,0">
                             <Grid>
                                 <Grid.ColumnDefinitions>
@@ -425,8 +425,12 @@
                                     <RowDefinition Height="Auto" />
                                     <RowDefinition Height="*" />
                                 </Grid.RowDefinitions>
-                                <TextBlock Margin="0,0,0,10" TextWrapping="Wrap" Foreground="{DynamicResource SecondaryForegroundSolidColorBrush}" Text="{DynamicResource SkinCapesHint}" />
-                                <ListBox Grid.Row="1" ItemsSource="{Binding SkinCapes}" SelectedItem="{Binding SelectedCape, Mode=TwoWay}"
+                                <DockPanel Margin="0,0,0,10">
+                                    <Button DockPanel.Dock="Right" Command="{Binding RemoveCapeCommand}" Content="{DynamicResource SkinRemoveCape}"
+                                        Style="{StaticResource GhostButton}" Padding="10,4" />
+                                    <TextBlock VerticalAlignment="Center" TextWrapping="Wrap" Foreground="{DynamicResource SecondaryForegroundSolidColorBrush}" Text="{DynamicResource SkinCapesHint}" />
+                                </DockPanel>
+                                <ListBox Grid.Row="1" ItemsSource="{Binding SkinCapes}" SelectedItem="{Binding DisplayedCape, Mode=TwoWay}" IsSynchronizedWithCurrentItem="False"
                                     Background="Transparent" BorderThickness="0" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                                     VirtualizingPanel.IsVirtualizing="True">
                                     <ListBox.ItemContainerStyle>
@@ -462,8 +466,13 @@
                                                     <ColumnDefinition Width="Auto" />
                                                 </Grid.ColumnDefinitions>
                                                 <Border Width="60" Height="78" HorizontalAlignment="Left" CornerRadius="5" Background="{DynamicResource PrimarySolidColorBrush}">
-                                                    <Path Width="30" Height="44" Stretch="Uniform" Data="M6,2 H18 L22,30 L12,27 L2,30 Z"
-                                                        StrokeThickness="1.5" Stroke="{DynamicResource SecondaryForegroundSolidColorBrush}" />
+                                                    <Grid>
+                                                        <Path Width="30" Height="44" Stretch="Uniform" Data="M6,2 H18 L22,30 L12,27 L2,30 Z"
+                                                            StrokeThickness="1.5" Stroke="{DynamicResource SecondaryForegroundSolidColorBrush}" />
+                                                        <Image Width="40" Height="64" Stretch="Uniform" RenderOptions.BitmapScalingMode="NearestNeighbor"
+                                                            Source="{Binding DataContext.CapeThumbnail, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                            Visibility="{Binding IsMock, Converter={StaticResource SkinVisibility}}" />
+                                                    </Grid>
                                                 </Border>
                                                 <StackPanel Grid.Column="1" VerticalAlignment="Center">
                                                     <TextBlock FontWeight="Medium" Text="{Binding Name}" Foreground="{DynamicResource PrimaryForegroundSolidColorBrush}" />

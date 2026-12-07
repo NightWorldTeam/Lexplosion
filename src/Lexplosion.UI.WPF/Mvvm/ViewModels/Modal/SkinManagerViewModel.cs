@@ -70,6 +70,22 @@ public sealed class SkinManagerViewModel : ModalViewModelBase
         OnPropertyChanged(nameof(CatalogSelectedSkin));
     }
 
+    private const string PreviewCapeId = "preview-migration";
+    private static readonly Lazy<BitmapSource> MigrationCape = new(LoadMigrationCape);
+    public BitmapSource? PreviewCapeTexture => SelectedCape == null ? null :
+        SelectedCape.IsMock ? MigrationCape.Value : null;
+
+    public ICommand RemoveCapeCommand { get; }
+    public BitmapSource CapeThumbnail => SkinTexture.Crop(MigrationCape.Value, 1, 1, 10, 16);
+
+    private static BitmapSource LoadMigrationCape()
+    {
+        var bitmap = new BitmapImage(new Uri("pack://application:,,,/Lexplosion;component/Assets/images/skins/migration-cape.png"));
+        var texture = new FormatConvertedBitmap(bitmap, System.Windows.Media.PixelFormats.Bgra32, null, 0);
+        texture.Freeze();
+        return texture;
+    }
+
     public IEnumerable<CapeData> SkinCapes => _capes;
     public bool HasCapes => _capes.Count != 0;
     private bool _accountSlim;
@@ -89,7 +105,7 @@ public sealed class SkinManagerViewModel : ModalViewModelBase
     public bool CanApplySkin => !_closed && !_busy && !_loadingAccount && HasPendingSkin &&
         _appCore.Settings.ServiceContainer.SkinsService.CanSetSkin(SelectedAccount!);
     public bool CanApplyCape => !_closed && !_busy && !_loadingAccount && HasPendingCape &&
-        SelectedAccount?.AccountType == AccountType.NightWorld;
+        SelectedAccount?.AccountType == AccountType.NightWorld && SelectedCape?.Id != PreviewCapeId;
     public bool HasPendingChanges => HasPendingSkin || HasPendingCape;
 
     public bool CanConfirmChanges => HasPendingChanges &&
@@ -97,13 +113,27 @@ public sealed class SkinManagerViewModel : ModalViewModelBase
     public ICommand ConfirmChangesCommand { get; }
     public ICommand ResetChangesCommand { get; }
 
+    public CapeData? DisplayedCape
+    {
+        get => SelectedCape;
+        set
+        {
+            if (value != null && IsCapesTab)
+                SelectedCape = value;
+        }
+    }
+
     public CapeData? SelectedCape
     {
         get => _selectedCape;
         set
         {
             if (RaiseAndSetIfChanged(ref _selectedCape, value))
+            {
+                OnPropertyChanged(nameof(PreviewCapeTexture));
+                OnPropertyChanged(nameof(DisplayedCape));
                 UpdateActions();
+            }
         }
     }
 
@@ -282,6 +312,7 @@ public sealed class SkinManagerViewModel : ModalViewModelBase
         }, _ => CanConfirmChanges);
         ResetChangesCommand = new RelayCommand(_ => ResetPendingChanges(), _ => HasPendingChanges && !_busy);
         RefreshCommand = new RelayCommand(_ => Refresh());
+        RemoveCapeCommand = new RelayCommand(_ => SelectedCape = null, _ => SelectedCape != null);
         Refresh();
         Closed += () =>
         {
@@ -291,6 +322,7 @@ public sealed class SkinManagerViewModel : ModalViewModelBase
             if (!_busy)
                 _lifetime.Dispose();
         };
+        _capes.Add(new CapeData(PreviewCapeId, "Migration", false, isMock: true));
         SelectedAccount = Account.LaunchAccount ?? Accounts.FirstOrDefault();
     }
 
@@ -308,6 +340,7 @@ public sealed class SkinManagerViewModel : ModalViewModelBase
         _accountSlim = false;
         IsNightWorldMock = false;
         _capes.Clear();
+        _capes.Add(new CapeData(PreviewCapeId, "Migration", false, isMock: true));
         SelectedCape = null;
         OnPropertyChanged(nameof(HasCapes));
         Status = string.Empty;
@@ -451,6 +484,7 @@ public sealed class SkinManagerViewModel : ModalViewModelBase
                     return;
 
                 _capes.Clear();
+                _capes.Add(new CapeData(PreviewCapeId, "Migration", false, isMock: true));
                 foreach (var availableCape in capes)
                 {
                     _capes.Add(availableCape);

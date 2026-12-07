@@ -22,6 +22,17 @@ public sealed class SkinPreview : Grid
     public static readonly DependencyProperty IsSlimProperty = DependencyProperty.Register(
         nameof(IsSlim), typeof(bool), typeof(SkinPreview), new PropertyMetadata(false, OnSkinChanged));
 
+    public static readonly DependencyProperty CapeTextureProperty = DependencyProperty.Register(
+        nameof(CapeTexture), typeof(BitmapSource), typeof(SkinPreview), new PropertyMetadata(null, OnCapeChanged));
+
+    public BitmapSource? CapeTexture
+    {
+        get => (BitmapSource?)GetValue(CapeTextureProperty);
+        set => SetValue(CapeTextureProperty, value);
+    }
+
+    private readonly Model3DGroup _cape = new();
+    private readonly AxisAngleRotation3D _capePitch = new(new Vector3D(1, 0, 0), 8);
     private readonly Model3DGroup _body = new();
     private readonly Dictionary<(Color Color, bool OuterLayer), MeshGeometry3D> _pixelMeshes = new();
     private readonly AxisAngleRotation3D _yaw = new(new Vector3D(0, 1, 0), -25);
@@ -61,6 +72,7 @@ public sealed class SkinPreview : Grid
         rotation.Children.Add(new RotateTransform3D(_yaw));
         rotation.Children.Add(new RotateTransform3D(_pitch));
         _body.Transform = rotation;
+        _cape.Transform = new RotateTransform3D(_capePitch, new Point3D(0, 7.5, -2.8));
 
         var scene = new Model3DGroup();
         // A fixed key and weaker fill keep the front readable while revealing side planes.
@@ -198,6 +210,8 @@ public sealed class SkinPreview : Grid
         _limbs[3] = BuildPart(texture, 16, 48, 0, 48, legX, -10, 4, 12, 4, 0.21, new Point3D(legX, -4, 0));
         _armRoll[0] = AddJointRotation((Model3DGroup)_body.Children[2], new Vector3D(0, 0, 1), rightShoulder);
         _armRoll[1] = AddJointRotation((Model3DGroup)_body.Children[3], new Vector3D(0, 0, 1), leftShoulder);
+        _body.Children.Add(_cape);
+        RebuildCape();
         ApplyMotion();
     }
 
@@ -217,6 +231,45 @@ public sealed class SkinPreview : Grid
 
         _showOuterLayer = visible;
         Rebuild();
+    }
+
+    private static void OnCapeChanged(DependencyObject sender, DependencyPropertyChangedEventArgs args)
+    {
+        ((SkinPreview)sender).RebuildCape();
+    }
+
+    /// <summary>
+    /// Builds the six faces of the 10 x 16 x 1 Minecraft cape using its
+    /// original pixel atlas. The hinge is behind the shoulders; motion
+    /// changes only its rotation, not the geometry.
+    /// </summary>
+    private void RebuildCape()
+    {
+        _cape.Children.Clear();
+        var texture = CapeTexture;
+        if (texture == null || texture.PixelWidth != 64 || texture.PixelHeight != 32)
+            return;
+
+        const double Left = -5, Right = 5, Top = 7.5, Bottom = -8.5, Front = -2.3, Back = -3.3;
+        // The exterior cape artwork occupies (1,1)..(10,16).
+        AddFace(texture, 1, 1, 10, 16, new(Right, Top, Back), new(Right, Bottom, Back), new(Left, Top, Back), 0.01);
+        AddFace(texture, 12, 1, 10, 16, new(Left, Top, Front), new(Left, Bottom, Front), new(Right, Top, Front), 0.01);
+        AddFace(texture, 0, 1, 1, 16, new(Left, Top, Back), new(Left, Bottom, Back), new(Left, Top, Front), 0.01);
+        AddFace(texture, 11, 1, 1, 16, new(Right, Top, Front), new(Right, Bottom, Front), new(Right, Top, Back), 0.01);
+        AddFace(texture, 1, 0, 10, 1, new(Left, Top, Back), new(Left, Top, Front), new(Right, Top, Back), 0.01);
+        AddFace(texture, 11, 0, 10, 1, new(Left, Bottom, Front), new(Left, Bottom, Back), new(Right, Bottom, Front), 0.01, flipV: true);
+
+        foreach (var entry in _pixelMeshes)
+        {
+            entry.Value.Freeze();
+            var material = new DiffuseMaterial(new SolidColorBrush(entry.Key.Color));
+            material.Freeze();
+            var model = new GeometryModel3D(entry.Value, material);
+            model.Freeze();
+            _cape.Children.Add(model);
+        }
+
+        _pixelMeshes.Clear();
     }
 
     private void StopMotion()
@@ -247,6 +300,7 @@ public sealed class SkinPreview : Grid
             _headYaw.Angle = 0;
 
         _bounce.OffsetY = 0;
+        _capePitch.Angle = 8;
     }
 
     private void ApplyMotion()
@@ -275,6 +329,7 @@ public sealed class SkinPreview : Grid
         {
             _armRoll[0].Angle = -4 - sway * 1.5;
             _armRoll[1].Angle = 4 - sway * 1.5;
+            _capePitch.Angle = 8 + sway * 2;
             return;
         }
 
@@ -290,6 +345,7 @@ public sealed class SkinPreview : Grid
         _headPitch!.Angle = running ? -3 : Math.Sin(phase / 5) * 3;
         _headYaw!.Angle = running ? 0 : Math.Sin(phase / 4) * 6;
         _bounce.OffsetY = (1 - Math.Cos(phase * 2)) * (running ? 0.65 : 0.12);
+        _capePitch.Angle = (running ? 45 : 24) + Math.Sin(phase * 2 - 0.7) * (running ? 7 : 4);
     }
 
     private static AxisAngleRotation3D AddJointRotation(Model3DGroup part, Vector3D axis, Point3D pivot)

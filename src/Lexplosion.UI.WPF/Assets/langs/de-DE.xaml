@@ -980,7 +980,7 @@
     <s:String x:Key="SkinInstalled">Installiert</s:String>
     <s:String x:Key="SkinApplyUnavailable">Die Skin-Änderung ist für diesen Kontotyp noch nicht verfügbar.</s:String>
     <s:String x:Key="SkinCapesHint">Wählen Sie einen verfügbaren Umhang für dieses Konto.</s:String>
-    <s:String x:Key="SkinCapeMock">Testumhang · Textur nicht verfügbar</s:String>
+    <s:String x:Key="SkinCapeMock">Testumhang</s:String>
     <s:String x:Key="SkinNoCapes">Keine Umhänge verfügbar oder Anbieter noch nicht verbunden.</s:String>
     <s:String x:Key="SkinApplied">Änderungen angewendet.</s:String>
     <s:String x:Key="SkinApplySimulated">Testvorgang abgeschlossen. Das Konto wurde nicht geändert.</s:String>
@@ -988,4 +988,5 @@
     <s:String x:Key="SkinCatalogEmpty">Keine passenden Skins gefunden.</s:String>
     <s:String x:Key="SkinUnsavedChanges">Ungespeicherte Änderungen</s:String>
     <s:String x:Key="SkinConfirm">Anwenden</s:String>
+    <s:String x:Key="SkinRemoveCape">Umhang ablegen</s:String>
 </ResourceDictionary>

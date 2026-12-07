@@ -1276,7 +1276,7 @@
     <s:String x:Key="SkinInstalled">Установлен</s:String>
     <s:String x:Key="SkinApplyUnavailable">Установка скина для этого типа аккаунта пока не подключена.</s:String>
     <s:String x:Key="SkinCapesHint">Выберите доступный плащ для этого аккаунта.</s:String>
-    <s:String x:Key="SkinCapeMock">Тестовый плащ · текстура недоступна</s:String>
+    <s:String x:Key="SkinCapeMock">Тестовый плащ</s:String>
     <s:String x:Key="SkinNoCapes">Нет доступных плащей или поставщик ещё не подключён.</s:String>
     <s:String x:Key="SkinApplied">Изменения применены.</s:String>
     <s:String x:Key="SkinApplySimulated">Тестовая операция завершена. Аккаунт не изменён.</s:String>
@@ -1284,4 +1284,5 @@
     <s:String x:Key="SkinCatalogEmpty">Скины не найдены.</s:String>
     <s:String x:Key="SkinUnsavedChanges">Несохранённые изменения</s:String>
     <s:String x:Key="SkinConfirm">Применить</s:String>
+    <s:String x:Key="SkinRemoveCape">Снять плащ</s:String>
 </ResourceDictionary>
