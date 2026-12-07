@@ -43,8 +43,6 @@ public partial class SkinManagerView : UserControl
 
         _observedViewModel = null;
         UpdateChangesVisibility(false, false);
-        TabRevealOverlay.BeginAnimation(OpacityProperty, null);
-        TabRevealOverlay.Opacity = 0;
     }
 
     private void OnViewModelPropertyChanged(object sender, PropertyChangedEventArgs e)
@@ -52,27 +50,6 @@ public partial class SkinManagerView : UserControl
         if (e.PropertyName == nameof(SkinManagerViewModel.HasPendingChanges))
             UpdateChangesVisibility(_observedViewModel?.HasPendingChanges == true, AnimationPreferences.Enabled);
 
-        if (e.PropertyName == nameof(SkinManagerViewModel.SelectedTab))
-            RevealTab();
-    }
-
-    /// <summary>
-    /// Animates only a flat overlay. The preview and virtualized list are not
-    /// captured or duplicated, and a later switch replaces the existing clock.
-    /// </summary>
-    private void RevealTab()
-    {
-        TabRevealOverlay.BeginAnimation(OpacityProperty, null);
-        TabRevealOverlay.Opacity = 0;
-        if (!IsLoaded || !IsVisible || !AnimationPreferences.Enabled)
-            return;
-
-        var fade = new DoubleAnimation(0.85, 0, TimeSpan.FromMilliseconds(240))
-        {
-            EasingFunction = new SineEase { EasingMode = EasingMode.EaseOut },
-            FillBehavior = FillBehavior.Stop
-        };
-        TabRevealOverlay.BeginAnimation(OpacityProperty, fade, HandoffBehavior.SnapshotAndReplace);
     }
 
     /// <summary>

@@ -35,23 +35,41 @@ public sealed class SkinManagerViewModel : ModalViewModelBase
     private readonly CancellationTokenSource _lifetime = new();
 
     public ICollectionView SkinCatalog { get; }
-    public ICollectionView DisplayedSkins => IsCatalogTab ? SkinCatalog : LocalSkins;
-
     /// <summary>
-    /// Maps the pending selection to the visible collection. ListBox may clear
-    /// its selection during filtering or an ItemsSource change; that is not a reset.
+    /// Each tab binds to its own stable collection while the outgoing page is
+    /// still visible. A transient deselection is not a request to reset the skin.
     /// </summary>
-    public LocalSkin? DisplayedSelectedSkin
+    public LocalSkin? LocalSelectedSkin
     {
-        get => SelectedSkin == null ? null : DisplayedSkins.Cast<LocalSkin>().FirstOrDefault(skin => skin.Path == SelectedSkin.Path);
-        set
-        {
-            if (value == null || SelectedSkin?.Path == value.Path)
-                return;
-
-            SelectedSkin = value;
-        }
+        get => FindSelectedSkin(LocalSkins);
+        set => SelectFromTab(value, 0);
     }
+
+    public LocalSkin? CatalogSelectedSkin
+    {
+        get => FindSelectedSkin(SkinCatalog);
+        set => SelectFromTab(value, 1);
+    }
+
+    private LocalSkin? FindSelectedSkin(ICollectionView skins)
+    {
+        return SelectedSkin == null ? null : skins.Cast<LocalSkin>().FirstOrDefault(skin => skin.Path == SelectedSkin.Path);
+    }
+
+    private void SelectFromTab(LocalSkin? skin, int tab)
+    {
+        if (SelectedTab != tab || skin == null || SelectedSkin?.Path == skin.Path)
+            return;
+
+        SelectedSkin = skin;
+    }
+
+    private void NotifySkinSelection()
+    {
+        OnPropertyChanged(nameof(LocalSelectedSkin));
+        OnPropertyChanged(nameof(CatalogSelectedSkin));
+    }
+
     public IEnumerable<CapeData> SkinCapes => _capes;
     public bool HasCapes => _capes.Count != 0;
     private bool _accountSlim;
@@ -128,7 +146,7 @@ public sealed class SkinManagerViewModel : ModalViewModelBase
                 TexturesEqual(skin.Texture, _accountTexture!);
         }
 
-        OnPropertyChanged(nameof(DisplayedSelectedSkin));
+        NotifySkinSelection();
         UpdateActions();
     }
 
@@ -172,7 +190,7 @@ public sealed class SkinManagerViewModel : ModalViewModelBase
                 bool slim = value == null ? _accountSlim : value.BuiltInSlim ?? (value.IsInstalled && _accountSlim);
                 ModelIndex = slim ? 1 : 0;
                 OnPropertyChanged(nameof(PreviewTexture));
-                OnPropertyChanged(nameof(DisplayedSelectedSkin));
+                NotifySkinSelection();
                 UpdateActions();
             }
         }
@@ -204,7 +222,7 @@ public sealed class SkinManagerViewModel : ModalViewModelBase
             {
                 LocalSkins.Refresh();
                 SkinCatalog.Refresh();
-                OnPropertyChanged(nameof(DisplayedSelectedSkin));
+                NotifySkinSelection();
             }
         }
     }
@@ -221,8 +239,7 @@ public sealed class SkinManagerViewModel : ModalViewModelBase
                 OnPropertyChanged(nameof(IsCatalogTab));
                 OnPropertyChanged(nameof(IsCapesTab));
                 OnPropertyChanged(nameof(IsSkinsTab));
-                OnPropertyChanged(nameof(DisplayedSkins));
-                OnPropertyChanged(nameof(DisplayedSelectedSkin));
+                NotifySkinSelection();
                 UpdateActions();
             }
         }
@@ -505,7 +522,7 @@ public sealed class SkinManagerViewModel : ModalViewModelBase
             _catalogSkins.Add(new LocalSkin(skin.Path, skin.Texture, skin.BuiltInSlim));
         }
 
-        OnPropertyChanged(nameof(DisplayedSelectedSkin));
+        NotifySkinSelection();
     }
 
     private void ChooseFiles()
