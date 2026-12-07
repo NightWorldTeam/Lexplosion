@@ -108,7 +108,7 @@ public sealed class SkinManagerViewModel : ModalViewModelBase
     public bool CanApplySkin => !_closed && !_busy && !_loadingAccount && HasPendingSkin &&
         _appCore.Settings.ServiceContainer.SkinsService.CanSetSkin(SelectedAccount!);
     public bool CanApplyCape => !_closed && !_busy && !_loadingAccount && HasPendingCape &&
-        SelectedAccount?.AccountType == AccountType.NightWorld && SelectedCape != null && SelectedCape.Id != PreviewCapeId;
+        SelectedAccount?.AccountType == AccountType.NightWorld && SelectedCape?.Id != PreviewCapeId;
     public bool HasPendingChanges => HasPendingSkin || HasPendingCape;
 
     public bool CanConfirmChanges => HasPendingChanges &&
@@ -458,7 +458,7 @@ public sealed class SkinManagerViewModel : ModalViewModelBase
 
     private async Task ApplyCapeAsync()
     {
-        if (!CanApplyCape || SelectedAccount == null || SelectedCape == null)
+        if (!CanApplyCape || SelectedAccount == null)
             return;
 
         var account = SelectedAccount;
@@ -469,7 +469,7 @@ public sealed class SkinManagerViewModel : ModalViewModelBase
 
         try
         {
-            var result = await _appCore.Settings.ServiceContainer.SkinsService.SetCapeAsync(account, cape.Id, token);
+            var result = await _appCore.Settings.ServiceContainer.SkinsService.SetCapeAsync(account, cape?.Id, token);
             if (_closed || !ReferenceEquals(account, SelectedAccount))
                 return;
 
