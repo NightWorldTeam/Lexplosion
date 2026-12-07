@@ -9,6 +9,7 @@ using System.Windows.Media.Media3D;
 using System.Windows.Media.Imaging;
 using Lexplosion.UI.WPF.Controls;
 using Lexplosion.UI.WPF.Core.Resources.Skin;
+using Lexplosion.UI.WPF.Mvvm.ViewModels.Modal;
 using NUnit.Framework;
 
 namespace Lexplosion.Tests;
@@ -335,6 +336,37 @@ public sealed class LocalSkinStoreTests
         var token = new CancellationToken(true);
 
         Assert.CatchAsync<OperationCanceledException>(async () => await store.LoadAllAsync(token));
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public void TextureComparisonUsesExactPixels(bool different)
+    {
+        var pixels = new byte[64 * 64 * 4];
+        var first = BitmapSource.Create(64, 64, 96, 96, PixelFormats.Bgra32, null, pixels, 64 * 4);
+        first.Freeze();
+
+        if (different)
+            pixels[123] = 255;
+
+        var second = BitmapSource.Create(64, 64, 96, 96, PixelFormats.Bgra32, null, pixels, 64 * 4);
+        second.Freeze();
+
+        Assert.That(SkinManagerViewModel.TexturesEqual(first, second), Is.EqualTo(!different));
+        Assert.That(SkinManagerViewModel.TexturesEqual(second, first), Is.EqualTo(!different));
+    }
+
+    [Test]
+    public void TextureComparisonDoesNotCacheMutablePixels()
+    {
+        var pixels = new byte[64 * 64 * 4];
+        var original = BitmapSource.Create(64, 64, 96, 96, PixelFormats.Bgra32, null, pixels, 64 * 4);
+        original.Freeze();
+        var mutable = new WriteableBitmap(original);
+
+        Assert.That(SkinManagerViewModel.TexturesEqual(original, mutable), Is.True);
+        mutable.WritePixels(new System.Windows.Int32Rect(0, 0, 1, 1), new byte[] { 0, 0, 255, 255 }, 4, 0);
+        Assert.That(SkinManagerViewModel.TexturesEqual(original, mutable), Is.False);
     }
 
     private string WritePng(string name, int width, int height)

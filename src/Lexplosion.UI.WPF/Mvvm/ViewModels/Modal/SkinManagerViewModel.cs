@@ -5,6 +5,7 @@ using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Runtime.CompilerServices;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Media.Imaging;
@@ -33,6 +34,7 @@ public sealed class SkinManagerViewModel : ModalViewModelBase
     private readonly ObservableCollection<LocalSkin> _catalogSkins = new();
     private readonly ObservableCollection<CapeData> _capes = new();
     private readonly CancellationTokenSource _lifetime = new();
+    private static readonly ConditionalWeakTable<BitmapSource, byte[]> TexturePixels = new();
 
     public ICollectionView SkinCatalog { get; }
     /// <summary>
@@ -152,12 +154,24 @@ public sealed class SkinManagerViewModel : ModalViewModelBase
         if (first.PixelWidth != second.PixelWidth || first.PixelHeight != second.PixelHeight || first.Format != second.Format)
             return false;
 
-        int stride = (first.PixelWidth * first.Format.BitsPerPixel + 7) / 8;
-        var left = new byte[stride * first.PixelHeight];
-        var right = new byte[left.Length];
-        first.CopyPixels(left, stride, 0);
-        second.CopyPixels(right, stride, 0);
-        return left.SequenceEqual(right);
+        return GetTexturePixels(first).SequenceEqual(GetTexturePixels(second));
+    }
+
+    /// <summary>
+    /// Reuses decoded pixels only for immutable textures. Weak keys allow
+    /// removed wardrobe entries and expired account textures to be collected.
+    /// </summary>
+    private static byte[] GetTexturePixels(BitmapSource texture)
+    {
+        return texture.IsFrozen ? TexturePixels.GetValue(texture, ReadTexturePixels) : ReadTexturePixels(texture);
+    }
+
+    private static byte[] ReadTexturePixels(BitmapSource texture)
+    {
+        int stride = (texture.PixelWidth * texture.Format.BitsPerPixel + 7) / 8;
+        var pixels = new byte[stride * texture.PixelHeight];
+        texture.CopyPixels(pixels, stride, 0);
+        return pixels;
     }
 
     private void UpdateInstalledCards()
