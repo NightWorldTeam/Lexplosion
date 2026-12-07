@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Linq;
 using System.Threading;
+using System.Threading.Tasks;
 using System.Windows.Media;
 using System.Windows.Controls;
 using System.Windows.Media.Media3D;
@@ -310,6 +311,30 @@ public sealed class LocalSkinStoreTests
         File.WriteAllText(Path.Combine(_directory, "broken.png"), "Not a PNG");
 
         Assert.That(store.LoadAll().Single().Name, Is.EqualTo("valid"));
+    }
+
+    [Test]
+    public async Task BackgroundLoadReturnsFrozenTexturesAndSkipsInvalidFiles()
+    {
+        var store = new LocalSkinStore(_directory);
+        WritePng("valid.png", 64, 64);
+        File.WriteAllText(Path.Combine(_directory, "broken.png"), "Not a PNG");
+
+        var skins = await store.LoadAllAsync();
+
+        Assert.That(skins.Length, Is.EqualTo(1));
+        Assert.That(skins[0].Name, Is.EqualTo("valid"));
+        Assert.That(skins[0].Texture.IsFrozen, Is.True);
+        Assert.That(skins[0].Texture.PixelWidth, Is.EqualTo(64));
+    }
+
+    [Test]
+    public void BackgroundLoadHonorsCancellation()
+    {
+        var store = new LocalSkinStore(_directory);
+        var token = new CancellationToken(true);
+
+        Assert.CatchAsync<OperationCanceledException>(async () => await store.LoadAllAsync(token));
     }
 
     private string WritePng(string name, int width, int height)

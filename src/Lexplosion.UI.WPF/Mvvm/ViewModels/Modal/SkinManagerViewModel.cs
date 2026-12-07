@@ -179,6 +179,7 @@ public sealed class SkinManagerViewModel : ModalViewModelBase
     public ICommand RefreshCommand { get; }
 
     private CancellationTokenSource? _accountLoad;
+    private CancellationTokenSource? _wardrobeLoad;
     private bool _closed;
     private BitmapSource? _accountTexture;
     private bool _isNightWorldMock;
@@ -303,23 +304,27 @@ public sealed class SkinManagerViewModel : ModalViewModelBase
                 await ApplyCapeAsync();
         }, _ => CanConfirmChanges);
         ResetChangesCommand = new RelayCommand(_ => ResetPendingChanges(), _ => HasPendingChanges && !_busy);
-        RefreshCommand = new RelayCommand(_ => Refresh());
+        RefreshCommand = new RelayCommand(_ => _ = RefreshAsync());
         ToggleCapeCommand = new RelayCommand(parameter =>
         {
             if (parameter is CapeData cape && IsCapesTab)
                 SelectedCape = ReferenceEquals(SelectedCape, cape) ? null : cape;
         });
-        Refresh();
+        _localSkins.Add(new LocalSkin("Steve", SkinTexture.GetDefault(false), false));
+        _localSkins.Add(new LocalSkin("Alex", SkinTexture.GetDefault(true), true));
+        RefreshCatalog();
         Closed += () =>
         {
             _closed = true;
             _lifetime.Cancel();
             _accountLoad?.Cancel();
+            _wardrobeLoad?.Cancel();
             if (!_busy)
                 _lifetime.Dispose();
         };
         _capes.Add(new CapeData(PreviewCapeId, "Migration", false, isMock: true));
         SelectedAccount = Account.LaunchAccount ?? Accounts.FirstOrDefault();
+        _ = RefreshAsync();
     }
 
     /// <summary>
@@ -598,15 +603,30 @@ public sealed class SkinManagerViewModel : ModalViewModelBase
         RefreshCatalog();
         UpdateInstalledCards();
         Status = failed == 0 ? string.Empty : string.Format(Resource("SkinImportFailed"), failed);
+        RestartWardrobeLoad();
     }
 
-    private void Refresh()
+    /// <summary>
+    /// Loads immutable textures in the background and commits only the latest
+    /// snapshot on the UI thread. Selection is captured at commit time.
+    /// </summary>
+    private async Task RefreshAsync(bool updateStatus = true)
     {
-        string? selectedPath = SelectedSkin?.Path;
-        int modelIndex = ModelIndex;
+        if (_closed)
+            return;
+
+        _wardrobeLoad?.Cancel();
+        var request = new CancellationTokenSource();
+        _wardrobeLoad = request;
+
         try
         {
-            var skins = _store.LoadAll().ToArray();
+            var skins = await _store.LoadAllAsync(request.Token);
+            if (_closed || request.IsCancellationRequested || !ReferenceEquals(_wardrobeLoad, request))
+                return;
+
+            string? selectedPath = SelectedSkin?.Path;
+            int modelIndex = ModelIndex;
             _localSkins.Clear();
             _localSkins.Add(new LocalSkin("Steve", SkinTexture.GetDefault(false), false));
             _localSkins.Add(new LocalSkin("Alex", SkinTexture.GetDefault(true), true));
@@ -621,12 +641,34 @@ public sealed class SkinManagerViewModel : ModalViewModelBase
                 ModelIndex = modelIndex;
 
             UpdateInstalledCards();
-            Status = string.Empty;
+            if (updateStatus)
+                Status = string.Empty;
+        }
+        catch (OperationCanceledException) when (request.IsCancellationRequested)
+        {
         }
         catch (Exception ex) when (LocalSkinStore.IsFileError(ex))
         {
-            Status = Resource("SkinFolderFailed");
+            if (!_closed && ReferenceEquals(_wardrobeLoad, request) && updateStatus)
+                Status = Resource("SkinFolderFailed");
         }
+        finally
+        {
+            if (ReferenceEquals(_wardrobeLoad, request))
+                _wardrobeLoad = null;
+
+            request.Dispose();
+        }
+    }
+
+    /// <summary>
+    /// Invalidates a snapshot taken before a local file mutation. The replacement
+    /// includes the changed files without overwriting the operation's status.
+    /// </summary>
+    private void RestartWardrobeLoad()
+    {
+        if (_wardrobeLoad != null)
+            _ = RefreshAsync(false);
     }
 
     public void RenameSkin(LocalSkin skin, string name)
@@ -650,6 +692,7 @@ public sealed class SkinManagerViewModel : ModalViewModelBase
             RefreshCatalog();
             UpdateInstalledCards();
             Status = string.Empty;
+            RestartWardrobeLoad();
         }
         catch (Exception ex) when (LocalSkinStore.IsFileError(ex))
         {
@@ -669,6 +712,7 @@ public sealed class SkinManagerViewModel : ModalViewModelBase
             RefreshCatalog();
             UpdateInstalledCards();
             Status = string.Empty;
+            RestartWardrobeLoad();
         }
         catch (Exception ex) when (LocalSkinStore.IsFileError(ex))
         {

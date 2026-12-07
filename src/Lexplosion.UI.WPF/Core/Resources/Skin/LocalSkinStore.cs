@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.ComponentModel;
 using System.IO;
 using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
 using System.Windows.Media.Imaging;
 using Lexplosion.UI.WPF.Controls;
 
@@ -17,9 +19,24 @@ public sealed class LocalSkinStore(string directory)
 
     public IEnumerable<LocalSkin> LoadAll()
     {
+        return LoadAll(CancellationToken.None);
+    }
+
+    /// <summary>
+    /// Decodes local files off the UI thread and returns only frozen textures.
+    /// </summary>
+    public Task<LocalSkin[]> LoadAllAsync(CancellationToken cancellationToken = default)
+    {
+        return Task.Run(() => LoadAll(cancellationToken).ToArray(), cancellationToken);
+    }
+
+    private IEnumerable<LocalSkin> LoadAll(CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
         Directory.CreateDirectory(DirectoryPath);
         foreach (string path in Directory.EnumerateFiles(DirectoryPath, "*.png").OrderBy(Path.GetFileName))
         {
+            cancellationToken.ThrowIfCancellationRequested();
             LocalSkin? skin = null;
             try
             {
@@ -30,6 +47,7 @@ public sealed class LocalSkinStore(string directory)
                 // A damaged file must not prevent opening the remaining wardrobe.
             }
 
+            cancellationToken.ThrowIfCancellationRequested();
             if (skin != null)
                 yield return skin;
         }
