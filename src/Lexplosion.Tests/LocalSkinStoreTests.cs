@@ -335,6 +335,29 @@ public sealed class LocalSkinStoreTests
     }
 
     [Test]
+    public void BackgroundTextureSupportsCroppingAndPreviewOnStaThread()
+    {
+        var store = new LocalSkinStore(_directory);
+        WritePng("valid.png", 64, 64);
+
+        // Keep the consumer on the fixture's STA thread; decoding uses
+        // the thread pool and must not retain dispatcher-owned sources.
+        var skin = store.LoadAllAsync().GetAwaiter().GetResult().Single();
+        var crop = SkinTexture.Crop(skin.Texture, 8, 8, 8, 8);
+
+        Assert.That(crop.IsFrozen, Is.True);
+        Assert.That(crop.PixelWidth, Is.EqualTo(8));
+        Assert.That(crop.PixelHeight, Is.EqualTo(8));
+        var pixels = new byte[8 * 8 * 4];
+        crop.CopyPixels(pixels, 8 * 4, 0);
+        Assert.That(pixels, Is.All.EqualTo(0));
+
+        var preview = new SkinPreview { Texture = skin.Texture };
+        Assert.That(preview.Texture, Is.SameAs(skin.Texture));
+        Assert.That(skin.GetThumbnail(128, 192).IsFrozen, Is.True);
+    }
+
+    [Test]
     public void BackgroundLoadHonorsCancellation()
     {
         var store = new LocalSkinStore(_directory);

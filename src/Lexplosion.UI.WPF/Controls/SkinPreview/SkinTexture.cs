@@ -31,9 +31,7 @@ public static class SkinTexture
         bitmap.UriSource = uri;
         bitmap.CacheOption = BitmapCacheOption.OnLoad;
         bitmap.EndInit();
-        var texture = new FormatConvertedBitmap(bitmap, PixelFormats.Bgra32, null, 0);
-        texture.Freeze();
-        return texture;
+        return CreateIndependentTexture(bitmap);
     }
 
     public static BitmapSource Load(string path)
@@ -57,9 +55,23 @@ public static class SkinTexture
 
         stream.Position = 0;
         var decoder = new PngBitmapDecoder(stream, BitmapCreateOptions.PreservePixelFormat, BitmapCacheOption.OnLoad);
-        var bitmap = new FormatConvertedBitmap(decoder.Frames[0], PixelFormats.Bgra32, null, 0);
-        bitmap.Freeze();
-        return bitmap;
+        return CreateIndependentTexture(decoder.Frames[0]);
+    }
+
+    /// <summary>
+    /// Materializes pixels before crossing thread boundaries. Freezing a
+    /// converted decoder frame alone can retain thread-affine WIC sources.
+    /// </summary>
+    private static BitmapSource CreateIndependentTexture(BitmapSource source)
+    {
+        var converted = new FormatConvertedBitmap(source, PixelFormats.Bgra32, null, 0);
+        int stride = converted.PixelWidth * 4;
+        var pixels = new byte[stride * converted.PixelHeight];
+        converted.CopyPixels(pixels, stride, 0);
+
+        var texture = BitmapSource.Create(converted.PixelWidth, converted.PixelHeight, converted.DpiX, converted.DpiY, PixelFormats.Bgra32, null, pixels, stride);
+        texture.Freeze();
+        return texture;
     }
 
     private static int ReadInt(byte[] bytes, int offset)
@@ -69,7 +81,13 @@ public static class SkinTexture
 
     public static BitmapSource Crop(BitmapSource texture, int x, int y, int width, int height)
     {
-        var crop = new CroppedBitmap(texture, new Int32Rect(x, y, width, height));
+        // Copy the region directly instead of freezing a wrapper around a
+        // bitmap that may have been created on a different dispatcher.
+        int stride = (width * texture.Format.BitsPerPixel + 7) / 8;
+        var pixels = new byte[stride * height];
+        texture.CopyPixels(new Int32Rect(x, y, width, height), pixels, stride, 0);
+
+        var crop = BitmapSource.Create(width, height, texture.DpiX, texture.DpiY, texture.Format, texture.Palette, pixels, stride);
         crop.Freeze();
         return crop;
     }
