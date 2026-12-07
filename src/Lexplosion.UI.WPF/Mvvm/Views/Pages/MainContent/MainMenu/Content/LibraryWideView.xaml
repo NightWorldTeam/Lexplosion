@@ -344,6 +344,18 @@
                         </core:If.True>
                     </core:If>
 
+                    <Border x:Name="LibraryScrollFade" Grid.Row="1" Margin="0,0,12,0"
+                        Height="32" VerticalAlignment="Top" IsHitTestVisible="False" Opacity="0"
+                        Background="{DynamicResource PageSolidColorBrush}">
+                        <Border.OpacityMask>
+                            <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                                <GradientStop Color="#FF000000" Offset="0" />
+                                <GradientStop Color="#E0000000" Offset="0.4" />
+                                <GradientStop Color="#00000000" Offset="1" />
+                            </LinearGradientBrush>
+                        </Border.OpacityMask>
+                    </Border>
+
                     <controls:Empty Grid.Row="1" Description="{DynamicResource SearchNoResults}">
                         <controls:Empty.Style>
                             <Style TargetType="{x:Type controls:Empty}" BasedOn="{StaticResource {x:Type controls:Empty}}">

@@ -307,8 +307,14 @@ namespace Lexplosion.UI.WPF.Mvvm.Views.Pages.MainContent.MainMenu
             // The collage has its own horizontal ScrollViewer. BackTop must
             // always target the main ListBox rather than a nested scroller.
             var scrollViewer = _instanceList.FindVisualDescendant<ScrollViewer>();
-            if (ReferenceEquals(e.OriginalSource, scrollViewer) && !ReferenceEquals(_backTopButton.TargetScroll, scrollViewer))
-                _backTopButton.TargetScroll = scrollViewer;
+            if (ReferenceEquals(e.OriginalSource, scrollViewer) && scrollViewer != null)
+            {
+                if (!ReferenceEquals(_backTopButton.TargetScroll, scrollViewer))
+                    _backTopButton.TargetScroll = scrollViewer;
+
+                if (FindName("LibraryScrollFade") is Border fade)
+                    fade.Opacity = Math.Min(1, Math.Max(0, scrollViewer.VerticalOffset / fade.Height));
+            }
 
             if (_isDragging && !_dragInvalidated)
                 _dragScroll?.OnScrollChanged(e);

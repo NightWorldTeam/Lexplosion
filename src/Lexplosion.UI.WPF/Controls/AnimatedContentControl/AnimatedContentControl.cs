@@ -117,7 +117,7 @@ namespace Lexplosion.UI.WPF.Controls
             Unloaded += (sender, args) => StopTransition();
             IsVisibleChanged += (sender, args) =>
             {
-                if (!IsVisible && IsTransitioning && IsLiveSlide(AnimationType))
+                if (!IsVisible && IsTransitioning)
                     StopTransition();
             };
         }
@@ -142,7 +142,7 @@ namespace Lexplosion.UI.WPF.Controls
                 return;
 
             StopTransition();
-            bool animate = IsLoaded && oldContent != null && newContent != null &&
+            bool animate = IsLoaded && IsVisible && oldContent != null && newContent != null &&
                 AnimationType != ContentControlAnimation.None && AreAnimationsEnabled &&
                 TransitionDuration.HasTimeSpan && TransitionDuration.TimeSpan > TimeSpan.Zero;
 
@@ -192,7 +192,13 @@ namespace Lexplosion.UI.WPF.Controls
             if (IsLiveSlide(animation))
                 ScheduleLiveSlide(version, duration);
             else
-                Dispatcher.BeginInvoke(new Action(() => BeginEntrance(version, animation, duration)), DispatcherPriority.Loaded);
+            {
+                _pendingLiveStart = Dispatcher.BeginInvoke(new Action(() =>
+                {
+                    _pendingLiveStart = null;
+                    BeginEntrance(version, animation, duration);
+                }), DispatcherPriority.Loaded);
+            }
         }
 
         /// <summary>
@@ -342,7 +348,7 @@ namespace Lexplosion.UI.WPF.Controls
 
         private void BeginEntrance(int version, ContentControlAnimation animation, Duration duration)
         {
-            if (version != _transitionVersion || !IsLoaded || _presenter == null)
+            if (version != _transitionVersion || !IsLoaded || !IsVisible || _presenter == null)
                 return;
 
             if (!AreAnimationsEnabled || ContainsNativeWindow(_presenter))

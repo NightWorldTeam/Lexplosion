@@ -35,6 +35,7 @@ namespace Lexplosion.UI.WPF.Mvvm.Views.Pages.MainContent.MainMenu
         private LibraryViewBase _libraryView;
         private MainMenuLayoutViewModel _preparingLibrary;
         private int _pageRevealVersion;
+        private DispatcherOperation _pendingPageReveal;
 
         public object DisplayedContent
         {
@@ -64,6 +65,8 @@ namespace Lexplosion.UI.WPF.Mvvm.Views.Pages.MainContent.MainMenu
         {
             _transitionCoordinator.Suspend();
             ++_pageRevealVersion;
+            _pendingPageReveal?.Abort();
+            _pendingPageReveal = null;
             PageRevealOverlay.BeginAnimation(OpacityProperty, null);
             PageRevealOverlay.Opacity = 0;
             AttachModel(null);
@@ -280,14 +283,17 @@ namespace Lexplosion.UI.WPF.Mvvm.Views.Pages.MainContent.MainMenu
         private void RevealPage(object content)
         {
             int version = ++_pageRevealVersion;
+            _pendingPageReveal?.Abort();
+            _pendingPageReveal = null;
             PageRevealOverlay.BeginAnimation(OpacityProperty, null);
             PageRevealOverlay.Opacity = 0;
             if (content == null || !AnimationPreferences.Enabled)
                 return;
 
             PageRevealOverlay.Opacity = 1;
-            Dispatcher.BeginInvoke(new Action(() =>
+            _pendingPageReveal = Dispatcher.BeginInvoke(new Action(() =>
             {
+                _pendingPageReveal = null;
                 if (version != _pageRevealVersion)
                     return;
 
@@ -298,6 +304,11 @@ namespace Lexplosion.UI.WPF.Mvvm.Views.Pages.MainContent.MainMenu
                 var fade = new DoubleAnimation(1, 0, TimeSpan.FromMilliseconds(500))
                 {
                     FillBehavior = FillBehavior.Stop
+                };
+                fade.Completed += (sender, args) =>
+                {
+                    if (version == _pageRevealVersion)
+                        PageRevealOverlay.BeginAnimation(OpacityProperty, null);
                 };
                 PageRevealOverlay.BeginAnimation(OpacityProperty, fade, HandoffBehavior.SnapshotAndReplace);
             }), DispatcherPriority.Loaded);
