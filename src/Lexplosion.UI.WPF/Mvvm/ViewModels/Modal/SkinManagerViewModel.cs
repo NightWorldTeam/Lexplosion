@@ -76,7 +76,8 @@ public sealed class SkinManagerViewModel : ModalViewModelBase
         SelectedCape.IsMock ? MigrationCape.Value : null;
 
     public ICommand RemoveCapeCommand { get; }
-    public BitmapSource CapeThumbnail => SkinTexture.Crop(MigrationCape.Value, 1, 1, 10, 16);
+    private static readonly Lazy<BitmapSource> MigrationThumbnail = new(() => SkinTexture.Crop(MigrationCape.Value, 1, 1, 10, 16));
+    public BitmapSource CapeThumbnail => MigrationThumbnail.Value;
 
     private static BitmapSource LoadMigrationCape()
     {
