@@ -184,8 +184,9 @@ public sealed class SkinManagerViewModel : ModalViewModelBase
     {
         foreach (var skin in _localSkins.Concat(_catalogSkins))
         {
-            skin.IsInstalled = HasCurrentSkin && ((skin.BuiltInSlim ?? skin.PreferredSlim) is not bool modelSlim || modelSlim == _accountSlim) &&
-                TexturesEqual(skin.Texture, _accountTexture!);
+            bool? modelSlim = skin.BuiltInSlim ?? skin.PreferredSlim;
+            bool matchesModel = !modelSlim.HasValue || modelSlim.Value == _accountSlim;
+            skin.IsInstalled = HasCurrentSkin && matchesModel && TexturesEqual(skin.Texture, _accountTexture!);
         }
 
         NotifySkinSelection();
@@ -242,13 +243,25 @@ public sealed class SkinManagerViewModel : ModalViewModelBase
         {
             if (RaiseAndSetIfChanged(ref _selectedSkin, value))
             {
-                bool slim = value == null ? _accountSlim : value.BuiltInSlim ?? value.PreferredSlim ?? (value.IsInstalled && _accountSlim);
+                bool slim = GetPreviewModel(value);
                 SetPreviewModel(slim ? 1 : 0);
                 OnPropertyChanged(nameof(PreviewTexture));
                 NotifySkinSelection();
                 UpdateActions();
             }
         }
+    }
+
+    /// <summary>
+    /// Resolves explicit wardrobe preferences before falling back to the
+    /// confirmed account model for an installed texture.
+    /// </summary>
+    private bool GetPreviewModel(LocalSkin? skin)
+    {
+        if (skin == null)
+            return _accountSlim;
+
+        return skin.BuiltInSlim ?? skin.PreferredSlim ?? (skin.IsInstalled && _accountSlim);
     }
 
     private int _modelIndex;

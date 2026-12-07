@@ -89,9 +89,12 @@ public sealed class LocalSkinStore(string directory)
     {
         EnsureLocal(skin);
         name = name.Trim();
-        if (string.IsNullOrWhiteSpace(name) || name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 ||
-            name.EndsWith(".", StringComparison.Ordinal) || name == "." || name == "..")
+        bool hasInvalidCharacters = name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0;
+        bool hasTrailingDot = name.EndsWith(".", StringComparison.Ordinal);
+        if (string.IsNullOrWhiteSpace(name) || hasInvalidCharacters || hasTrailingDot)
+        {
             throw new InvalidDataException("Invalid skin name.");
+        }
 
         string destination = Path.Combine(DirectoryPath, $"{name}.png");
         if (string.Equals(skin.Path, destination, StringComparison.OrdinalIgnoreCase))
@@ -171,9 +174,15 @@ public sealed class LocalSkinStore(string directory)
 
     private void EnsureLocal(LocalSkin skin)
     {
-        if (skin.BuiltInSlim.HasValue ||
-            !string.Equals(Path.GetDirectoryName(Path.GetFullPath(skin.Path)), Path.GetFullPath(DirectoryPath).TrimEnd(Path.DirectorySeparatorChar), StringComparison.OrdinalIgnoreCase) ||
-            !string.Equals(Path.GetExtension(skin.Path), ".png", StringComparison.OrdinalIgnoreCase))
+        if (!skin.CanModify)
+            throw new InvalidDataException("Only imported skins can be modified.");
+
+        string? skinDirectory = Path.GetDirectoryName(Path.GetFullPath(skin.Path));
+        string wardrobeDirectory = Path.GetFullPath(DirectoryPath).TrimEnd(Path.DirectorySeparatorChar);
+        bool isInWardrobe = string.Equals(skinDirectory, wardrobeDirectory, StringComparison.OrdinalIgnoreCase);
+        bool isPng = string.Equals(Path.GetExtension(skin.Path), ".png", StringComparison.OrdinalIgnoreCase);
+
+        if (!isInWardrobe || !isPng)
             throw new InvalidDataException("Only imported skins can be modified.");
     }
 

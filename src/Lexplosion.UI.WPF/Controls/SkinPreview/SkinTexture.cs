@@ -53,11 +53,18 @@ public static class SkinTexture
             throw new InvalidDataException("Invalid skin file size.");
 
         var header = new byte[HeaderSize];
-        if (!TryReadHeader(stream, header) || !IsSkinHeader(header))
+        if (!TryReadBytes(stream, header) || !IsSkinHeader(header))
             throw new InvalidDataException("A 64 x 64 PNG skin is required.");
 
+        // WIC expects complete reads. Materialize the bounded PNG before
+        // passing it to the decoder, including for streams with partial reads.
         stream.Position = 0;
-        var decoder = new PngBitmapDecoder(stream, BitmapCreateOptions.PreservePixelFormat, BitmapCacheOption.OnLoad);
+        var bytes = new byte[(int)stream.Length];
+        if (!TryReadBytes(stream, bytes))
+            throw new InvalidDataException("Incomplete skin file.");
+
+        using var imageStream = new MemoryStream(bytes, false);
+        var decoder = new PngBitmapDecoder(imageStream, BitmapCreateOptions.PreservePixelFormat, BitmapCacheOption.OnLoad);
         return CreateIndependentTexture(decoder.Frames[0]);
     }
 
@@ -78,14 +85,14 @@ public static class SkinTexture
     }
 
     /// <summary>
-    /// Reads the complete header even when the stream returns partial reads.
+    /// Fills the supplied buffer even when the stream returns partial reads.
     /// </summary>
-    private static bool TryReadHeader(Stream stream, byte[] header)
+    private static bool TryReadBytes(Stream stream, byte[] buffer)
     {
         int offset = 0;
-        while (offset < header.Length)
+        while (offset < buffer.Length)
         {
-            int count = stream.Read(header, offset, header.Length - offset);
+            int count = stream.Read(buffer, offset, buffer.Length - offset);
             if (count == 0)
                 return false;
 

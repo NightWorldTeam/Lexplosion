@@ -338,7 +338,13 @@ public sealed class SkinPreview : Grid
     private void OnRendering(object? sender, EventArgs e)
     {
         double time = _motionClock.Elapsed.TotalSeconds;
-        double phase = time * (_motion == 1 ? 2 : _motion == 2 ? 6 : 10);
+        double frequency = _motion switch
+        {
+            1 => 2,
+            2 => 6,
+            _ => 10
+        };
+        double phase = time * frequency;
         double swing = Math.Sin(phase);
         double sway = Math.Cos(phase);
 
