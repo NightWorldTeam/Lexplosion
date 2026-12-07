@@ -58,6 +58,44 @@ public sealed class ThemeEditorViewModel : ViewModelBase
         }
     }
 
+    private bool _automaticAccentForeground = true;
+    public bool AutomaticAccentForeground
+    {
+        get => _automaticAccentForeground;
+        set
+        {
+            if (!RaiseAndSetIfChanged(ref _automaticAccentForeground, value))
+                return;
+
+            // Seed the manual picker from the current automatic result on first use.
+            if (!value && !_loadingPalette && !_hasManualAccentForeground && PreviewTheme != null)
+                AccentForegroundColor = (Color)PreviewTheme.ResourceDictionary["BrandColorForegroundColor"];
+
+            OnPropertyChanged(nameof(IsCustomAccentForeground));
+            if (!_loadingPalette)
+                RefreshPreview();
+        }
+    }
+
+    public bool IsCustomAccentForeground => !AutomaticAccentForeground;
+
+    private bool _hasManualAccentForeground;
+    private Color _accentForegroundColor = System.Windows.Media.Colors.White;
+    public Color AccentForegroundColor
+    {
+        get => _accentForegroundColor;
+        set
+        {
+            // The preference is an opaque text/icon color, not an overlay.
+            value.A = 255;
+            if (!_loadingPalette)
+                _hasManualAccentForeground = true;
+
+            if (RaiseAndSetIfChanged(ref _accentForegroundColor, value) && !_loadingPalette && !AutomaticAccentForeground)
+                RefreshPreview();
+        }
+    }
+
     private Theme _previewTheme;
     public Theme PreviewTheme
     {
@@ -137,6 +175,12 @@ public sealed class ThemeEditorViewModel : ViewModelBase
         _loadingPalette = true;
         try
         {
+            string preference = _baseThemes[BaseTheme].AccentForeground;
+            ThemeResources.TryParseAccentForeground(preference, out var foreground);
+            _hasManualAccentForeground = foreground.HasValue;
+            AutomaticAccentForeground = !foreground.HasValue;
+            AccentForegroundColor = foreground ?? (Color)theme.ResourceDictionary["BrandColorForegroundColor"];
+
             var entries = new List<ThemeColorEntry>();
             foreach (var entry in Colors)
             {
@@ -182,6 +226,7 @@ public sealed class ThemeEditorViewModel : ViewModelBase
         {
             Name = preview ? "Preview" : ThemeName.Trim(),
             BaseTheme = _baseThemes[BaseTheme].BaseTheme,
+            AccentForeground = AutomaticAccentForeground ? null : AccentForegroundColor.ToString(),
             Colors = Colors.ToDictionary(entry => entry.Key, entry => entry.Value.ToString(), StringComparer.Ordinal)
         };
     }

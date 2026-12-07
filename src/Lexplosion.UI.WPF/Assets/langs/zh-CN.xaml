@@ -602,4 +602,6 @@
     <s:String x:Key="TrayFavoriteInstances">收藏的整合包</s:String>
     <s:String x:Key="SoftwareRendering">软件渲染</s:String>
     <s:String x:Key="SoftwareRenderingDescription">禁用界面硬件加速。可能增加 CPU 负载，不保证降低内存占用。</s:String>
+    <s:String x:Key="ThemeAccentForeground">强调色上的文字和图标</s:String>
+    <s:String x:Key="ThemeAccentAuto">自动对比度</s:String>
 </ResourceDictionary>

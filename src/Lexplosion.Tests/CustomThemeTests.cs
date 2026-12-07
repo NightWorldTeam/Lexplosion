@@ -483,4 +483,36 @@ public sealed class CustomThemeTests
         Assert.That(theme.DefaultActivityColor, Is.EqualTo(Color.FromRgb(0xC5, 0xA5, 0x74)));
         Assert.That((Color)theme.ResourceDictionary["ActivityColor"], Is.EqualTo(changed));
     }
+
+    [TestCase("#FFF", "#FFFFFFFF")]
+    [TestCase("Light", "#FFFFFFFF")]
+    [TestCase("Auto", null)]
+    public void ImportedForegroundCanBeReloadedEditedAndExported(string preference, string expected)
+    {
+        var directory = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(directory);
+        var store = new CustomThemeStore(directory);
+        var path = Path.Combine(directory, "imported.lexTheme");
+        try
+        {
+            File.WriteAllText(path, "Name = 'Imported'\nAccentForeground = '" + preference + "'\n[Colors]");
+            var imported = store.Load(path);
+
+            Assert.That(imported.CustomDefinition.AccentForeground, Is.EqualTo(expected));
+            Assert.That(store.Load(path, imported), Is.SameAs(imported));
+
+            var draft = CustomThemeStore.CreatePaletteDraft(imported);
+            draft.Name = "Edited";
+            var edited = store.Update(imported, draft);
+            var exported = Path.Combine(directory, "export.lexTheme");
+            store.Export(edited, exported);
+
+            Assert.That(store.Load(exported).CustomDefinition.AccentForeground, Is.EqualTo(expected));
+            Assert.That(File.ReadAllText(exported).Contains("AccentForeground ="), Is.EqualTo(expected != null));
+        }
+        finally
+        {
+            Directory.Delete(directory, true);
+        }
+    }
 }

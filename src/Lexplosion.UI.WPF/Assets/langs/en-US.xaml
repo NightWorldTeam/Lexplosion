@@ -1248,4 +1248,6 @@
     <s:String x:Key="JVMArgsEditorResetConfirmation">Discard all unsaved changes and restore the original JVM arguments?</s:String>
     <s:String x:Key="SoftwareRendering">Software rendering</s:String>
     <s:String x:Key="SoftwareRenderingDescription">Disables hardware acceleration for the interface. CPU usage may increase; lower memory usage is not guaranteed.</s:String>
+    <s:String x:Key="ThemeAccentForeground">Accent text and icons</s:String>
+    <s:String x:Key="ThemeAccentAuto">Automatic contrast</s:String>
 </ResourceDictionary>

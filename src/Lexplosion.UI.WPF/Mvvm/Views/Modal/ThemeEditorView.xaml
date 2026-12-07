@@ -74,6 +74,28 @@
                             SelectedItem="{Binding BaseTheme, Mode=TwoWay}" />
                         <TextBlock Margin="0,4,0,0" FontSize="12" TextWrapping="Wrap"
                                    Foreground="{DynamicResource SecondaryForegroundSolidColorBrush}" Text="{DynamicResource ThemeBaseHint}" />
+                        <DockPanel Margin="0,12,0,0">
+                            <ToggleButton DockPanel.Dock="Right" Style="{StaticResource SwitchButton}"
+                                IsChecked="{Binding AutomaticAccentForeground, Mode=TwoWay}" />
+                            <TextBlock VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,8,0"
+                                Foreground="{DynamicResource PrimaryForegroundSolidColorBrush}" Text="{DynamicResource ThemeAccentAuto}" />
+                        </DockPanel>
+                        <DockPanel Margin="0,8,0,0">
+                            <DockPanel.Style>
+                                <Style TargetType="DockPanel">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsCustomAccentForeground}" Value="True">
+                                            <Setter Property="Visibility" Value="Visible" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </DockPanel.Style>
+                            <controls:ColorPicker DockPanel.Dock="Right" Width="36" Height="36" Margin="6,0,0,0"
+                                SelectedColor="{Binding AccentForegroundColor, Mode=TwoWay}" PaletteColors="{Binding PaletteColors}" />
+                            <TextBlock VerticalAlignment="Center" TextWrapping="Wrap"
+                                Foreground="{DynamicResource SecondaryForegroundSolidColorBrush}" Text="{DynamicResource ThemeAccentForeground}" />
+                        </DockPanel>
                     </StackPanel>
 
                     <Border Grid.Row="1" BorderBrush="{DynamicResource SeparateSolidColorBrush}" BorderThickness="0,1,0,0">

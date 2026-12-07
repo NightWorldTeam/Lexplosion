@@ -45,6 +45,7 @@ public sealed class CustomThemeStore(string directory)
         {
             Name = "Preview",
             BaseTheme = definition?.BaseTheme ?? source.Name,
+            AccentForeground = definition?.AccentForeground,
             Colors = definition == null ? new Dictionary<string, string>() : new Dictionary<string, string>(definition.Colors)
         };
     }
@@ -73,7 +74,7 @@ public sealed class CustomThemeStore(string directory)
     private static bool SameDefinition(CustomThemeDefinition left, CustomThemeDefinition right)
     {
         if (left == null || right == null || left.Version != right.Version || left.Name != right.Name ||
-            left.BaseTheme != right.BaseTheme || right.Colors == null || left.Colors.Count != right.Colors.Count)
+            left.BaseTheme != right.BaseTheme || !SameAccentForeground(left.AccentForeground, right.AccentForeground) || right.Colors == null || left.Colors.Count != right.Colors.Count)
             return false;
 
         foreach (var entry in left.Colors)
@@ -83,6 +84,17 @@ public sealed class CustomThemeStore(string directory)
         }
 
         return true;
+    }
+
+    /// <summary>
+    /// Compares normalized preferences so shorthand HEX and legacy mode names
+    /// do not make an unchanged imported file appear externally modified.
+    /// </summary>
+    private static bool SameAccentForeground(string left, string right)
+    {
+        return ThemeResources.TryParseAccentForeground(left, out var leftColor) &&
+            ThemeResources.TryParseAccentForeground(right, out var rightColor) &&
+            leftColor == rightColor;
     }
 
     /// <summary>
@@ -112,12 +124,19 @@ public sealed class CustomThemeStore(string directory)
             dictionary[entry.Key + "SolidColorBrush"] = new SolidColorBrush(color.Brush.Color);
         }
 
+        // Validate before constructing the theme so invalid overrides cannot reach live resources.
+        if (!ThemeResources.TryParseAccentForeground(definition.AccentForeground, out var foreground))
+            throw new InvalidDataException("Invalid accent foreground.");
+
+        if (foreground.HasValue)
+            dictionary["AccentForegroundPreference"] = foreground.Value;
         dictionary["__Name"] = definition.Name;
         var snapshot = new CustomThemeDefinition
         {
             Version = definition.Version,
             Name = definition.Name,
             BaseTheme = definition.BaseTheme,
+            AccentForeground = foreground?.ToString(),
             Colors = new Dictionary<string, string>(definition.Colors, StringComparer.Ordinal)
         };
 

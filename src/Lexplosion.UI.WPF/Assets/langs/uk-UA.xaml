@@ -953,4 +953,6 @@
     <s:String x:Key="JVMArgsEditorResetConfirmation">Скасувати всі незбережені зміни та відновити початкові аргументи JVM?</s:String>
     <s:String x:Key="SoftwareRendering">Програмний рендеринг</s:String>
     <s:String x:Key="SoftwareRenderingDescription">Вимикає апаратне прискорення інтерфейсу. Навантаження на процесор може зрости; зменшення використання пам’яті не гарантовано.</s:String>
+    <s:String x:Key="ThemeAccentForeground">Текст та іконки на акценті</s:String>
+    <s:String x:Key="ThemeAccentAuto">Автоматичний контраст</s:String>
 </ResourceDictionary>
