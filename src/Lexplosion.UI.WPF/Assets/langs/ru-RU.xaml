@@ -1247,8 +1247,5 @@
     <s:String x:Key="JVMArgsEditorClearConfirmation">Очистить все аргументы JVM? До сохранения исходный список можно восстановить кнопкой сброса.</s:String>
     <s:String x:Key="JVMArgsEditorResetConfirmation">Отменить все несохранённые изменения и восстановить исходные аргументы JVM?</s:String>
     <s:String x:Key="ThemeAccentForeground">Текст и иконки на акценте</s:String>
-    <s:String x:Key="ThemeAccentAuto">Автоматически</s:String>
-    <s:String x:Key="ThemeAccentLight">Светлые</s:String>
-    <s:String x:Key="ThemeAccentDark">Тёмные</s:String>
-    <s:String x:Key="ThemeAccentCustom">Свой цвет</s:String>
+    <s:String x:Key="ThemeAccentAuto">Автоматический контраст</s:String>
 </ResourceDictionary>

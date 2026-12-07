@@ -74,27 +74,27 @@
                             SelectedItem="{Binding BaseTheme, Mode=TwoWay}" />
                         <TextBlock Margin="0,4,0,0" FontSize="12" TextWrapping="Wrap"
                                    Foreground="{DynamicResource SecondaryForegroundSolidColorBrush}" Text="{DynamicResource ThemeBaseHint}" />
-                        <TextBlock Margin="0,8,0,4" Foreground="{DynamicResource SecondaryForegroundSolidColorBrush}" Text="{DynamicResource ThemeAccentForeground}" />
-                        <DockPanel>
+                        <DockPanel Margin="0,12,0,0">
+                            <ToggleButton DockPanel.Dock="Right" Style="{StaticResource SwitchButton}"
+                                IsChecked="{Binding AutomaticAccentForeground, Mode=TwoWay}" />
+                            <TextBlock VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,8,0"
+                                Foreground="{DynamicResource PrimaryForegroundSolidColorBrush}" Text="{DynamicResource ThemeAccentAuto}" />
+                        </DockPanel>
+                        <DockPanel Margin="0,8,0,0">
+                            <DockPanel.Style>
+                                <Style TargetType="DockPanel">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsCustomAccentForeground}" Value="True">
+                                            <Setter Property="Visibility" Value="Visible" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </DockPanel.Style>
                             <controls:ColorPicker DockPanel.Dock="Right" Width="36" Height="36" Margin="6,0,0,0"
-                                SelectedColor="{Binding AccentForegroundColor, Mode=TwoWay}" PaletteColors="{Binding PaletteColors}">
-                                <controls:ColorPicker.Style>
-                                    <Style TargetType="controls:ColorPicker">
-                                        <Setter Property="Visibility" Value="Collapsed" />
-                                        <Style.Triggers>
-                                            <DataTrigger Binding="{Binding IsCustomAccentForeground}" Value="True">
-                                                <Setter Property="Visibility" Value="Visible" />
-                                            </DataTrigger>
-                                        </Style.Triggers>
-                                    </Style>
-                                </controls:ColorPicker.Style>
-                            </controls:ColorPicker>
-                            <ComboBox Height="36" SelectedValuePath="Tag" SelectedValue="{Binding AccentForegroundMode, Mode=TwoWay}">
-                                <ComboBoxItem Tag="Auto" Content="{DynamicResource ThemeAccentAuto}" />
-                                <ComboBoxItem Tag="Light" Content="{DynamicResource ThemeAccentLight}" />
-                                <ComboBoxItem Tag="Dark" Content="{DynamicResource ThemeAccentDark}" />
-                                <ComboBoxItem Tag="Custom" Content="{DynamicResource ThemeAccentCustom}" />
-                            </ComboBox>
+                                SelectedColor="{Binding AccentForegroundColor, Mode=TwoWay}" PaletteColors="{Binding PaletteColors}" />
+                            <TextBlock VerticalAlignment="Center" TextWrapping="Wrap"
+                                Foreground="{DynamicResource SecondaryForegroundSolidColorBrush}" Text="{DynamicResource ThemeAccentForeground}" />
                         </DockPanel>
                     </StackPanel>
 

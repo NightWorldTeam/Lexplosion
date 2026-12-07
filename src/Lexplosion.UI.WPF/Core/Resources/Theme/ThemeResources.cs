@@ -68,10 +68,10 @@ public static class ThemeResources
         // Interpolation toward white or black also works for pure black and white,
         // unlike multiplying the original RGB channels by a percentage.
         var effectiveAccent = Composite(color, surface);
-        var foreground = ColorTools.ForegroundByColor(effectiveAccent);
-        if (dictionary.Contains("AccentForegroundPreference") &&
-            TryParseAccentForeground(dictionary["AccentForegroundPreference"] as string, out var preferred) && preferred.HasValue)
-            foreground = preferred.Value;
+        // An explicit foreground is authoritative, including after a runtime accent change.
+        var foreground = dictionary.Contains("AccentForegroundPreference") && dictionary["AccentForegroundPreference"] is Color preferred
+            ? preferred
+            : ColorTools.ForegroundByColor(effectiveAccent);
         // Explicit foregrounds are respected even if the author chooses a low
         // contrast combination. Interaction colors still favor readable text.
         var target = ColorTools.CalculateRelativeLuminance(foreground) > 0.5 ? Colors.White : Colors.Black;
@@ -135,6 +135,7 @@ public static class ThemeResources
     /// <summary>
     /// Parses the optional theme preference. Auto is represented by null;
     /// explicit foregrounds must be opaque to avoid surface-dependent text.
+    /// Legacy experimental Auto/Light/Dark values are accepted on import.
     /// </summary>
     public static bool TryParseAccentForeground(string value, out Color? color)
     {

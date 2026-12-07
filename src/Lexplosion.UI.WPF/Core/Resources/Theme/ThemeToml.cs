@@ -94,7 +94,7 @@ internal static class ThemeToml
         builder.AppendLine("Version = " + definition.Version.ToString(CultureInfo.InvariantCulture));
         builder.AppendLine("Name = " + Quote(definition.Name));
         builder.AppendLine("BaseTheme = " + Quote(definition.BaseTheme));
-        if (!string.IsNullOrEmpty(definition.AccentForeground) && definition.AccentForeground != "Auto")
+        if (definition.AccentForeground != null)
             builder.AppendLine("AccentForeground = " + Quote(definition.AccentForeground));
         builder.AppendLine();
         builder.AppendLine("[Colors]");

@@ -197,7 +197,7 @@ public sealed class ThemeResourceTests
 
         Assert.That(theme.ResourceDictionary["BrandColorForegroundColor"].ToString(), Is.EqualTo(expected));
         Assert.That(theme.ResourceDictionary["DefaultButtonForegroundColor"].ToString(), Is.EqualTo(expected));
-        Assert.That(CustomThemeStore.CreatePaletteDraft(theme).AccentForeground, Is.EqualTo(preference));
+        Assert.That(CustomThemeStore.CreatePaletteDraft(theme).AccentForeground, Is.EqualTo(preference == "Auto" ? null : expected));
     }
 
     [TestCase("#80123456")]
@@ -206,5 +206,31 @@ public sealed class ThemeResourceTests
     {
         Assert.Throws<System.IO.InvalidDataException>(() => new CustomThemeStore("unused").Create(
             new CustomThemeDefinition { Name = "Invalid foreground", AccentForeground = preference }));
+    }
+
+    [Test]
+    public void ExplicitForegroundIsNotRecomputedWhenAccentChanges()
+    {
+        var theme = new CustomThemeStore("unused").Create(new CustomThemeDefinition
+        {
+            Name = "Explicit foreground",
+            AccentForeground = "#FFFFFF"
+        });
+
+        ThemeResources.ApplyAccent(theme.ResourceDictionary, Colors.White);
+        Assert.That(theme.ResourceDictionary["BrandColorForegroundColor"], Is.EqualTo(Colors.White));
+        ThemeResources.ApplyAccent(theme.ResourceDictionary, Colors.Black);
+        Assert.That(theme.ResourceDictionary["BrandColorForegroundColor"], Is.EqualTo(Colors.White));
+    }
+
+    [Test]
+    public void MissingForegroundUsesAutomaticContrast()
+    {
+        var theme = new CustomThemeStore("unused").Create(new CustomThemeDefinition { Name = "Automatic foreground" });
+        ThemeResources.ApplyAccent(theme.ResourceDictionary, Colors.White);
+        Assert.That(theme.ResourceDictionary["BrandColorForegroundColor"], Is.EqualTo(Colors.Black));
+        ThemeResources.ApplyAccent(theme.ResourceDictionary, Colors.Black);
+        Assert.That(theme.ResourceDictionary["BrandColorForegroundColor"], Is.EqualTo(Colors.White));
+        Assert.That(theme.CustomDefinition.AccentForeground, Is.Null);
     }
 }

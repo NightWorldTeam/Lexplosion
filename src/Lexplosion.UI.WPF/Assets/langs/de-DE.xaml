@@ -951,8 +951,5 @@
     <s:String x:Key="JVMArgsEditorClearConfirmation">Alle JVM-Argumente löschen? Vor dem Speichern kann die ursprüngliche Liste zurückgesetzt werden.</s:String>
     <s:String x:Key="JVMArgsEditorResetConfirmation">Alle ungespeicherten Änderungen verwerfen und die ursprünglichen JVM-Argumente wiederherstellen?</s:String>
     <s:String x:Key="ThemeAccentForeground">Text und Symbole auf Akzentfarbe</s:String>
-    <s:String x:Key="ThemeAccentAuto">Automatisch</s:String>
-    <s:String x:Key="ThemeAccentLight">Hell</s:String>
-    <s:String x:Key="ThemeAccentDark">Dunkel</s:String>
-    <s:String x:Key="ThemeAccentCustom">Benutzerdefiniert</s:String>
+    <s:String x:Key="ThemeAccentAuto">Automatischer Kontrast</s:String>
 </ResourceDictionary>

@@ -45,7 +45,7 @@ public sealed class CustomThemeStore(string directory)
         {
             Name = "Preview",
             BaseTheme = definition?.BaseTheme ?? source.Name,
-            AccentForeground = definition?.AccentForeground ?? "Auto",
+            AccentForeground = definition?.AccentForeground,
             Colors = definition == null ? new Dictionary<string, string>() : new Dictionary<string, string>(definition.Colors)
         };
     }
@@ -114,17 +114,18 @@ public sealed class CustomThemeStore(string directory)
         }
 
         // Validate before constructing the theme so invalid overrides cannot reach live resources.
-        if (!ThemeResources.TryParseAccentForeground(definition.AccentForeground, out _))
+        if (!ThemeResources.TryParseAccentForeground(definition.AccentForeground, out var foreground))
             throw new InvalidDataException("Invalid accent foreground.");
 
-        dictionary["AccentForegroundPreference"] = definition.AccentForeground ?? "Auto";
+        if (foreground.HasValue)
+            dictionary["AccentForegroundPreference"] = foreground.Value;
         dictionary["__Name"] = definition.Name;
         var snapshot = new CustomThemeDefinition
         {
             Version = definition.Version,
             Name = definition.Name,
             BaseTheme = definition.BaseTheme,
-            AccentForeground = definition.AccentForeground ?? "Auto",
+            AccentForeground = foreground?.ToString(),
             Colors = new Dictionary<string, string>(definition.Colors, StringComparer.Ordinal)
         };
 

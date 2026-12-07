@@ -58,23 +58,28 @@ public sealed class ThemeEditorViewModel : ViewModelBase
         }
     }
 
-    private string _accentForegroundMode = "Auto";
-    public string AccentForegroundMode
+    private bool _automaticAccentForeground = true;
+    public bool AutomaticAccentForeground
     {
-        get => _accentForegroundMode;
+        get => _automaticAccentForeground;
         set
         {
-            if (value != null && RaiseAndSetIfChanged(ref _accentForegroundMode, value))
-            {
-                OnPropertyChanged(nameof(IsCustomAccentForeground));
-                if (!_loadingPalette)
-                    RefreshPreview();
-            }
+            if (!RaiseAndSetIfChanged(ref _automaticAccentForeground, value))
+                return;
+
+            // Seed the manual picker from the current automatic result on first use.
+            if (!value && !_loadingPalette && !_hasManualAccentForeground && PreviewTheme != null)
+                AccentForegroundColor = (Color)PreviewTheme.ResourceDictionary["BrandColorForegroundColor"];
+
+            OnPropertyChanged(nameof(IsCustomAccentForeground));
+            if (!_loadingPalette)
+                RefreshPreview();
         }
     }
 
-    public bool IsCustomAccentForeground => AccentForegroundMode == "Custom";
+    public bool IsCustomAccentForeground => !AutomaticAccentForeground;
 
+    private bool _hasManualAccentForeground;
     private Color _accentForegroundColor = System.Windows.Media.Colors.White;
     public Color AccentForegroundColor
     {
@@ -83,7 +88,10 @@ public sealed class ThemeEditorViewModel : ViewModelBase
         {
             // The preference is an opaque text/icon color, not an overlay.
             value.A = 255;
-            if (RaiseAndSetIfChanged(ref _accentForegroundColor, value) && !_loadingPalette)
+            if (!_loadingPalette)
+                _hasManualAccentForeground = true;
+
+            if (RaiseAndSetIfChanged(ref _accentForegroundColor, value) && !_loadingPalette && !AutomaticAccentForeground)
                 RefreshPreview();
         }
     }
@@ -167,10 +175,11 @@ public sealed class ThemeEditorViewModel : ViewModelBase
         _loadingPalette = true;
         try
         {
-            string preference = _baseThemes[BaseTheme].AccentForeground ?? "Auto";
-            AccentForegroundMode = preference == "Auto" || preference == "Light" || preference == "Dark" ? preference : "Custom";
-            AccentForegroundColor = ThemeResources.TryParseAccentForeground(preference, out var foreground) && foreground.HasValue
-                ? foreground.Value : System.Windows.Media.Colors.White;
+            string preference = _baseThemes[BaseTheme].AccentForeground;
+            ThemeResources.TryParseAccentForeground(preference, out var foreground);
+            _hasManualAccentForeground = foreground.HasValue;
+            AutomaticAccentForeground = !foreground.HasValue;
+            AccentForegroundColor = foreground ?? (Color)theme.ResourceDictionary["BrandColorForegroundColor"];
 
             var entries = new List<ThemeColorEntry>();
             foreach (var entry in Colors)
@@ -217,7 +226,7 @@ public sealed class ThemeEditorViewModel : ViewModelBase
         {
             Name = preview ? "Preview" : ThemeName.Trim(),
             BaseTheme = _baseThemes[BaseTheme].BaseTheme,
-            AccentForeground = IsCustomAccentForeground ? AccentForegroundColor.ToString() : AccentForegroundMode,
+            AccentForeground = AutomaticAccentForeground ? null : AccentForegroundColor.ToString(),
             Colors = Colors.ToDictionary(entry => entry.Key, entry => entry.Value.ToString(), StringComparer.Ordinal)
         };
     }
