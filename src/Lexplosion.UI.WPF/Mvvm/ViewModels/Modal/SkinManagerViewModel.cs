@@ -183,7 +183,7 @@ public sealed class SkinManagerViewModel : ModalViewModelBase
     {
         foreach (var skin in _localSkins.Concat(_catalogSkins))
         {
-            skin.IsInstalled = HasCurrentSkin && (skin.BuiltInSlim == null || skin.BuiltInSlim == _accountSlim) &&
+            skin.IsInstalled = HasCurrentSkin && ((skin.BuiltInSlim ?? skin.PreferredSlim) is not bool modelSlim || modelSlim == _accountSlim) &&
                 TexturesEqual(skin.Texture, _accountTexture!);
         }
 
@@ -232,8 +232,8 @@ public sealed class SkinManagerViewModel : ModalViewModelBase
         {
             if (RaiseAndSetIfChanged(ref _selectedSkin, value))
             {
-                bool slim = value == null ? _accountSlim : value.BuiltInSlim ?? (value.IsInstalled && _accountSlim);
-                ModelIndex = slim ? 1 : 0;
+                bool slim = value == null ? _accountSlim : value.BuiltInSlim ?? value.PreferredSlim ?? (value.IsInstalled && _accountSlim);
+                SetPreviewModel(slim ? 1 : 0);
                 OnPropertyChanged(nameof(PreviewTexture));
                 NotifySkinSelection();
                 UpdateActions();
@@ -242,6 +242,7 @@ public sealed class SkinManagerViewModel : ModalViewModelBase
     }
 
     private int _modelIndex;
+    private bool _restoringModel;
     public int ModelIndex
     {
         get => _modelIndex;
@@ -250,12 +251,57 @@ public sealed class SkinManagerViewModel : ModalViewModelBase
             if (RaiseAndSetIfChanged(ref _modelIndex, value))
             {
                 OnPropertyChanged(nameof(IsSlim));
+                if (!_restoringModel)
+                    SaveSelectedModel();
+
                 UpdateActions();
             }
         }
     }
 
     public bool IsSlim => ModelIndex == 1;
+
+    private void SetPreviewModel(int index)
+    {
+        _restoringModel = true;
+        try
+        {
+            ModelIndex = index;
+        }
+        finally
+        {
+            _restoringModel = false;
+        }
+    }
+
+    /// <summary>
+    /// Persists explicit model changes for imported cards only. Updating the
+    /// preview from account data or selection must not write metadata.
+    /// </summary>
+    private void SaveSelectedModel()
+    {
+        if (_closed || SelectedSkin == null || !SelectedSkin.CanModify || (ModelIndex != 0 && ModelIndex != 1))
+            return;
+
+        int index = _localSkins.ToList().FindIndex(skin => skin.Path == SelectedSkin.Path);
+        if (index < 0)
+            return;
+
+        try
+        {
+            var updated = _store.SaveModel(_localSkins[index], IsSlim);
+            _localSkins[index] = updated;
+            _selectedSkin = updated;
+            OnPropertyChanged(nameof(SelectedSkin));
+            RefreshCatalog();
+            UpdateInstalledCards();
+            RestartWardrobeLoad();
+        }
+        catch (Exception ex) when (LocalSkinStore.IsFileError(ex))
+        {
+            Status = Resource("SkinFileOperationFailed");
+        }
+    }
 
     private string _searchText = string.Empty;
     public string SearchText
@@ -380,7 +426,7 @@ public sealed class SkinManagerViewModel : ModalViewModelBase
         Status = string.Empty;
         UpdateInstalledCards();
         SelectedSkin = null;
-        ModelIndex = 0;
+        SetPreviewModel(0);
         OnPropertyChanged(nameof(PreviewTexture));
 
         try
@@ -408,7 +454,7 @@ public sealed class SkinManagerViewModel : ModalViewModelBase
 
             if (SelectedSkin == null)
             {
-                ModelIndex = _accountSlim ? 1 : 0;
+                SetPreviewModel(_accountSlim ? 1 : 0);
                 OnPropertyChanged(nameof(PreviewTexture));
             }
 
@@ -631,7 +677,7 @@ public sealed class SkinManagerViewModel : ModalViewModelBase
     {
         SelectedCape = _capes.FirstOrDefault(cape => cape.IsActive);
         SelectedSkin = null;
-        ModelIndex = _accountSlim ? 1 : 0;
+        SetPreviewModel(_accountSlim ? 1 : 0);
 
         Status = string.Empty;
         UpdateActions();
@@ -647,7 +693,7 @@ public sealed class SkinManagerViewModel : ModalViewModelBase
         _catalogSkins.Clear();
         foreach (var skin in _localSkins)
         {
-            _catalogSkins.Add(new LocalSkin(skin.Path, skin.Texture, skin.BuiltInSlim));
+            _catalogSkins.Add(new LocalSkin(skin.Path, skin.Texture, skin.BuiltInSlim, skin.PreferredSlim));
         }
 
         NotifySkinSelection();
@@ -731,7 +777,7 @@ public sealed class SkinManagerViewModel : ModalViewModelBase
             RefreshCatalog();
             SelectedSkin = _localSkins.FirstOrDefault(skin => skin.Path == selectedPath);
             if (SelectedSkin != null)
-                ModelIndex = modelIndex;
+                SetPreviewModel(modelIndex);
 
             UpdateInstalledCards();
             if (updateStatus)
@@ -779,7 +825,7 @@ public sealed class SkinManagerViewModel : ModalViewModelBase
             if (selected)
             {
                 SelectedSkin = renamed;
-                ModelIndex = modelIndex;
+                SetPreviewModel(modelIndex);
             }
 
             RefreshCatalog();

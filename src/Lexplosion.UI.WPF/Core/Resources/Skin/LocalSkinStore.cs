@@ -40,7 +40,7 @@ public sealed class LocalSkinStore(string directory)
             LocalSkin? skin = null;
             try
             {
-                skin = new LocalSkin(path, SkinTexture.Load(path));
+                skin = new LocalSkin(path, SkinTexture.Load(path), preferredSlim: ReadModel(path));
             }
             catch (Exception ex) when (IsFileError(ex))
             {
@@ -63,7 +63,7 @@ public sealed class LocalSkinStore(string directory)
         string name = Path.GetFileNameWithoutExtension(source);
         string destination = Path.Combine(DirectoryPath, name + ".png");
         if (string.Equals(Path.GetFullPath(source), Path.GetFullPath(destination), StringComparison.OrdinalIgnoreCase))
-            return new LocalSkin(destination, texture);
+            return new LocalSkin(destination, texture, preferredSlim: ReadModel(destination));
 
         // Never overwrite an existing skin. Save the validated decoded texture,
         // rather than copying a file that may have changed after validation.
@@ -97,14 +97,68 @@ public sealed class LocalSkinStore(string directory)
         if (string.Equals(skin.Path, destination, StringComparison.OrdinalIgnoreCase))
             return skin;
 
+        string oldModel = ModelPath(skin.Path);
+        string newModel = ModelPath(destination);
+        if (File.Exists(newModel))
+            throw new IOException("Model metadata already exists at the destination.");
+
         File.Move(skin.Path, destination);
-        return new LocalSkin(destination, skin.Texture);
+        try
+        {
+            if (File.Exists(oldModel))
+                File.Move(oldModel, newModel);
+        }
+        catch
+        {
+            File.Move(destination, skin.Path);
+            throw;
+        }
+
+        return new LocalSkin(destination, skin.Texture, preferredSlim: skin.PreferredSlim);
     }
 
     public void Delete(LocalSkin skin)
     {
         EnsureLocal(skin);
         File.Delete(skin.Path);
+        File.Delete(ModelPath(skin.Path));
+    }
+
+    /// <summary>
+    /// Saves the wardrobe model independently of the PNG and account state.
+    /// </summary>
+    public LocalSkin SaveModel(LocalSkin skin, bool slim)
+    {
+        EnsureLocal(skin);
+        if (!File.Exists(skin.Path))
+            throw new FileNotFoundException("Skin no longer exists.", skin.Path);
+
+        File.WriteAllText(ModelPath(skin.Path), slim ? "slim" : "classic");
+        return new LocalSkin(skin.Path, skin.Texture, preferredSlim: slim);
+    }
+
+    private static string ModelPath(string path)
+    {
+        return path + ".model";
+    }
+
+    private static bool? ReadModel(string path)
+    {
+        try
+        {
+            string model = File.ReadAllText(ModelPath(path)).Trim();
+            if (model == "slim")
+                return true;
+
+            if (model == "classic")
+                return false;
+        }
+        catch (Exception ex) when (IsFileError(ex))
+        {
+            // Missing or unreadable metadata must not hide a valid PNG.
+        }
+
+        return null;
     }
 
     public void Export(LocalSkin skin, string destination)
@@ -131,11 +185,13 @@ public sealed class LocalSkinStore(string directory)
     }
 }
 
-public sealed class LocalSkin(string path, BitmapSource texture, bool? builtInSlim = null) : INotifyPropertyChanged
+public sealed class LocalSkin(string path, BitmapSource texture, bool? builtInSlim = null, bool? preferredSlim = null) : INotifyPropertyChanged
 {
     public string Path { get; } = path;
     public string Name { get; } = System.IO.Path.GetFileNameWithoutExtension(path);
     public bool? BuiltInSlim { get; } = builtInSlim;
+    public bool? PreferredSlim { get; } = preferredSlim;
+    public bool IsSlim => BuiltInSlim ?? PreferredSlim ?? false;
     public BitmapSource Texture { get; } = texture;
     public bool CanModify => !BuiltInSlim.HasValue;
 
@@ -173,7 +229,7 @@ public sealed class LocalSkin(string path, BitmapSource texture, bool? builtInSl
         if (!ThumbnailCaches.TryGetValue(Texture, out var cache))
             return false;
 
-        var reference = BuiltInSlim == true ? cache.Slim : cache.Classic;
+        var reference = IsSlim ? cache.Slim : cache.Classic;
         return reference != null && reference.TryGetTarget(out image) &&
             image.PixelWidth == width && image.PixelHeight == height;
     }
@@ -186,10 +242,10 @@ public sealed class LocalSkin(string path, BitmapSource texture, bool? builtInSl
         if (TryGetThumbnail(width, height, out var image))
             return image!;
 
-        image = SkinPreview.CreateThumbnail(Texture, BuiltInSlim == true, width, height);
+        image = SkinPreview.CreateThumbnail(Texture, IsSlim, width, height);
         var cache = ThumbnailCaches.GetValue(Texture, _ => new ThumbnailCache());
         var reference = new WeakReference<BitmapSource>(image);
-        if (BuiltInSlim == true)
+        if (IsSlim)
             cache.Slim = reference;
         else
             cache.Classic = reference;

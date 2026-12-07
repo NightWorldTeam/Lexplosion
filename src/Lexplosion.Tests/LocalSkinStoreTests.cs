@@ -422,6 +422,39 @@ public sealed class LocalSkinStoreTests
         Assert.That(SkinManagerViewModel.TexturesEqual(original, mutable), Is.False);
     }
 
+    [TestCase(false)]
+    [TestCase(true)]
+    public void ImportedModelSurvivesReloadAndRename(bool slim)
+    {
+        var store = new LocalSkinStore(Path.Combine(_directory, "skins"));
+        var skin = store.Import(WritePng("original.png", 64, 64));
+
+        skin = store.SaveModel(skin, slim);
+        var reloaded = store.LoadAll().Single();
+
+        Assert.That(reloaded.PreferredSlim, Is.EqualTo(slim));
+        Assert.That(reloaded.IsSlim, Is.EqualTo(slim));
+        Assert.That(reloaded.CanModify, Is.True);
+
+        var renamed = store.Rename(reloaded, "renamed");
+        Assert.That(store.LoadAll().Single().PreferredSlim, Is.EqualTo(slim));
+        Assert.That(File.Exists(skin.Path + ".model"), Is.False);
+
+        store.Delete(renamed);
+        Assert.That(File.Exists(renamed.Path + ".model"), Is.False);
+        Assert.That(store.LoadAll(), Is.Empty);
+    }
+
+    [Test]
+    public void InvalidModelMetadataDoesNotHideSkin()
+    {
+        var store = new LocalSkinStore(_directory);
+        string path = WritePng("valid.png", 64, 64);
+        File.WriteAllText(path + ".model", "unknown");
+
+        Assert.That(store.LoadAll().Single().PreferredSlim, Is.Null);
+    }
+
     private string WritePng(string name, int width, int height)
     {
         string path = Path.Combine(_directory, name);

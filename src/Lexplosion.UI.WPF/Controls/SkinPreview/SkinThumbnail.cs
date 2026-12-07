@@ -59,7 +59,7 @@ public sealed class SkinThumbnail : FrameworkElement
         // The temporary catalog shares immutable textures with the local list.
         // Preserve an already rendered image only when both model and texture match.
         if (args.OldValue is LocalSkin previous && args.NewValue is LocalSkin next &&
-            ReferenceEquals(previous.Texture, next.Texture) && (previous.BuiltInSlim == true) == (next.BuiltInSlim == true))
+            ReferenceEquals(previous.Texture, next.Texture) && previous.IsSlim == next.IsSlim)
         {
             thumbnail.UpdateResolution();
             return;
