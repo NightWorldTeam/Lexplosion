@@ -474,6 +474,42 @@ public sealed class LocalSkinStoreTests
         Assert.That(view.Cast<LocalSkin>().Select(skin => skin.Name), Is.EqualTo(new[] { "Steve", first, second }));
     }
 
+    [TestCase(0)]
+    [TestCase(7)]
+    [TestCase(11)]
+    [TestCase(12)]
+    [TestCase(19)]
+    [TestCase(23)]
+    public void RejectsInvalidPngHeader(int offset)
+    {
+        string path = WritePng("invalid.png", 64, 64);
+        var bytes = File.ReadAllBytes(path);
+        bytes[offset] ^= 1;
+        using var stream = new MemoryStream(bytes);
+
+        Assert.Throws<InvalidDataException>(() => SkinTexture.Load(stream));
+    }
+
+    [Test]
+    public void ReadsPngHeaderFromPartialReads()
+    {
+        string path = WritePng("partial.png", 64, 64);
+        using var stream = new PartialReadStream(File.ReadAllBytes(path));
+
+        var texture = SkinTexture.Load(stream);
+
+        Assert.That(texture.PixelWidth, Is.EqualTo(64));
+        Assert.That(texture.IsFrozen, Is.True);
+    }
+
+    private sealed class PartialReadStream(byte[] bytes) : MemoryStream(bytes)
+    {
+        public override int Read(byte[] buffer, int offset, int count)
+        {
+            return base.Read(buffer, offset, Math.Min(count, 8));
+        }
+    }
+
     private string WritePng(string name, int width, int height)
     {
         string path = Path.Combine(_directory, name);

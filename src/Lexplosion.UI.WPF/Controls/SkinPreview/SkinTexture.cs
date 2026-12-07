@@ -11,6 +11,13 @@ namespace Lexplosion.UI.WPF.Controls;
 /// </summary>
 public static class SkinTexture
 {
+    private const int HeaderSize = 24;
+    private const int MaxFileSize = 1024 * 1024;
+    private const int SkinSize = 64;
+    private const int IhdrSize = 13;
+    private const int IhdrType = 0x49484452;
+    private static readonly byte[] PngSignature = { 137, 80, 78, 71, 13, 10, 26, 10 };
+
     private static readonly Lazy<BitmapSource> ClassicDefault = new(() => CreateDefault(false));
     private static readonly Lazy<BitmapSource> SlimDefault = new(() => CreateDefault(true));
 
@@ -25,7 +32,7 @@ public static class SkinTexture
     private static BitmapSource CreateDefault(bool slim)
     {
         string name = slim ? "alex" : "steve";
-        var uri = new Uri("pack://application:,,,/Lexplosion;component/Assets/images/skins/" + name + ".png");
+        var uri = new Uri($"pack://application:,,,/Lexplosion;component/Assets/images/skins/{name}.png");
         var bitmap = new BitmapImage();
         bitmap.BeginInit();
         bitmap.UriSource = uri;
@@ -42,15 +49,11 @@ public static class SkinTexture
 
     public static BitmapSource Load(Stream stream)
     {
-        if (stream.Length < 24 || stream.Length > 1024 * 1024)
+        if (stream.Length < HeaderSize || stream.Length > MaxFileSize)
             throw new InvalidDataException("Invalid skin file size.");
 
-        var header = new byte[24];
-        if (stream.Read(header, 0, header.Length) != header.Length ||
-            header[0] != 137 || header[1] != 80 || header[2] != 78 || header[3] != 71 ||
-            header[4] != 13 || header[5] != 10 || header[6] != 26 || header[7] != 10 ||
-            ReadInt(header, 8) != 13 || ReadInt(header, 12) != 0x49484452 ||
-            ReadInt(header, 16) != 64 || ReadInt(header, 20) != 64)
+        var header = new byte[HeaderSize];
+        if (!TryReadHeader(stream, header) || !IsSkinHeader(header))
             throw new InvalidDataException("A 64 x 64 PNG skin is required.");
 
         stream.Position = 0;
@@ -74,6 +77,49 @@ public static class SkinTexture
         return texture;
     }
 
+    /// <summary>
+    /// Reads the complete header even when the stream returns partial reads.
+    /// </summary>
+    private static bool TryReadHeader(Stream stream, byte[] header)
+    {
+        int offset = 0;
+        while (offset < header.Length)
+        {
+            int count = stream.Read(header, offset, header.Length - offset);
+            if (count == 0)
+                return false;
+
+            offset += count;
+        }
+
+        return true;
+    }
+
+    /// <summary>
+    /// Validates the PNG signature, first chunk and dimensions before decoding.
+    /// </summary>
+    private static bool IsSkinHeader(byte[] header)
+    {
+        for (int i = 0; i < PngSignature.Length; i++)
+        {
+            if (header[i] != PngSignature[i])
+                return false;
+        }
+
+        int chunkSize = ReadInt(header, 8);
+        int chunkType = ReadInt(header, 12);
+        bool isImageHeader = chunkSize == IhdrSize && chunkType == IhdrType;
+        if (!isImageHeader)
+            return false;
+
+        int width = ReadInt(header, 16);
+        int height = ReadInt(header, 20);
+        return width == SkinSize && height == SkinSize;
+    }
+
+    /// <summary>
+    /// Reads a big-endian integer from the PNG header.
+    /// </summary>
     private static int ReadInt(byte[] bytes, int offset)
     {
         return (bytes[offset] << 24) | (bytes[offset + 1] << 16) | (bytes[offset + 2] << 8) | bytes[offset + 3];
