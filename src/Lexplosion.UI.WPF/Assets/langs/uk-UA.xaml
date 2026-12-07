@@ -958,10 +958,6 @@
     <s:String x:Key="SkinLocal">Локальні</s:String>
     <s:String x:Key="SkinCapes">Плащі</s:String>
     <s:String x:Key="SkinSearch">Пошук скінів</s:String>
-    <s:String x:Key="SkinSort">Сортування</s:String>
-    <s:String x:Key="SkinSortDefault">За замовчуванням</s:String>
-    <s:String x:Key="SkinSortAscending">Ім’я: А–Я</s:String>
-    <s:String x:Key="SkinSortDescending">Ім’я: Я–А</s:String>
     <s:String x:Key="SkinImport">Імпорт PNG</s:String>
     <s:String x:Key="SkinFolder">Відкрити папку скінів</s:String>
     <s:String x:Key="SkinRefresh">Оновити список</s:String>

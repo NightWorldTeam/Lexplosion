@@ -313,38 +313,17 @@ public sealed class SkinManagerViewModel : ModalViewModelBase
         }
     }
 
-    private int _sortIndex;
-    public int SortIndex
-    {
-        get => _sortIndex;
-        set
-        {
-            if (value < 0 || value > 2)
-                return;
-
-            if (RaiseAndSetIfChanged(ref _sortIndex, value))
-            {
-                ApplyWardrobeSort((ListCollectionView)LocalSkins, value);
-                ApplyWardrobeSort((ListCollectionView)SkinCatalog, value);
-                NotifySkinSelection();
-            }
-        }
-    }
-
     /// <summary>
-    /// Keeps built-in skins first and sorts only imported entries.
-    /// Index zero restores the collection's original order.
+    /// Keeps the built-in skins in their original order and imported skins
+    /// in alphabetical order, including after file mutations.
     /// </summary>
-    public static void ApplyWardrobeSort(ListCollectionView view, int index)
+    public static void ApplyWardrobeSort(ICollectionView view)
     {
         using (view.DeferRefresh())
         {
-            view.SortDescriptions.Clear();
-            if (index == 0)
-                return;
-
             view.SortDescriptions.Add(new SortDescription(nameof(LocalSkin.CanModify), ListSortDirection.Ascending));
-            view.SortDescriptions.Add(new SortDescription(nameof(LocalSkin.Name), index == 1 ? ListSortDirection.Ascending : ListSortDirection.Descending));
+            view.SortDescriptions.Add(new SortDescription(nameof(LocalSkin.BuiltInSlim), ListSortDirection.Ascending));
+            view.SortDescriptions.Add(new SortDescription(nameof(LocalSkin.Name), ListSortDirection.Ascending));
             view.SortDescriptions.Add(new SortDescription(nameof(LocalSkin.Path), ListSortDirection.Ascending));
         }
     }
@@ -398,6 +377,8 @@ public sealed class SkinManagerViewModel : ModalViewModelBase
         Accounts = Account.List.ToArray();
         LocalSkins = new ListCollectionView(_localSkins);
         SkinCatalog = new ListCollectionView(_catalogSkins);
+        ApplyWardrobeSort(LocalSkins);
+        ApplyWardrobeSort(SkinCatalog);
         LocalSkins.Filter = SkinCatalog.Filter = item => item is LocalSkin skin && skin.Name.IndexOf(SearchText ?? string.Empty, StringComparison.OrdinalIgnoreCase) >= 0;
         ImportCommand = new RelayCommand(_ => ChooseFiles());
         OpenFolderCommand = new RelayCommand(_ => OpenFolder());
@@ -944,7 +925,7 @@ public sealed class SkinManagerViewModel : ModalViewModelBase
         var dialog = new SaveFileDialog
         {
             Filter = "PNG (*.png)|*.png",
-            FileName = skin.Name + ".png",
+            FileName = $"{skin.Name}.png",
             DefaultExt = ".png",
             OverwritePrompt = true
         };

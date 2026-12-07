@@ -61,7 +61,7 @@ public sealed class LocalSkinStore(string directory)
         var texture = SkinTexture.Load(source);
         Directory.CreateDirectory(DirectoryPath);
         string name = Path.GetFileNameWithoutExtension(source);
-        string destination = Path.Combine(DirectoryPath, name + ".png");
+        string destination = Path.Combine(DirectoryPath, $"{name}.png");
         if (string.Equals(Path.GetFullPath(source), Path.GetFullPath(destination), StringComparison.OrdinalIgnoreCase))
             return new LocalSkin(destination, texture, preferredSlim: ReadModel(destination));
 
@@ -78,7 +78,7 @@ public sealed class LocalSkinStore(string directory)
                 return new LocalSkin(destination, texture);
             }
 
-            destination = Path.Combine(DirectoryPath, name + " (" + suffix + ").png");
+            destination = Path.Combine(DirectoryPath, $"{name} ({suffix}).png");
         }
     }
 
@@ -93,7 +93,7 @@ public sealed class LocalSkinStore(string directory)
             name.EndsWith(".", StringComparison.Ordinal) || name == "." || name == "..")
             throw new InvalidDataException("Invalid skin name.");
 
-        string destination = Path.Combine(DirectoryPath, name + ".png");
+        string destination = Path.Combine(DirectoryPath, $"{name}.png");
         if (string.Equals(skin.Path, destination, StringComparison.OrdinalIgnoreCase))
             return skin;
 
@@ -139,7 +139,7 @@ public sealed class LocalSkinStore(string directory)
 
     private static string ModelPath(string path)
     {
-        return path + ".model";
+        return $"{path}.model";
     }
 
     private static bool? ReadModel(string path)

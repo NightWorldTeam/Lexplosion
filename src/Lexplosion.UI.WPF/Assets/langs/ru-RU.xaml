@@ -1253,10 +1253,6 @@
     <s:String x:Key="SkinLocal">Локальные</s:String>
     <s:String x:Key="SkinCapes">Плащи</s:String>
     <s:String x:Key="SkinSearch">Поиск скинов</s:String>
-    <s:String x:Key="SkinSort">Сортировка</s:String>
-    <s:String x:Key="SkinSortDefault">По умолчанию</s:String>
-    <s:String x:Key="SkinSortAscending">Имя: А–Я</s:String>
-    <s:String x:Key="SkinSortDescending">Имя: Я–А</s:String>
     <s:String x:Key="SkinImport">Импорт PNG</s:String>
     <s:String x:Key="SkinFolder">Открыть папку скинов</s:String>
     <s:String x:Key="SkinRefresh">Обновить список</s:String>
