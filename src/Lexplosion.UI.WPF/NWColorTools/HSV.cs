@@ -36,7 +36,7 @@ namespace Lexplosion.UI.WPF.NWColorTools
 
         public static HSV[] ParseArraysToHSV(int[] hues, double[] saturations, double[] values)
         {
-            if (hues.Length != saturations.Length && hues.Length != values.Length)
+            if (hues.Length != saturations.Length || hues.Length != values.Length)
                 return new HSV[0];
 
             HSV[] hsvValues = new HSV[hues.Length];
@@ -50,46 +50,48 @@ namespace Lexplosion.UI.WPF.NWColorTools
 
         public (byte, byte, byte) ToRGBTuple()
         {
+            // Hue remains publicly mutable; normalize at conversion as well as construction.
+            double hue = (Hue % 360 + 360) % 360;
             double chroma = Value * Saturation;
             // intermediate value X for the second largest component of this color
-            double x = chroma * (1 - Math.Abs(((double)Hue / 60) % 2 - 1));
+            double x = chroma * (1 - Math.Abs(((double)hue / 60) % 2 - 1));
             double matchValue = Value - chroma;
 
             double tempR = 0;
             double tempG = 0;
             double tempB = 0;
 
-            if (Hue < 60 && Hue >= 0)
+            if (hue < 60 && hue >= 0)
             {
                 tempR = chroma;
                 tempG = x;
                 tempB = 0;
             }
-            else if (Hue < 120 && Hue >= 60)
+            else if (hue < 120 && hue >= 60)
             {
                 tempR = x;
                 tempG = chroma;
                 tempB = 0;
             }
-            else if (Hue < 180 && Hue >= 120)
+            else if (hue < 180 && hue >= 120)
             {
                 tempR = 0;
                 tempG = chroma;
                 tempB = x;
             }
-            else if (Hue < 240 && Hue >= 180)
+            else if (hue < 240 && hue >= 180)
             {
                 tempR = 0;
                 tempG = x;
                 tempB = chroma;
             }
-            else if (Hue < 300 && Hue >= 240)
+            else if (hue < 300 && hue >= 240)
             {
                 tempR = x;
                 tempG = 0;
                 tempB = chroma;
             }
-            else if (Hue < 360 && Hue >= 300)
+            else if (hue < 360 && hue >= 300)
             {
                 tempR = chroma;
                 tempG = 0;
