@@ -1,5 +1,7 @@
 ﻿using System;
 using System.Windows.Media;
+using System.Linq;
+using Lexplosion.UI.WPF.Tools;
 
 namespace Lexplosion.UI.WPF.NWColorTools
 {
@@ -7,21 +9,28 @@ namespace Lexplosion.UI.WPF.NWColorTools
     {
         public static Color[] GenerateGradient(Color startColor, Color endColor, int length)
         {
-            var gradient = new Color[length];
-            for (int i = 0; i < length; i++)
-            {
-                var r = (byte)(startColor.R + (endColor.R - startColor.R) * (double)i / (length - 1));
-                var g = (byte)(startColor.G + (endColor.G - startColor.G) * (double)i / (length - 1));
-                var b = (byte)(startColor.B + (endColor.B - startColor.B) * (double)i / (length - 1));
-                gradient[i] = Color.FromRgb(r, g, b);
-            }
-            return gradient;
+            return ColorTools.GetIntervalColor(startColor, endColor, length).ToArray();
         }
 
         public static Color[] GenerateGradient(Color startColor, Color endColor, int length, bool correctToEnd = true)
         {
+            if (length < 0)
+                throw new ArgumentOutOfRangeException(nameof(length));
+
+            if (length == 0)
+                return Array.Empty<Color>();
+
+            if (length == 1)
+                return new[] { startColor };
+
             var startHSV = new HSV(new ColorModel(startColor.R, startColor.G, startColor.B));
             var endHSV = new HSV(new ColorModel(endColor.R, endColor.G, endColor.B));
+
+            // Achromatic colors have no meaningful hue; borrow the chromatic endpoint.
+            if (startHSV.Saturation == 0)
+                startHSV.Hue = endHSV.Hue;
+            if (endHSV.Saturation == 0)
+                endHSV.Hue = startHSV.Hue;
 
             if (startHSV.Hue - endHSV.Hue > 180)
             {
@@ -32,7 +41,7 @@ namespace Lexplosion.UI.WPF.NWColorTools
                 startHSV.Hue += 360;
             }
 
-            var hues = LinearInterpolate((int)startHSV.Hue, (int)endHSV.Hue, length);
+            var hues = LinearInterpolate(startHSV.Hue, endHSV.Hue, length);
             var saturations = LinearInterpolate(startHSV.Saturation, endHSV.Saturation, length);
             var values = LinearInterpolate(startHSV.Value, endHSV.Value, length);
 
@@ -49,44 +58,36 @@ namespace Lexplosion.UI.WPF.NWColorTools
 
             for (var i = 0; i < length; i++)
             {
-                colors[i] = Color.FromRgb(reds[i], greens[i], blues[i]);
+                colors[i] = Color.FromArgb((byte)Math.Round(startColor.A + (endColor.A - startColor.A) * (double)i / (length - 1)), reds[i], greens[i], blues[i]);
             }
+
+            colors[0] = startColor;
+            if (correctToEnd)
+                colors[length - 1] = endColor;
 
             return colors;
         }
 
         public static double[] LinearInterpolate(double start, double end, int length)
         {
-            var stepCount = length - 1;
-            double slope = (double)(end - start) / stepCount;
-            double tmpStart = start;
-            var gradientValues = new double[length];
+            if (length < 0)
+                throw new ArgumentOutOfRangeException(nameof(length));
 
-            for (var i = 0; i < stepCount; i++)
+            var values = new double[length];
+            for (int i = 0; i < length; i++)
             {
-                gradientValues[i] = tmpStart;
-                tmpStart += slope;
+                values[i] = length <= 1 ? start : start + (end - start) * i / (length - 1);
             }
 
-            gradientValues[stepCount] = tmpStart;
-            return gradientValues;
+            if (length > 1)
+                values[length - 1] = end;
+
+            return values;
         }
 
         public static int[] LinearInterpolate(int start, int end, int length)
         {
-            var stepCount = length - 1;
-            double slope = (double)(end - start) / stepCount;
-            double tmpStart = start;
-            var gradientValues = new int[length];
-
-            for (var i = 0; i < stepCount; i++)
-            {
-                gradientValues[i] = Convert.ToInt32(Math.Round(tmpStart));
-                tmpStart += slope;
-            }
-
-            gradientValues[stepCount] = Convert.ToInt32(Math.Round(tmpStart));
-            return gradientValues;
+            return LinearInterpolate((double)start, end, length).Select(value => Convert.ToInt32(Math.Round(value))).ToArray();
         }
     }
 }

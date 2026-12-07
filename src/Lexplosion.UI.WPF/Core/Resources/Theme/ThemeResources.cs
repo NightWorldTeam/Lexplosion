@@ -1,3 +1,4 @@
+using Lexplosion.UI.WPF.Tools;
 using System;
 using System.Windows;
 using System.Windows.Media;
@@ -66,7 +67,7 @@ public static class ThemeResources
         // Use the text contrast to choose the direction of interaction feedback.
         // Interpolation toward white or black also works for pure black and white,
         // unlike multiplying the original RGB channels by a percentage.
-        var foreground = GetContrastingForeground(Composite(color, surface));
+        var foreground = ColorTools.ForegroundByColor(Composite(color, surface));
         var target = foreground == Colors.White ? Colors.White : Colors.Black;
         target = GetInteractionTarget(color, surface, foreground, target);
         var hoverColor = Mix(color, target, 0.10);
@@ -109,16 +110,6 @@ public static class ThemeResources
     }
 
     /// <summary>
-    /// Selects black or white using relative luminance in linear sRGB.
-    /// The contrast crossover is where both colors have the same ratio.
-    /// </summary>
-    private static Color GetContrastingForeground(Color color)
-    {
-        double luminance = 0.2126 * Linearize(color.R) + 0.7152 * Linearize(color.G) + 0.0722 * Linearize(color.B);
-        return (luminance + 0.05) / 0.05 >= 1.05 / (luminance + 0.05) ? Colors.Black : Colors.White;
-    }
-
-    /// <summary>
     /// Preserves readable text during interaction. If the usual direction
     /// would reduce contrast below 4.5:1, use the opposite direction instead.
     /// </summary>
@@ -126,18 +117,12 @@ public static class ThemeResources
     {
         var candidate = Mix(color, target, 0.20);
         var effective = Composite(candidate, surface);
-        double luminance = 0.2126 * Linearize(effective.R) + 0.7152 * Linearize(effective.G) + 0.0722 * Linearize(effective.B);
+        double luminance = ColorTools.CalculateRelativeLuminance(effective);
         double contrast = foreground == Colors.White ? 1.05 / (luminance + 0.05) : (luminance + 0.05) / 0.05;
         if (contrast >= 4.5)
             return target;
 
         return foreground == Colors.White ? Colors.Black : Colors.White;
-    }
-
-    private static double Linearize(byte channel)
-    {
-        double value = channel / 255d;
-        return value <= 0.04045 ? value / 12.92 : Math.Pow((value + 0.055) / 1.055, 2.4);
     }
 
     private static void SetColorAndBrush(ResourceDictionary dictionary, string name, Color color)

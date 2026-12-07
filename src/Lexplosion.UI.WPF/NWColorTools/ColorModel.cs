@@ -8,12 +8,12 @@ namespace Lexplosion.UI.WPF.NWColorTools
         public byte G { get; set; }
         public byte B { get; set; }
 
-        public double Luminance { get; }
-        public double Hue { get; }
-        public double Saturation { get; }
+        public double Luminance => 0.299 * R + 0.587 * G + 0.114 * B;
+        public double Hue => CalculateHue();
+        public double Saturation => Max == 0 ? 0 : (double)(Max - Min) / Max;
 
-        public int Max { get; }
-        public int Min { get; }
+        public int Max => Math.Max(Math.Max(R, G), B);
+        public int Min => Math.Min(Math.Min(R, G), B);
 
 
         #region Constructors
@@ -29,14 +29,6 @@ namespace Lexplosion.UI.WPF.NWColorTools
             R = r;
             G = g;
             B = b;
-
-            //Luminance = 0.2126 * R + 0.7152 * G + 0.0722 * B;
-            Luminance = 0.299 * R + 0.587 * G + 0.114 * B;
-            Max = Math.Max(Math.Max(r, g), b);
-            Min = Math.Min(Math.Min(r, g), b);
-
-            Hue = CalculateHue();
-            Saturation = Max == 0 ? 0 : (double)(Max - Min) / Max;
         }
 
 

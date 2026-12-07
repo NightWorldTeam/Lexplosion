@@ -28,146 +28,163 @@ namespace Lexplosion.UI.WPF.Tools
             return (Color)ColorConverter.ConvertFromString(hexValue);
         }
 
+        /// <summary>
+        /// Formats RGB as six hexadecimal digits; alpha is intentionally omitted.
+        /// </summary>
         public static string GetHexByColor(Color color)
         {
-            var stringHexR = color.R.ToString("X");
-            var stringHexG = color.G.ToString("X");
-            var stringHexB = color.B.ToString("X");
-
-            stringHexR = stringHexR == "0" ? "00" : stringHexR;
-            stringHexG = stringHexG == "0" ? "00" : stringHexG;
-            stringHexB = stringHexB == "0" ? "00" : stringHexB;
-
-            return "#" + stringHexR + stringHexG + stringHexB;
+            return $"#{color.R:X2}{color.G:X2}{color.B:X2}";
         }
 
+        /// <summary>
+        /// Darkens by a percentage. Negative percentages lighten instead.
+        /// </summary>
         public static Color GetDarkerColor(Color color, float percentages)
         {
             return GetLighterColor(color, -percentages);
         }
 
+        /// <summary>
+        /// Moves RGB toward black or white using a signed factor in [-1, 1].
+        /// Out-of-range factors saturate rather than wrapping byte channels.
+        /// </summary>
         public static Color ChangeColorBrightness(Color color, float correctionFactor)
         {
-            float red = (float)color.R;
-            float green = (float)color.G;
-            float blue = (float)color.B;
+            if (float.IsNaN(correctionFactor))
+                throw new ArgumentOutOfRangeException(nameof(correctionFactor));
 
-            if (correctionFactor < 0)
-            {
-                correctionFactor = 1 + correctionFactor;
-                red *= correctionFactor;
-                green *= correctionFactor;
-                blue *= correctionFactor;
-            }
-            else
-            {
-                red = (255 - red) * correctionFactor + red;
-                green = (255 - green) * correctionFactor + green;
-                blue = (255 - blue) * correctionFactor + blue;
-            }
-
-            Runtime.DebugWrite(red + " " + green + " " + blue);
-            return Color.FromArgb(color.A, (byte)red, (byte)green, (byte)blue);
+            double factor = Math.Max(-1, Math.Min(1, correctionFactor));
+            var target = factor < 0 ? Colors.Black : Colors.White;
+            var result = Interpolate(color, target, Math.Abs(factor));
+            result.A = color.A;
+            return result;
         }
 
+        /// <summary>
+        /// Changes brightness by a signed percentage while preserving alpha.
+        /// Positive values approach white, negative values approach black.
+        /// </summary>
         public static Color GetLighterColor(Color color, float percentages)
         {
-            var newR = Math.Min(255, Math.Floor(color.R + (color.R * percentages / 100)));
-            var newG = Math.Min(255, Math.Floor(color.G + (color.G * percentages / 100)));
-            var newB = Math.Min(255, Math.Floor(color.B + (color.B * percentages / 100)));
-
-            color.R = (byte)newR;
-            color.G = (byte)newG;
-            color.B = (byte)newB;
-
-            return color;
+            return ChangeColorBrightness(color, percentages / 100);
         }
 
+        /// <summary>
+        /// Returns the legacy weighted RGB brightness on a 0–255 scale.
+        /// Use relative luminance for contrast calculations.
+        /// </summary>
         public static float CalculateLuminance(Color color)
         {
             return (float)(0.2126 * color.R + 0.7152 * color.G + 0.0722 * color.B);
         }
 
-        public static Color ForegroundByColor(Color color)
+        /// <summary>
+        /// Returns relative luminance in linear sRGB for an opaque background.
+        /// Composite translucent colors against their surface first.
+        /// </summary>
+        public static double CalculateRelativeLuminance(Color color)
         {
-            var luminance = CalculateLuminance(color);
-            return luminance < 140 ? Colors.White : Colors.Black;
+            return 0.2126 * Linearize(color.R) + 0.7152 * Linearize(color.G) + 0.0722 * Linearize(color.B);
         }
 
+        private static double Linearize(byte channel)
+        {
+            double value = channel / 255d;
+            return value <= 0.04045 ? value / 12.92 : Math.Pow((value + 0.055) / 1.055, 2.4);
+        }
+
+        /// <summary>
+        /// Selects the black or white foreground with greater contrast.
+        /// </summary>
+        public static Color ForegroundByColor(Color color)
+        {
+            double luminance = CalculateRelativeLuminance(color);
+            return (luminance + 0.05) / 0.05 >= 1.05 / (luminance + 0.05) ? Colors.Black : Colors.White;
+        }
+
+        /// <summary>
+        /// Accepts WPF hexadecimal colors with or without a leading hash,
+        /// and named WPF colors. Invalid input returns null.
+        /// </summary>
         public static Color? ConvertColor(string strColor)
         {
-            try
-            {
-                if (IsHex(strColor))
-                {
-                    return (Color)ColorConverter.ConvertFromString(strColor);
-                }
+            if (string.IsNullOrWhiteSpace(strColor))
+                return null;
 
-                foreach (var i in _colors)
-                {
-                    if (i == strColor)
-                        return (Color)ColorConverter.ConvertFromString(strColor);
-                }
+            string value = strColor.Trim();
+            if (IsHex(value))
+                return GetColorByHex(value.StartsWith("#") ? value : "#" + value);
+
+            foreach (string name in _colors)
+            {
+                if (string.Equals(name, value, StringComparison.OrdinalIgnoreCase))
+                    return (Color)ColorConverter.ConvertFromString(name);
             }
-            catch { }
 
             return null;
         }
 
+        /// <summary>
+        /// Recognizes RGB, ARGB, RRGGBB and AARRGGBB hexadecimal notation.
+        /// </summary>
         public static bool IsHex(string strHex)
         {
-            bool isHex;
-            if (strHex.Length < 3)
+            if (string.IsNullOrEmpty(strHex))
                 return false;
 
-            foreach (var c in strHex)
-            {
-                isHex = ((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F'));
+            int start = strHex[0] == '#' ? 1 : 0;
+            int length = strHex.Length - start;
+            if (length != 3 && length != 4 && length != 6 && length != 8)
+                return false;
 
-                if (!isHex) return false;
+            for (int i = start; i < strHex.Length; i++)
+            {
+                char c = strHex[i];
+                if (!((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F')))
+                    return false;
             }
 
             return true;
         }
 
+        /// <summary>
+        /// Interpolates all four encoded sRGB channels, including alpha.
+        /// The amount is clamped to [0, 1].
+        /// </summary>
+        public static Color Interpolate(Color from, Color to, double amount)
+        {
+            if (double.IsNaN(amount))
+                throw new ArgumentOutOfRangeException(nameof(amount));
+
+            amount = Math.Max(0, Math.Min(1, amount));
+            return Color.FromArgb(
+                InterpolateChannel(from.A, to.A, amount),
+                InterpolateChannel(from.R, to.R, amount),
+                InterpolateChannel(from.G, to.G, amount),
+                InterpolateChannel(from.B, to.B, amount));
+        }
+
+        private static byte InterpolateChannel(byte from, byte to, double amount)
+        {
+            return (byte)Math.Round(from + (to - from) * amount);
+        }
+
+        /// <summary>
+        /// Returns exactly intervalCount samples, including both endpoints
+        /// when at least two samples are requested. A single sample is the start.
+        /// </summary>
         public static IEnumerable<Color> GetIntervalColor(Color color1, Color color2, int intervalCount = 50)
         {
-            var rMin = color1.R;
-            var rMax = color2.R;
+            if (intervalCount < 0)
+                throw new ArgumentOutOfRangeException(nameof(intervalCount));
 
-            var gMin = color1.G;
-            var gMax = color2.G;
-
-            var bMin = color1.B;
-            var bMax = color2.B;
-
-            var colorList = new List<Color>();
+            var colors = new Color[intervalCount];
             for (int i = 0; i < intervalCount; i++)
             {
-                var rAverage = rMin + (int)((rMax - rMin) * i / intervalCount);
-                var gAverage = gMin + (int)((gMax - gMin) * i / intervalCount);
-                var bAverage = bMin + (int)((bMax - bMin) * i / intervalCount);
-                colorList.Add(Color.FromRgb((byte)rAverage, (byte)gAverage, (byte)bAverage));
+                colors[i] = Interpolate(color1, color2, intervalCount <= 1 ? 0 : (double)i / (intervalCount - 1));
             }
 
-            return colorList;
-
-            //var intervalR = (byte)((color2.R - color1.R) / intervalCount);
-            //var intervalG = (byte)((color2.G - color1.G) / intervalCount);
-            //var intervalB = (byte)((color2.B - color1.B) / intervalCount);
-
-            //var currentR = color1.R;
-            //var currentG = color1.G;
-            //var currentB = color1.G;
-
-            //for (var i = 0; i <= intervalCount; i++) 
-            //{
-            //    yield return Color.FromRgb(currentR, currentG, currentB);
-
-            //    currentR += intervalR;
-            //    currentG += intervalG;
-            //    currentB += intervalB;
-            //}
+            return colors;
         }
 
         public static Color GetColor(uint hex)
