@@ -59,7 +59,8 @@ public sealed class LocalSkinStoreTests
         var body = scene.Children.OfType<Model3DGroup>().Single();
 
         Assert.That(viewport.Camera, Is.TypeOf<OrthographicCamera>());
-        Assert.That(body.Children.Count, Is.EqualTo(6));
+        Assert.That(body.Children.Count, Is.EqualTo(7));
+        Assert.That(((Model3DGroup)body.Children[6]).Children, Is.Empty);
         foreach (GeometryModel3D model in body.Children.OfType<Model3DGroup>().SelectMany(part => part.Children).OfType<GeometryModel3D>())
         {
             Assert.That(((DiffuseMaterial)model.Material).Brush, Is.TypeOf<SolidColorBrush>());
@@ -161,7 +162,11 @@ public sealed class LocalSkinStoreTests
         var scene = (Model3DGroup)((ModelVisual3D)viewport.Children[0]).Content;
         var body = scene.Children.OfType<Model3DGroup>().Single();
 
-        var depths = body.Children.OfType<Model3DGroup>().Skip(1)
+        var parts = body.Children.OfType<Model3DGroup>().ToArray();
+        Assert.That(parts.Length, Is.EqualTo(7));
+        Assert.That(parts[6].Children, Is.Empty);
+
+        var depths = parts.Skip(1).Take(5)
             .Select(part => part.Children.OfType<GeometryModel3D>()
                 .SelectMany(model => ((MeshGeometry3D)model.Geometry).Positions)
                 .Max(point => point.Z)).ToArray();

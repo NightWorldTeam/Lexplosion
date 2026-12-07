@@ -45,6 +45,7 @@ public sealed class SkinPreview : Grid
     private AxisAngleRotation3D? _headPitch;
     private AxisAngleRotation3D? _headYaw;
     private bool _rendering;
+    private bool _initializing;
     private int _motion;
     private bool _showOuterLayer = true;
     private Point _lastPoint;
@@ -62,7 +63,15 @@ public sealed class SkinPreview : Grid
         set => SetValue(IsSlimProperty, value);
     }
 
-    public SkinPreview()
+    public SkinPreview() : this(null, false)
+    {
+    }
+
+    /// <summary>
+    /// Initializes thumbnail inputs before building the scene, avoiding
+    /// intermediate default and classic geometry.
+    /// </summary>
+    private SkinPreview(BitmapSource? texture, bool slim)
     {
         Background = Brushes.Transparent;
         ClipToBounds = true;
@@ -86,6 +95,10 @@ public sealed class SkinPreview : Grid
         RenderOptions.SetBitmapScalingMode(viewport, BitmapScalingMode.NearestNeighbor);
         Children.Add(viewport);
         SizeChanged += (sender, args) => UpdateCamera();
+        _initializing = true;
+        Texture = texture;
+        IsSlim = slim;
+        _initializing = false;
         Rebuild();
         Loaded += (sender, args) => ApplyMotion();
         Unloaded += (sender, args) =>
@@ -111,7 +124,7 @@ public sealed class SkinPreview : Grid
         if (width <= 0 || height <= 0 || width > 2048 || height > 2048)
             throw new ArgumentOutOfRangeException(nameof(width), "Invalid thumbnail dimensions.");
 
-        var preview = new SkinPreview { Texture = texture, IsSlim = slim };
+        var preview = new SkinPreview(texture, slim);
         var size = new Size(width, height);
         preview.Measure(size);
         preview.Arrange(new Rect(size));
@@ -178,7 +191,9 @@ public sealed class SkinPreview : Grid
 
     private static void OnSkinChanged(DependencyObject sender, DependencyPropertyChangedEventArgs args)
     {
-        ((SkinPreview)sender).Rebuild();
+        var preview = (SkinPreview)sender;
+        if (!preview._initializing)
+            preview.Rebuild();
     }
 
     private void Rebuild()
