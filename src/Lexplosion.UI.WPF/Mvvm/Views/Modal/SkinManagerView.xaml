@@ -381,14 +381,21 @@
                                         <ColumnDefinition Width="Auto" />
                                         <ColumnDefinition Width="Auto" />
                                         <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="Auto" />
                                     </Grid.ColumnDefinitions>
                                     <controls:SearchBox Height="32" Style="{StaticResource sm-searchbox-default}"
                                         Placeholder="{DynamicResource SkinSearch}" Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}" />
-                                    <Button Grid.Column="1" Margin="8,0,0,0" Command="{Binding ImportCommand}" Content="FileUpload"
+                                    <ComboBox Grid.Column="1" Margin="8,0,0,0" Height="32" MinWidth="100" MaxWidth="145"
+                                        SelectedIndex="{Binding SortIndex, Mode=TwoWay}" ToolTip="{DynamicResource SkinSort}" AutomationProperties.Name="{DynamicResource SkinSort}">
+                                        <ComboBoxItem Content="{DynamicResource SkinSortDefault}" />
+                                        <ComboBoxItem Content="{DynamicResource SkinSortAscending}" />
+                                        <ComboBoxItem Content="{DynamicResource SkinSortDescending}" />
+                                    </ComboBox>
+                                    <Button Grid.Column="2" Margin="8,0,0,0" Command="{Binding ImportCommand}" Content="FileUpload"
                                         Style="{StaticResource x32IconButtonActivityColor}" ToolTip="{DynamicResource SkinImport}" AutomationProperties.Name="{DynamicResource SkinImport}" />
-                                    <Button Grid.Column="2" Margin="8,0,0,0" Command="{Binding OpenFolderCommand}" Content="Folder"
+                                    <Button Grid.Column="3" Margin="8,0,0,0" Command="{Binding OpenFolderCommand}" Content="Folder"
                                         Style="{StaticResource x32IconButtonActivityColor}" ToolTip="{DynamicResource SkinFolder}" AutomationProperties.Name="{DynamicResource SkinFolder}" />
-                                    <Button Grid.Column="3" Margin="8,0,0,0" Command="{Binding RefreshCommand}" Content="Reload"
+                                    <Button Grid.Column="4" Margin="8,0,0,0" Command="{Binding RefreshCommand}" Content="Reload"
                                         Style="{StaticResource x32IconButtonActivityColor}" ToolTip="{DynamicResource SkinRefresh}" AutomationProperties.Name="{DynamicResource SkinRefresh}" />
                                 </Grid>
 
@@ -431,6 +438,12 @@
                                     </Grid.ColumnDefinitions>
                                     <controls:SearchBox Height="32" Style="{StaticResource sm-searchbox-default}"
                                         Placeholder="{DynamicResource SkinSearch}" Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}" />
+                                    <ComboBox Grid.Column="1" Margin="8,0,0,0" Height="32" MinWidth="100" MaxWidth="145"
+                                        SelectedIndex="{Binding SortIndex, Mode=TwoWay}" ToolTip="{DynamicResource SkinSort}" AutomationProperties.Name="{DynamicResource SkinSort}">
+                                        <ComboBoxItem Content="{DynamicResource SkinSortDefault}" />
+                                        <ComboBoxItem Content="{DynamicResource SkinSortAscending}" />
+                                        <ComboBoxItem Content="{DynamicResource SkinSortDescending}" />
+                                    </ComboBox>
                                 </Grid>
 
                                 <Grid Grid.Row="1">

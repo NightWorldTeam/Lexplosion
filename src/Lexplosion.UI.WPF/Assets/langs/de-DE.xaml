@@ -957,6 +957,10 @@
     <s:String x:Key="SkinLocal">Lokale Skins</s:String>
     <s:String x:Key="SkinCapes">Umhänge</s:String>
     <s:String x:Key="SkinSearch">Skins suchen</s:String>
+    <s:String x:Key="SkinSort">Sortierung</s:String>
+    <s:String x:Key="SkinSortDefault">Standard</s:String>
+    <s:String x:Key="SkinSortAscending">Name: A–Z</s:String>
+    <s:String x:Key="SkinSortDescending">Name: Z–A</s:String>
     <s:String x:Key="SkinImport">PNG importieren</s:String>
     <s:String x:Key="SkinFolder">Skin-Ordner öffnen</s:String>
     <s:String x:Key="SkinRefresh">Skins aktualisieren</s:String>

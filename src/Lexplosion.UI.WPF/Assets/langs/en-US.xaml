@@ -1253,6 +1253,10 @@
     <s:String x:Key="SkinLocal">Local skins</s:String>
     <s:String x:Key="SkinCapes">Capes</s:String>
     <s:String x:Key="SkinSearch">Search skins</s:String>
+    <s:String x:Key="SkinSort">Sort</s:String>
+    <s:String x:Key="SkinSortDefault">Default</s:String>
+    <s:String x:Key="SkinSortAscending">Name: A–Z</s:String>
+    <s:String x:Key="SkinSortDescending">Name: Z–A</s:String>
     <s:String x:Key="SkinImport">Import PNG</s:String>
     <s:String x:Key="SkinFolder">Open skins folder</s:String>
     <s:String x:Key="SkinRefresh">Refresh skins</s:String>

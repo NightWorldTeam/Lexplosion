@@ -455,6 +455,25 @@ public sealed class LocalSkinStoreTests
         Assert.That(store.LoadAll().Single().PreferredSlim, Is.Null);
     }
 
+    [TestCase(0, "Zebra", "Alpha")]
+    [TestCase(1, "Alpha", "Zebra")]
+    [TestCase(2, "Zebra", "Alpha")]
+    public void WardrobeSortKeepsBuiltInSkinsAheadOfImports(int index, string first, string second)
+    {
+        var texture = SkinTexture.GetDefault(false);
+        var skins = new System.Collections.ObjectModel.ObservableCollection<LocalSkin>
+        {
+            new LocalSkin("Steve", texture, false),
+            new LocalSkin("Zebra.png", texture),
+            new LocalSkin("Alpha.png", texture)
+        };
+        var view = new System.Windows.Data.ListCollectionView(skins);
+
+        SkinManagerViewModel.ApplyWardrobeSort(view, index);
+
+        Assert.That(view.Cast<LocalSkin>().Select(skin => skin.Name), Is.EqualTo(new[] { "Steve", first, second }));
+    }
+
     private string WritePng(string name, int width, int height)
     {
         string path = Path.Combine(_directory, name);

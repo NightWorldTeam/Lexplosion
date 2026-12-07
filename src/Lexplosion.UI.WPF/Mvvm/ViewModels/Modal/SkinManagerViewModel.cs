@@ -313,6 +313,42 @@ public sealed class SkinManagerViewModel : ModalViewModelBase
         }
     }
 
+    private int _sortIndex;
+    public int SortIndex
+    {
+        get => _sortIndex;
+        set
+        {
+            if (value < 0 || value > 2)
+                return;
+
+            if (RaiseAndSetIfChanged(ref _sortIndex, value))
+            {
+                ApplyWardrobeSort((ListCollectionView)LocalSkins, value);
+                ApplyWardrobeSort((ListCollectionView)SkinCatalog, value);
+                NotifySkinSelection();
+            }
+        }
+    }
+
+    /// <summary>
+    /// Keeps built-in skins first and sorts only imported entries.
+    /// Index zero restores the collection's original order.
+    /// </summary>
+    public static void ApplyWardrobeSort(ListCollectionView view, int index)
+    {
+        using (view.DeferRefresh())
+        {
+            view.SortDescriptions.Clear();
+            if (index == 0)
+                return;
+
+            view.SortDescriptions.Add(new SortDescription(nameof(LocalSkin.CanModify), ListSortDirection.Ascending));
+            view.SortDescriptions.Add(new SortDescription(nameof(LocalSkin.Name), index == 1 ? ListSortDirection.Ascending : ListSortDirection.Descending));
+            view.SortDescriptions.Add(new SortDescription(nameof(LocalSkin.Path), ListSortDirection.Ascending));
+        }
+    }
+
     private string _searchText = string.Empty;
     public string SearchText
     {

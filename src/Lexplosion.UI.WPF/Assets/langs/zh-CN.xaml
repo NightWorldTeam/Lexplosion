@@ -607,6 +607,10 @@
     <s:String x:Key="SkinLocal">本地皮肤</s:String>
     <s:String x:Key="SkinCapes">披风</s:String>
     <s:String x:Key="SkinSearch">搜索皮肤</s:String>
+    <s:String x:Key="SkinSort">排序</s:String>
+    <s:String x:Key="SkinSortDefault">默认</s:String>
+    <s:String x:Key="SkinSortAscending">名称：升序</s:String>
+    <s:String x:Key="SkinSortDescending">名称：降序</s:String>
     <s:String x:Key="SkinImport">导入 PNG</s:String>
     <s:String x:Key="SkinFolder">打开皮肤文件夹</s:String>
     <s:String x:Key="SkinRefresh">刷新皮肤</s:String>
