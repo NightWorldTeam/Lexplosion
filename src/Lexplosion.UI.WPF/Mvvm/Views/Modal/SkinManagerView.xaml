@@ -447,6 +447,9 @@
                         </StackPanel>
                     </Grid>
 
+                    <Border x:Name="TabRevealOverlay" Grid.Row="1" Grid.RowSpan="2"
+                        Background="{DynamicResource PrimarySolidColorBrush}" IsHitTestVisible="False" Opacity="0" />
+
                     <Border x:Name="ChangesAlertBorder" Grid.Row="2" Height="44" Margin="0,0,0,8" Padding="10,5"
                         VerticalAlignment="Bottom" Background="{DynamicResource SecondarySolidColorBrush}"
                         BorderBrush="{DynamicResource SeparateSolidColorBrush}" BorderThickness="1" CornerRadius="6"

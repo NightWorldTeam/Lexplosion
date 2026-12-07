@@ -137,19 +137,45 @@ public sealed class LocalSkin(string path, BitmapSource texture, bool? builtInSl
         }
     }
 
-    private WeakReference<BitmapSource>? _thumbnail;
+    private sealed class ThumbnailCache
+    {
+        public WeakReference<BitmapSource>? Classic;
+        public WeakReference<BitmapSource>? Slim;
+    }
+
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<BitmapSource, ThumbnailCache> ThumbnailCaches = new();
+
+    /// <summary>
+    /// Returns an existing thumbnail without rendering. Catalog entries sharing
+    /// the same immutable texture can reuse the local wardrobe's bitmap.
+    /// </summary>
+    public bool TryGetThumbnail(int width, int height, out BitmapSource? image)
+    {
+        image = null;
+        if (!ThumbnailCaches.TryGetValue(Texture, out var cache))
+            return false;
+
+        var reference = BuiltInSlim == true ? cache.Slim : cache.Classic;
+        return reference != null && reference.TryGetTarget(out image) &&
+            image.PixelWidth == width && image.PixelHeight == height;
+    }
 
     /// <summary>
     /// Caches only the latest physical resolution, without retaining off-screen images.
     /// </summary>
     public BitmapSource GetThumbnail(int width, int height)
     {
-        if (_thumbnail != null && _thumbnail.TryGetTarget(out var image) &&
-            image.PixelWidth == width && image.PixelHeight == height)
-            return image;
+        if (TryGetThumbnail(width, height, out var image))
+            return image!;
 
         image = SkinPreview.CreateThumbnail(Texture, BuiltInSlim == true, width, height);
-        _thumbnail = new WeakReference<BitmapSource>(image);
+        var cache = ThumbnailCaches.GetValue(Texture, _ => new ThumbnailCache());
+        var reference = new WeakReference<BitmapSource>(image);
+        if (BuiltInSlim == true)
+            cache.Slim = reference;
+        else
+            cache.Classic = reference;
+
         return image;
     }
 }

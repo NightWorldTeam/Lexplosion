@@ -56,7 +56,15 @@ public sealed class SkinThumbnail : FrameworkElement
     private static void OnSkinChanged(DependencyObject sender, DependencyPropertyChangedEventArgs args)
     {
         var thumbnail = (SkinThumbnail)sender;
-        // A recycled container must never show the previous item's texture.
+        // The temporary catalog shares immutable textures with the local list.
+        // Preserve an already rendered image only when both model and texture match.
+        if (args.OldValue is LocalSkin previous && args.NewValue is LocalSkin next &&
+            ReferenceEquals(previous.Texture, next.Texture) && (previous.BuiltInSlim == true) == (next.BuiltInSlim == true))
+        {
+            thumbnail.UpdateResolution();
+            return;
+        }
+
         thumbnail.ClearImage();
         thumbnail.UpdateResolution();
     }
@@ -78,7 +86,12 @@ public sealed class SkinThumbnail : FrameworkElement
         if (IsVisible)
             UpdateResolution();
         else
-            ClearImage();
+        {
+            // Keep the bitmap only for the realized container. Recycling and
+            // unloading still release it; hidden tabs perform no render work.
+            _resizeTimer.Stop();
+            _pendingSize = default;
+        }
     }
 
     private void OnLayoutUpdated(object? sender, EventArgs e)
@@ -145,6 +158,13 @@ public sealed class SkinThumbnail : FrameworkElement
         _resizeTimer.Stop();
         if (_image?.PixelWidth == size.Width && _image.PixelHeight == size.Height)
             return;
+
+        if (Skin.TryGetThumbnail(size.Width, size.Height, out var cached))
+        {
+            _image = cached;
+            InvalidateVisual();
+            return;
+        }
 
         _resizeTimer.Start();
     }
