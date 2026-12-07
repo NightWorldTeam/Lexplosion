@@ -35,6 +35,9 @@ public sealed class SkinManagerViewModel : ModalViewModelBase
     private readonly ObservableCollection<CapeData> _capes = new();
     private readonly CancellationTokenSource _lifetime = new();
     private static readonly ConditionalWeakTable<BitmapSource, byte[]> TexturePixels = new();
+    private const int AccountTextureCacheLimit = 8;
+    private static readonly TimeSpan AccountTextureCacheLifetime = TimeSpan.FromMinutes(2);
+    private readonly LinkedList<(Account Account, BitmapSource Texture, bool Slim, DateTime LoadedAt)> _accountTextures = new();
 
     public ICollectionView SkinCatalog { get; }
     /// <summary>
@@ -333,6 +336,7 @@ public sealed class SkinManagerViewModel : ModalViewModelBase
             _lifetime.Cancel();
             _accountLoad?.Cancel();
             _wardrobeLoad?.Cancel();
+            _accountTextures.Clear();
             if (!_busy)
                 _lifetime.Dispose();
         };
@@ -369,16 +373,22 @@ public sealed class SkinManagerViewModel : ModalViewModelBase
             if (account == null)
                 return;
 
-            var result = await _appCore.Settings.ServiceContainer.SkinsService.GetSkinAsync(account, request.Token);
-            if (_closed || request.IsCancellationRequested || !ReferenceEquals(_accountLoad, request))
-                return;
-
-            if (result != null)
+            if (!TryGetAccountTexture(account))
             {
-                using var stream = new MemoryStream(result.Png, false);
-                _accountTexture = SkinTexture.Load(stream);
-                _accountSlim = result.IsSlim;
-                IsNightWorldMock = result.IsMock;
+                var result = await _appCore.Settings.ServiceContainer.SkinsService.GetSkinAsync(account, request.Token);
+                if (_closed || request.IsCancellationRequested || !ReferenceEquals(_accountLoad, request))
+                    return;
+
+                if (result != null)
+                {
+                    using var stream = new MemoryStream(result.Png, false);
+                    _accountTexture = SkinTexture.Load(stream);
+                    _accountSlim = result.IsSlim;
+                    IsNightWorldMock = result.IsMock;
+
+                    if (!result.IsMock)
+                        CacheAccountTexture(account, _accountTexture, _accountSlim);
+                }
             }
 
             if (SelectedSkin == null)
@@ -397,7 +407,9 @@ public sealed class SkinManagerViewModel : ModalViewModelBase
                 _capes.Add(cape);
             }
 
-            SelectedCape = _capes.FirstOrDefault(cape => cape.IsActive);
+            if (SelectedCape == null)
+                SelectedCape = _capes.FirstOrDefault(cape => cape.IsActive);
+
             OnPropertyChanged(nameof(HasCapes));
         }
         catch (OperationCanceledException)
@@ -418,6 +430,53 @@ public sealed class SkinManagerViewModel : ModalViewModelBase
 
             request.Dispose();
         }
+    }
+
+    /// <summary>
+    /// Reuses a recent confirmed texture for this account within the modal.
+    /// Mock responses and missing textures are never cached.
+    /// </summary>
+    private bool TryGetAccountTexture(Account account)
+    {
+        var node = _accountTextures.First;
+        while (node != null)
+        {
+            var next = node.Next;
+            var entry = node.Value;
+            if (DateTime.UtcNow - entry.LoadedAt >= AccountTextureCacheLifetime)
+            {
+                _accountTextures.Remove(node);
+            }
+            else if (ReferenceEquals(entry.Account, account))
+            {
+                _accountTextures.Remove(node);
+                _accountTextures.AddFirst(node);
+                _accountTexture = entry.Texture;
+                _accountSlim = entry.Slim;
+                return true;
+            }
+
+            node = next;
+        }
+
+        return false;
+    }
+
+    private void CacheAccountTexture(Account account, BitmapSource texture, bool slim)
+    {
+        var node = _accountTextures.First;
+        while (node != null)
+        {
+            var next = node.Next;
+            if (ReferenceEquals(node.Value.Account, account))
+                _accountTextures.Remove(node);
+
+            node = next;
+        }
+
+        _accountTextures.AddFirst((account, texture, slim, DateTime.UtcNow));
+        if (_accountTextures.Count > AccountTextureCacheLimit)
+            _accountTextures.RemoveLast();
     }
 
     /// <summary>
@@ -452,6 +511,7 @@ public sealed class SkinManagerViewModel : ModalViewModelBase
                 _accountTexture = texture;
                 _accountSlim = slim;
                 IsNightWorldMock = false;
+                CacheAccountTexture(account, texture, slim);
                 UpdateInstalledCards();
             }
 
