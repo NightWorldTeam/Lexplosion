@@ -96,6 +96,7 @@ public sealed class SkinManagerViewModel : ModalViewModelBase
     public bool HasCapes => _capes.Count != 0;
     private bool _accountSlim;
     private bool _busy;
+    public bool CanChangeAccount => !_closed && !_busy;
     private bool _loadingAccount;
     private CapeData? _selectedCape;
 
@@ -136,6 +137,7 @@ public sealed class SkinManagerViewModel : ModalViewModelBase
 
     private void UpdateActions()
     {
+        OnPropertyChanged(nameof(CanChangeAccount));
         OnPropertyChanged(nameof(HasCurrentSkin));
         OnPropertyChanged(nameof(IsPreviewInstalled));
         OnPropertyChanged(nameof(CanApplySkin));
@@ -214,6 +216,9 @@ public sealed class SkinManagerViewModel : ModalViewModelBase
         get => _selectedAccount;
         set
         {
+            if (!CanChangeAccount)
+                return;
+
             if (RaiseAndSetIfChanged(ref _selectedAccount, value))
                 _ = LoadAccountSkinAsync(value);
         }
@@ -320,29 +325,39 @@ public sealed class SkinManagerViewModel : ModalViewModelBase
                 applyCape && ReferenceEquals(cape, SelectedCape) && CanApplyCape)
                 await ApplyCapeAsync();
         }, _ => CanConfirmChanges);
-        ResetChangesCommand = new RelayCommand(_ => ResetPendingChanges(), _ => HasPendingChanges && !_busy);
+        ResetChangesCommand = new RelayCommand(_ => ResetPendingChanges(), _ => !_closed && HasPendingChanges && !_busy && !_loadingAccount);
         RefreshCommand = new RelayCommand(_ => _ = RefreshAsync());
         ToggleCapeCommand = new RelayCommand(parameter =>
         {
-            if (parameter is CapeData cape && IsCapesTab)
+            if (!_closed && !_busy && !_loadingAccount && parameter is CapeData cape && IsCapesTab)
                 SelectedCape = ReferenceEquals(SelectedCape, cape) ? null : cape;
-        });
+        }, _ => !_closed && !_busy && !_loadingAccount);
         _localSkins.Add(new LocalSkin("Steve", SkinTexture.GetDefault(false), false));
         _localSkins.Add(new LocalSkin("Alex", SkinTexture.GetDefault(true), true));
         RefreshCatalog();
-        Closed += () =>
-        {
-            _closed = true;
-            _lifetime.Cancel();
-            _accountLoad?.Cancel();
-            _wardrobeLoad?.Cancel();
-            _accountTextures.Clear();
-            if (!_busy)
-                _lifetime.Dispose();
-        };
+        Closed += OnClosed;
         _capes.Add(new CapeData(PreviewCapeId, "Migration", false, isMock: true));
         SelectedAccount = Account.LaunchAccount ?? Accounts.FirstOrDefault();
         _ = RefreshAsync();
+    }
+
+    /// <summary>
+    /// Cancels outstanding work once, even if the modal raises Closed again.
+    /// An active apply operation owns disposal of its lifetime token.
+    /// </summary>
+    private void OnClosed()
+    {
+        if (_closed)
+            return;
+
+        _closed = true;
+        Closed -= OnClosed;
+        _lifetime.Cancel();
+        _accountLoad?.Cancel();
+        _wardrobeLoad?.Cancel();
+        _accountTextures.Clear();
+        if (!_busy)
+            _lifetime.Dispose();
     }
 
     /// <summary>
@@ -415,9 +430,12 @@ public sealed class SkinManagerViewModel : ModalViewModelBase
         catch (OperationCanceledException)
         {
         }
-        catch (Exception ex) when (LocalSkinStore.IsFileError(ex))
+        catch (Exception ex) when (LocalSkinStore.IsFileError(ex) || ex is System.Net.Http.HttpRequestException)
         {
-            // Invalid remote textures keep the built-in preview.
+            // Invalid or unavailable remote textures keep the built-in preview.
+            // Never publish a failure belonging to an obsolete request.
+            if (!_closed && ReferenceEquals(_accountLoad, request))
+                Debug.WriteLine(ex);
         }
         finally
         {
@@ -425,7 +443,8 @@ public sealed class SkinManagerViewModel : ModalViewModelBase
             {
                 _accountLoad = null;
                 _loadingAccount = false;
-                UpdateActions();
+                if (!_closed)
+                    UpdateActions();
             }
 
             request.Dispose();

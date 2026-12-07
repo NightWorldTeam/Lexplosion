@@ -279,7 +279,7 @@
                     <TextBlock FontSize="18" FontWeight="Medium" VerticalAlignment="Center"
                         Foreground="{DynamicResource PrimaryForegroundSolidColorBrush}" Text="{DynamicResource SkinManagerTitle}" />
                     <ComboBox Grid.ColumnSpan="3" Height="34" Width="320" HorizontalAlignment="Center"
-                        ItemsSource="{Binding Accounts}" SelectedItem="{Binding SelectedAccount, Mode=TwoWay}"
+                        ItemsSource="{Binding Accounts}" SelectedItem="{Binding SelectedAccount, Mode=TwoWay}" IsEnabled="{Binding CanChangeAccount}"
                         ToolTip="{DynamicResource SkinAccount}" AutomationProperties.Name="{DynamicResource SkinAccount}">
                         <ComboBox.ItemTemplate>
                             <DataTemplate>
