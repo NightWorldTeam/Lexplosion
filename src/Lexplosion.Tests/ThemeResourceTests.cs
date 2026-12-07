@@ -131,4 +131,52 @@ public sealed class ThemeResourceTests
         Assert.That(((SolidColorBrush)theme["InGameSolidColorBrush"]).Color, Is.EqualTo(accent));
         Assert.That(((SolidColorBrush)theme["KeyboardNavigationSolidColorBrush"]).Opacity, Is.EqualTo(0.4));
     }
+    [TestCase("#25C68B", "#0C1B16")]
+    [TestCase("#102040", "#FFFFFF")]
+    [TestCase("#000000", "#FFFFFF")]
+    [TestCase("#FFFFFF", "#000000")]
+    [TestCase("#808080", "#202020")]
+    public void DisabledButtonBlendsAccentWithThemeSurface(string accentHex, string surfaceHex)
+    {
+        var accent = (Color)ColorConverter.ConvertFromString(accentHex);
+        var surface = (Color)ColorConverter.ConvertFromString(surfaceHex);
+        var dictionary = new ResourceDictionary { ["PrimaryColor"] = surface };
+
+        ThemeResources.ApplyAccent(dictionary, accent);
+
+        var disabled = (Color)dictionary["DefaultButtonDisableBackgroundColor"];
+        Assert.That(disabled.R, Is.EqualTo((byte)Math.Round(surface.R + (accent.R - surface.R) * 0.45)));
+        Assert.That(disabled.G, Is.EqualTo((byte)Math.Round(surface.G + (accent.G - surface.G) * 0.45)));
+        Assert.That(disabled.B, Is.EqualTo((byte)Math.Round(surface.B + (accent.B - surface.B) * 0.45)));
+        Assert.That(((SolidColorBrush)dictionary["DefaultButtonDisableBackgroundColorBrush"]).Color, Is.EqualTo(disabled));
+    }
+
+    [TestCase("#25C68B")]
+    [TestCase("#000000")]
+    [TestCase("#FFFFFF")]
+    [TestCase("#808080")]
+    [TestCase("#FF0000")]
+    [TestCase("#0000FF")]
+    public void InteractionStatesKeepReadableForeground(string accentHex)
+    {
+        var accent = (Color)ColorConverter.ConvertFromString(accentHex);
+        var dictionary = new ResourceDictionary { ["PrimaryColor"] = Colors.Black };
+        ThemeResources.ApplyAccent(dictionary, accent);
+
+        var foreground = (Color)dictionary["DefaultButtonForegroundColor"];
+        foreach (string state in new[] { "Background", "HoverBackground", "PressedBackground" })
+        {
+            var background = (Color)dictionary["DefaultButton" + state + "Color"];
+            double luminance = 0.2126 * LinearChannel(background.R) + 0.7152 * LinearChannel(background.G) + 0.0722 * LinearChannel(background.B);
+            double ratio = foreground == Colors.White ? 1.05 / (luminance + 0.05) : (luminance + 0.05) / 0.05;
+            Assert.That(ratio, Is.GreaterThanOrEqualTo(4.5), state);
+        }
+    }
+
+    private static double LinearChannel(byte channel)
+    {
+        double value = channel / 255d;
+        return value <= 0.04045 ? value / 12.92 : Math.Pow((value + 0.055) / 1.055, 2.4);
+    }
+
 }

@@ -45,7 +45,7 @@
                             Background="{TemplateBinding Background}"
                             CornerRadius="5" />
 
-                        <Border Padding="{TemplateBinding Padding}">
+                        <Border x:Name="ButtonContent" Padding="{TemplateBinding Padding}">
                             <ContentPresenter
                                 HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
                                 VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
@@ -79,6 +79,11 @@
                                     </Storyboard>
                                 </BeginStoryboard>
                             </Trigger.ExitActions>
+                        </Trigger>
+                        <!-- Match the disabled state of the themed AdvancedButton. -->
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter TargetName="Border" Property="Background" Value="{DynamicResource DefaultButtonDisableBackgroundColorBrush}" />
+                            <Setter TargetName="ButtonContent" Property="Opacity" Value="0.3" />
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
