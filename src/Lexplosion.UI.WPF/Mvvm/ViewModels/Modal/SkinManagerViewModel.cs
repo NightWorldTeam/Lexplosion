@@ -11,6 +11,7 @@ using System.Threading.Tasks;
 using System.Windows.Media.Imaging;
 using System.Windows.Data;
 using System.Windows.Input;
+using System.Windows.Threading;
 using Lexplosion.Logic.DTO;
 using Lexplosion.Logic.Management.Accounts;
 using Lexplosion.UI.WPF.Commands;
@@ -216,8 +217,17 @@ public sealed class SkinManagerViewModel : ModalViewModelBase
         get => _selectedAccount;
         set
         {
-            if (!CanChangeAccount)
+            if (ReferenceEquals(_selectedAccount, value))
                 return;
+
+            if (!CanChangeAccount || !ConfirmDiscardChanges())
+            {
+                // The binding is still updating its source. Restore the
+                // accepted selection after the current binding transfer.
+                System.Windows.Application.Current.Dispatcher.BeginInvoke(DispatcherPriority.DataBind,
+                    new Action(() => OnPropertyChanged(nameof(SelectedAccount))));
+                return;
+            }
 
             if (RaiseAndSetIfChanged(ref _selectedAccount, value))
                 _ = LoadAccountSkinAsync(value);
@@ -385,6 +395,40 @@ public sealed class SkinManagerViewModel : ModalViewModelBase
         _capes.Add(new CapeData(PreviewCapeId, "Migration", false, isMock: true));
         SelectedAccount = Account.LaunchAccount ?? Accounts.FirstOrDefault();
         _ = RefreshAsync();
+    }
+
+    /// <summary>
+    /// Guards account changes and ordinary modal closure against losing
+    /// pending account edits. Local wardrobe model preferences are already saved.
+    /// </summary>
+    private bool ConfirmDiscardChanges()
+    {
+        if (_confirmingDiscard)
+            return false;
+
+        bool pendingSkin = HasPendingSkin && _appCore.Settings.ServiceContainer.SkinsService.CanSetSkin(SelectedAccount!);
+        bool pendingCape = HasPendingCape && SelectedAccount?.AccountType == AccountType.NightWorld && SelectedCape?.Id != PreviewCapeId;
+        if (!pendingSkin && !pendingCape)
+            return true;
+
+        _confirmingDiscard = true;
+        try
+        {
+            return System.Windows.MessageBox.Show(Resource("SkinDiscardChanges"), Resource("SkinUnsavedChanges"),
+                System.Windows.MessageBoxButton.YesNo, System.Windows.MessageBoxImage.Warning,
+                System.Windows.MessageBoxResult.No) == System.Windows.MessageBoxResult.Yes;
+        }
+        finally
+        {
+            _confirmingDiscard = false;
+        }
+    }
+
+    private bool _confirmingDiscard;
+
+    public override bool CanClose()
+    {
+        return !_busy && ConfirmDiscardChanges();
     }
 
     /// <summary>

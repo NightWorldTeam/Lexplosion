@@ -1282,5 +1282,6 @@
     <s:String x:Key="SkinApplyFailed">Could not apply changes.</s:String>
     <s:String x:Key="SkinCatalogEmpty">No matching skins.</s:String>
     <s:String x:Key="SkinUnsavedChanges">Unsaved changes</s:String>
+    <s:String x:Key="SkinDiscardChanges">Discard unsaved skin and cape changes?</s:String>
     <s:String x:Key="SkinConfirm">Apply</s:String>
 </ResourceDictionary>

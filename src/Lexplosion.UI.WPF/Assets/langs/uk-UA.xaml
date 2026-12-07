@@ -987,5 +987,6 @@
     <s:String x:Key="SkinApplyFailed">Не вдалося застосувати зміни.</s:String>
     <s:String x:Key="SkinCatalogEmpty">Скіни не знайдено.</s:String>
     <s:String x:Key="SkinUnsavedChanges">Незбережені зміни</s:String>
+    <s:String x:Key="SkinDiscardChanges">Відкинути незбережені зміни скіна та плаща?</s:String>
     <s:String x:Key="SkinConfirm">Застосувати</s:String>
 </ResourceDictionary>

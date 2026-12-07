@@ -49,6 +49,14 @@ namespace Lexplosion.UI.WPF.Core.Modal
 
     public abstract class ModalViewModelBase : ViewModelBase, IModalViewModel
     {
+        /// <summary>
+        /// Allows a modal to reject an ordinary close request before its state is discarded.
+        /// </summary>
+        public virtual bool CanClose()
+        {
+            return true;
+        }
+
         public event Action<object> CloseCommandExecutedEvent;
 
         public event Action Closed;

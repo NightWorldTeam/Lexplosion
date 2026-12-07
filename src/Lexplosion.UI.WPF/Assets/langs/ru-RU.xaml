@@ -1282,5 +1282,6 @@
     <s:String x:Key="SkinApplyFailed">Не удалось применить изменения.</s:String>
     <s:String x:Key="SkinCatalogEmpty">Скины не найдены.</s:String>
     <s:String x:Key="SkinUnsavedChanges">Несохранённые изменения</s:String>
+    <s:String x:Key="SkinDiscardChanges">Отменить несохранённые изменения скина и плаща?</s:String>
     <s:String x:Key="SkinConfirm">Применить</s:String>
 </ResourceDictionary>

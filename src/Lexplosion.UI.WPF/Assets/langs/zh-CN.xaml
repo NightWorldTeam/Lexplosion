@@ -636,5 +636,6 @@
     <s:String x:Key="SkinApplyFailed">无法应用更改。</s:String>
     <s:String x:Key="SkinCatalogEmpty">未找到匹配的皮肤。</s:String>
     <s:String x:Key="SkinUnsavedChanges">未保存的更改</s:String>
+    <s:String x:Key="SkinDiscardChanges">放弃尚未保存的皮肤和披风更改吗？</s:String>
     <s:String x:Key="SkinConfirm">应用</s:String>
 </ResourceDictionary>

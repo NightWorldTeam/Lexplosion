@@ -103,6 +103,9 @@ namespace Lexplosion.UI.WPF.Stores
                 return;
             }
 
+            if (CurrentViewModel is ModalViewModelBase modal && !modal.CanClose())
+                return;
+
             CurrentViewModel.CloseCommandExecutedEvent -= CloseInternal;
             var tmpVM = CurrentViewModel;
             CurrentViewModel = null;
