@@ -8,6 +8,10 @@ namespace Lexplosion.Logic.Network;
 
 public partial class NightWorldApi
 {
+    // These capabilities currently expose explicitly simulated operations.
+    public static bool SupportsSkinChanges => true;
+    public static bool SupportsCapeChanges => true;
+
     /// <summary>
     /// Temporary fixture for the NightWorld skin contract. No server request is made.
     /// Replace with the actual provider implementation when the endpoint is available.

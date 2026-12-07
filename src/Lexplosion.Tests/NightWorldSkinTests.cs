@@ -3,6 +3,9 @@ using System.Threading;
 using System.Threading.Tasks;
 using Lexplosion.Logic.DTO;
 using Lexplosion.Logic.Network;
+using Lexplosion.Logic.Network.Web;
+using Lexplosion.Logic.Management.Accounts;
+using Lexplosion.Logic.Management;
 using NUnit.Framework;
 
 namespace Lexplosion.Tests;
@@ -57,6 +60,35 @@ public sealed class NightWorldSkinTests
         Assert.That(await manager.GetCapesAsync(null), Is.Empty);
         Assert.That(await manager.SetCapeAsync(null, "mock-cape"), Is.EqualTo(SkinOperationResult.Unsupported));
         Assert.That(await manager.SetCapeAsync(null, null), Is.EqualTo(SkinOperationResult.Unsupported));
+    }
+
+    [Test]
+    public async Task MicrosoftEntryPointsRemainUnsupportedUntilConnected()
+    {
+        var api = new MojangApi(null);
+        Assert.That(MojangApi.SupportsSkinChanges, Is.False);
+        Assert.That(MojangApi.SupportsCapeChanges, Is.False);
+        Assert.That(await api.SetSkinAsync(null, null), Is.EqualTo(SkinOperationResult.Unsupported));
+        Assert.That(await api.ResetSkinAsync(null), Is.EqualTo(SkinOperationResult.Unsupported));
+        Assert.That(await api.GetCapesAsync(null), Is.Empty);
+        Assert.That(await api.SetCapeAsync(null, null), Is.EqualTo(SkinOperationResult.Unsupported));
+
+        var manager = new SkinsManager(null);
+        var account = new Account(AccountType.Microsoft, null, null);
+        Assert.That(manager.CanSetSkin(account), Is.False);
+        Assert.That(manager.CanSetCape(account), Is.False);
+        Assert.That(await manager.SetSkinAsync(account, null), Is.EqualTo(SkinOperationResult.Unsupported));
+        Assert.That(await manager.ResetSkinAsync(account), Is.EqualTo(SkinOperationResult.Unsupported));
+        Assert.That(await manager.SetCapeAsync(account, null), Is.EqualTo(SkinOperationResult.Unsupported));
+    }
+
+    [Test]
+    public async Task MissingAccountIsUnsupportedForAllOperations()
+    {
+        var manager = new SkinsManager(null);
+        Assert.That(await manager.GetSkinAsync(null), Is.Null);
+        Assert.That(manager.CanSetCape(null), Is.False);
+        Assert.That(await manager.ResetSkinAsync(null), Is.EqualTo(SkinOperationResult.Unsupported));
     }
 
     [Test]

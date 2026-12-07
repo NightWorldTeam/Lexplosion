@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Collections.Generic;
 using System.Net.Http;
 using System.Text;
 using System.Threading;
@@ -11,6 +12,48 @@ namespace Lexplosion.Logic.Network.Web;
 
 public partial class MojangApi
 {
+    // Authenticated Minecraft profile operations are not connected yet.
+    public static bool SupportsSkinChanges => false;
+    public static bool SupportsCapeChanges => false;
+
+    /// <summary>
+    /// Entry point for authenticated skin upload. Requires a valid Minecraft
+    /// access token, not the Microsoft OAuth token or NightWorld session token.
+    /// </summary>
+    public Task<SkinOperationResult> SetSkinAsync(string accessToken, SkinData skin, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        return Task.FromResult(SkinOperationResult.Unsupported);
+    }
+
+    /// <summary>
+    /// Entry point for restoring the authenticated account's default skin.
+    /// </summary>
+    public Task<SkinOperationResult> ResetSkinAsync(string accessToken, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        return Task.FromResult(SkinOperationResult.Unsupported);
+    }
+
+    /// <summary>
+    /// Entry point for reading capes from the authenticated Minecraft profile.
+    /// No cape data is fabricated while the endpoint is unavailable.
+    /// </summary>
+    public Task<IReadOnlyList<CapeData>> GetCapesAsync(string accessToken, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        return Task.FromResult<IReadOnlyList<CapeData>>(Array.Empty<CapeData>());
+    }
+
+    /// <summary>
+    /// Entry point for selecting or removing a cape. A null ID removes it.
+    /// </summary>
+    public Task<SkinOperationResult> SetCapeAsync(string accessToken, string capeId, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        return Task.FromResult(SkinOperationResult.Unsupported);
+    }
+
     /// <summary>
     /// Retrieves the public Java Edition skin without altering the account.
     /// A missing or unavailable texture is represented by null.

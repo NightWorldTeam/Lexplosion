@@ -115,7 +115,7 @@ public sealed class SkinManagerViewModel : ModalViewModelBase
     public bool CanApplySkin => !_closed && !_busy && !_loadingAccount && HasPendingSkin &&
         _appCore.Settings.ServiceContainer.SkinsService.CanSetSkin(SelectedAccount!);
     public bool CanApplyCape => !_closed && !_busy && !_loadingAccount && HasPendingCape &&
-        SelectedAccount?.AccountType == AccountType.NightWorld && SelectedCape?.Id != PreviewCapeId;
+        _appCore.Settings.ServiceContainer.SkinsService.CanSetCape(SelectedAccount!) && SelectedCape?.Id != PreviewCapeId;
     public bool HasPendingChanges => HasPendingSkin || HasPendingCape;
 
     public bool CanConfirmChanges => HasPendingChanges &&
@@ -437,7 +437,7 @@ public sealed class SkinManagerViewModel : ModalViewModelBase
             return false;
 
         bool pendingSkin = HasPendingSkin && _appCore.Settings.ServiceContainer.SkinsService.CanSetSkin(SelectedAccount!);
-        bool pendingCape = HasPendingCape && SelectedAccount?.AccountType == AccountType.NightWorld && SelectedCape?.Id != PreviewCapeId;
+        bool pendingCape = HasPendingCape && _appCore.Settings.ServiceContainer.SkinsService.CanSetCape(SelectedAccount!) && SelectedCape?.Id != PreviewCapeId;
         if (!pendingSkin && !pendingCape)
             return true;
 
