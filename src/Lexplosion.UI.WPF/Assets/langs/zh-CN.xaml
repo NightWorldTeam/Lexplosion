@@ -600,4 +600,9 @@
     <s:String x:Key="TrayLaunchInstance">启动整合包</s:String>
     <s:String x:Key="TrayRecentInstances">最近运行的整合包</s:String>
     <s:String x:Key="TrayFavoriteInstances">收藏的整合包</s:String>
+    <s:String x:Key="ThemeAccentForeground">强调色上的文字和图标</s:String>
+    <s:String x:Key="ThemeAccentAuto">自动</s:String>
+    <s:String x:Key="ThemeAccentLight">浅色</s:String>
+    <s:String x:Key="ThemeAccentDark">深色</s:String>
+    <s:String x:Key="ThemeAccentCustom">自定义</s:String>
 </ResourceDictionary>

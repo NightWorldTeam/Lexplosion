@@ -67,8 +67,14 @@ public static class ThemeResources
         // Use the text contrast to choose the direction of interaction feedback.
         // Interpolation toward white or black also works for pure black and white,
         // unlike multiplying the original RGB channels by a percentage.
-        var foreground = ColorTools.ForegroundByColor(Composite(color, surface));
-        var target = foreground == Colors.White ? Colors.White : Colors.Black;
+        var effectiveAccent = Composite(color, surface);
+        var foreground = ColorTools.ForegroundByColor(effectiveAccent);
+        if (dictionary.Contains("AccentForegroundPreference") &&
+            TryParseAccentForeground(dictionary["AccentForegroundPreference"] as string, out var preferred) && preferred.HasValue)
+            foreground = preferred.Value;
+        // Explicit foregrounds are respected even if the author chooses a low
+        // contrast combination. Interaction colors still favor readable text.
+        var target = ColorTools.CalculateRelativeLuminance(foreground) > 0.5 ? Colors.White : Colors.Black;
         target = GetInteractionTarget(color, surface, foreground, target);
         var hoverColor = Mix(color, target, 0.10);
         var pressedColor = Mix(color, target, 0.20);
@@ -118,11 +124,41 @@ public static class ThemeResources
         var candidate = Mix(color, target, 0.20);
         var effective = Composite(candidate, surface);
         double luminance = ColorTools.CalculateRelativeLuminance(effective);
-        double contrast = foreground == Colors.White ? 1.05 / (luminance + 0.05) : (luminance + 0.05) / 0.05;
+        double foregroundLuminance = ColorTools.CalculateRelativeLuminance(foreground);
+        double contrast = (Math.Max(luminance, foregroundLuminance) + 0.05) / (Math.Min(luminance, foregroundLuminance) + 0.05);
         if (contrast >= 4.5)
             return target;
 
-        return foreground == Colors.White ? Colors.Black : Colors.White;
+        return target == Colors.White ? Colors.Black : Colors.White;
+    }
+
+    /// <summary>
+    /// Parses the optional theme preference. Auto is represented by null;
+    /// explicit foregrounds must be opaque to avoid surface-dependent text.
+    /// </summary>
+    public static bool TryParseAccentForeground(string value, out Color? color)
+    {
+        color = null;
+        if (value == null || value == "Auto")
+            return true;
+
+        if (value == "Light")
+        {
+            color = Colors.White;
+            return true;
+        }
+
+        if (value == "Dark")
+        {
+            color = Colors.Black;
+            return true;
+        }
+
+        if (!value.StartsWith("#") || !ColorTools.IsHex(value))
+            return false;
+
+        color = ColorTools.ConvertColor(value);
+        return color.HasValue && color.Value.A == 255;
     }
 
     private static void SetColorAndBrush(ResourceDictionary dictionary, string name, Color color)

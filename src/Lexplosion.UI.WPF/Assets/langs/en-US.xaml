@@ -1246,4 +1246,9 @@
     <s:String x:Key="JVMArgsEditorTotal">Arguments: {0}</s:String>
     <s:String x:Key="JVMArgsEditorClearConfirmation">Clear all JVM arguments? You can restore the original list using Reset before saving.</s:String>
     <s:String x:Key="JVMArgsEditorResetConfirmation">Discard all unsaved changes and restore the original JVM arguments?</s:String>
+    <s:String x:Key="ThemeAccentForeground">Accent text and icons</s:String>
+    <s:String x:Key="ThemeAccentAuto">Automatic</s:String>
+    <s:String x:Key="ThemeAccentLight">Light</s:String>
+    <s:String x:Key="ThemeAccentDark">Dark</s:String>
+    <s:String x:Key="ThemeAccentCustom">Custom</s:String>
 </ResourceDictionary>

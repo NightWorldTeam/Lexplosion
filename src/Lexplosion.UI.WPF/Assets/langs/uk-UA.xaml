@@ -951,4 +951,9 @@
     <s:String x:Key="JVMArgsEditorTotal">Аргументів: {0}</s:String>
     <s:String x:Key="JVMArgsEditorClearConfirmation">Очистити всі аргументи JVM? До збереження початковий список можна відновити кнопкою скидання.</s:String>
     <s:String x:Key="JVMArgsEditorResetConfirmation">Скасувати всі незбережені зміни та відновити початкові аргументи JVM?</s:String>
+    <s:String x:Key="ThemeAccentForeground">Текст та іконки на акценті</s:String>
+    <s:String x:Key="ThemeAccentAuto">Автоматично</s:String>
+    <s:String x:Key="ThemeAccentLight">Світлі</s:String>
+    <s:String x:Key="ThemeAccentDark">Темні</s:String>
+    <s:String x:Key="ThemeAccentCustom">Власний колір</s:String>
 </ResourceDictionary>

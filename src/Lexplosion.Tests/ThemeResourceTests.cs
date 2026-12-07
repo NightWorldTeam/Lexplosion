@@ -179,4 +179,32 @@ public sealed class ThemeResourceTests
         return value <= 0.04045 ? value / 12.92 : Math.Pow((value + 0.055) / 1.055, 2.4);
     }
 
+
+    [TestCase("Auto", "#FF000000")]
+    [TestCase("Light", "#FFFFFFFF")]
+    [TestCase("Dark", "#FF000000")]
+    [TestCase("#DDEEFF", "#FFDDEEFF")]
+    public void AccentForegroundPreferenceSurvivesAccentChanges(string preference, string expected)
+    {
+        var store = new CustomThemeStore("unused");
+        var theme = store.Create(new CustomThemeDefinition
+        {
+            Name = "Test foreground",
+            AccentForeground = preference
+        });
+
+        ThemeResources.ApplyAccent(theme.ResourceDictionary, Color.FromRgb(22, 127, 252));
+
+        Assert.That(theme.ResourceDictionary["BrandColorForegroundColor"].ToString(), Is.EqualTo(expected));
+        Assert.That(theme.ResourceDictionary["DefaultButtonForegroundColor"].ToString(), Is.EqualTo(expected));
+        Assert.That(CustomThemeStore.CreatePaletteDraft(theme).AccentForeground, Is.EqualTo(preference));
+    }
+
+    [TestCase("#80123456")]
+    [TestCase("invalid")]
+    public void RejectsInvalidAccentForeground(string preference)
+    {
+        Assert.Throws<System.IO.InvalidDataException>(() => new CustomThemeStore("unused").Create(
+            new CustomThemeDefinition { Name = "Invalid foreground", AccentForeground = preference }));
+    }
 }

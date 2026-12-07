@@ -76,6 +76,9 @@ internal static class ThemeToml
                     case "BaseTheme":
                         definition.BaseTheme = value;
                         break;
+                    case "AccentForeground":
+                        definition.AccentForeground = value;
+                        break;
                     default:
                         throw InvalidLine(lineNumber);
                 }
@@ -91,6 +94,8 @@ internal static class ThemeToml
         builder.AppendLine("Version = " + definition.Version.ToString(CultureInfo.InvariantCulture));
         builder.AppendLine("Name = " + Quote(definition.Name));
         builder.AppendLine("BaseTheme = " + Quote(definition.BaseTheme));
+        if (!string.IsNullOrEmpty(definition.AccentForeground) && definition.AccentForeground != "Auto")
+            builder.AppendLine("AccentForeground = " + Quote(definition.AccentForeground));
         builder.AppendLine();
         builder.AppendLine("[Colors]");
 

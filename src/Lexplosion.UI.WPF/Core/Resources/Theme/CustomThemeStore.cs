@@ -45,6 +45,7 @@ public sealed class CustomThemeStore(string directory)
         {
             Name = "Preview",
             BaseTheme = definition?.BaseTheme ?? source.Name,
+            AccentForeground = definition?.AccentForeground ?? "Auto",
             Colors = definition == null ? new Dictionary<string, string>() : new Dictionary<string, string>(definition.Colors)
         };
     }
@@ -73,7 +74,7 @@ public sealed class CustomThemeStore(string directory)
     private static bool SameDefinition(CustomThemeDefinition left, CustomThemeDefinition right)
     {
         if (left == null || right == null || left.Version != right.Version || left.Name != right.Name ||
-            left.BaseTheme != right.BaseTheme || right.Colors == null || left.Colors.Count != right.Colors.Count)
+            left.BaseTheme != right.BaseTheme || left.AccentForeground != right.AccentForeground || right.Colors == null || left.Colors.Count != right.Colors.Count)
             return false;
 
         foreach (var entry in left.Colors)
@@ -112,12 +113,18 @@ public sealed class CustomThemeStore(string directory)
             dictionary[entry.Key + "SolidColorBrush"] = new SolidColorBrush(color.Brush.Color);
         }
 
+        // Validate before constructing the theme so invalid overrides cannot reach live resources.
+        if (!ThemeResources.TryParseAccentForeground(definition.AccentForeground, out _))
+            throw new InvalidDataException("Invalid accent foreground.");
+
+        dictionary["AccentForegroundPreference"] = definition.AccentForeground ?? "Auto";
         dictionary["__Name"] = definition.Name;
         var snapshot = new CustomThemeDefinition
         {
             Version = definition.Version,
             Name = definition.Name,
             BaseTheme = definition.BaseTheme,
+            AccentForeground = definition.AccentForeground ?? "Auto",
             Colors = new Dictionary<string, string>(definition.Colors, StringComparer.Ordinal)
         };
 

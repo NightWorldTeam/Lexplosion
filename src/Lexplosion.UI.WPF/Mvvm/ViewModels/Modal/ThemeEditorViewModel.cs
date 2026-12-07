@@ -58,6 +58,36 @@ public sealed class ThemeEditorViewModel : ViewModelBase
         }
     }
 
+    private string _accentForegroundMode = "Auto";
+    public string AccentForegroundMode
+    {
+        get => _accentForegroundMode;
+        set
+        {
+            if (value != null && RaiseAndSetIfChanged(ref _accentForegroundMode, value))
+            {
+                OnPropertyChanged(nameof(IsCustomAccentForeground));
+                if (!_loadingPalette)
+                    RefreshPreview();
+            }
+        }
+    }
+
+    public bool IsCustomAccentForeground => AccentForegroundMode == "Custom";
+
+    private Color _accentForegroundColor = System.Windows.Media.Colors.White;
+    public Color AccentForegroundColor
+    {
+        get => _accentForegroundColor;
+        set
+        {
+            // The preference is an opaque text/icon color, not an overlay.
+            value.A = 255;
+            if (RaiseAndSetIfChanged(ref _accentForegroundColor, value) && !_loadingPalette)
+                RefreshPreview();
+        }
+    }
+
     private Theme _previewTheme;
     public Theme PreviewTheme
     {
@@ -137,6 +167,11 @@ public sealed class ThemeEditorViewModel : ViewModelBase
         _loadingPalette = true;
         try
         {
+            string preference = _baseThemes[BaseTheme].AccentForeground ?? "Auto";
+            AccentForegroundMode = preference == "Auto" || preference == "Light" || preference == "Dark" ? preference : "Custom";
+            AccentForegroundColor = ThemeResources.TryParseAccentForeground(preference, out var foreground) && foreground.HasValue
+                ? foreground.Value : System.Windows.Media.Colors.White;
+
             var entries = new List<ThemeColorEntry>();
             foreach (var entry in Colors)
             {
@@ -182,6 +217,7 @@ public sealed class ThemeEditorViewModel : ViewModelBase
         {
             Name = preview ? "Preview" : ThemeName.Trim(),
             BaseTheme = _baseThemes[BaseTheme].BaseTheme,
+            AccentForeground = IsCustomAccentForeground ? AccentForegroundColor.ToString() : AccentForegroundMode,
             Colors = Colors.ToDictionary(entry => entry.Key, entry => entry.Value.ToString(), StringComparer.Ordinal)
         };
     }
