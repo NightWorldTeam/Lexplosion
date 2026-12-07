@@ -150,6 +150,31 @@ public sealed class LocalSkinStoreTests
         }
     }
 
+    [Test]
+    public void CapeGeometryUsesOnlyOpaqueAtlasPixels()
+    {
+        var pixels = new byte[64 * 32 * 4];
+        int index = (1 * 64 + 1) * 4;
+        pixels[index + 2] = 255;
+        pixels[index + 3] = 255;
+        var texture = BitmapSource.Create(64, 32, 96, 96, PixelFormats.Bgra32, null, pixels, 64 * 4);
+        texture.Freeze();
+
+        var preview = new SkinPreview { CapeTexture = texture };
+        var viewport = (Viewport3D)preview.Children[0];
+        var scene = (Model3DGroup)((ModelVisual3D)viewport.Children[0]).Content;
+        var body = scene.Children.OfType<Model3DGroup>().Single();
+        var cape = (Model3DGroup)body.Children[6];
+
+        var model = (GeometryModel3D)cape.Children.Single();
+        Assert.That(((SolidColorBrush)((DiffuseMaterial)model.Material).Brush).Color, Is.EqualTo(Colors.Red));
+        Assert.That(((MeshGeometry3D)model.Geometry).Positions.Count, Is.EqualTo(4));
+        Assert.That(((MeshGeometry3D)model.Geometry).TriangleIndices.Count, Is.EqualTo(6));
+
+        preview.CapeTexture = null;
+        Assert.That(cape.Children, Is.Empty);
+    }
+
     [TestCase(false)]
     [TestCase(true)]
     public void OverlappingClothingShellsHaveDistinctDepths(bool slim)

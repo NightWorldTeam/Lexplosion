@@ -207,6 +207,7 @@ public sealed class SkinPreview : Grid
         if (texture.PixelWidth != 64 || texture.PixelHeight != 64)
             return;
 
+        var pixels = ReadAtlas(texture);
         int arm = IsSlim ? 3 : 4;
         // A small separation avoids coincident inner faces on adjacent limbs.
         // Clothing shells also retain distinct depths at their overlapping seams.
@@ -216,13 +217,13 @@ public sealed class SkinPreview : Grid
         var rightShoulder = new Point3D(-5 - JointClearance, 6, 0);
         var leftShoulder = new Point3D(5 + JointClearance, 6, 0);
 
-        _headPitch = BuildPart(texture, 0, 0, 32, 0, 0, 12, 8, 8, 8, 0.5, new Point3D(0, 8, 0));
+        _headPitch = BuildPart(pixels, 0, 0, 32, 0, 0, 12, 8, 8, 8, 0.5, new Point3D(0, 8, 0));
         _headYaw = AddJointRotation((Model3DGroup)_body.Children[0], new Vector3D(0, 1, 0), new Point3D(0, 8, 0));
-        BuildPart(texture, 16, 16, 16, 32, 0, 2, 8, 12, 4, 0.25, new Point3D(0, 8, 0));
-        _limbs[0] = BuildPart(texture, 40, 16, 40, 32, -armX, 2, arm, 12, 4, 0.24, rightShoulder);
-        _limbs[1] = BuildPart(texture, 32, 48, 48, 48, armX, 2, arm, 12, 4, 0.23, leftShoulder);
-        _limbs[2] = BuildPart(texture, 0, 16, 0, 32, -legX, -10, 4, 12, 4, 0.22, new Point3D(-legX, -4, 0));
-        _limbs[3] = BuildPart(texture, 16, 48, 0, 48, legX, -10, 4, 12, 4, 0.21, new Point3D(legX, -4, 0));
+        BuildPart(pixels, 16, 16, 16, 32, 0, 2, 8, 12, 4, 0.25, new Point3D(0, 8, 0));
+        _limbs[0] = BuildPart(pixels, 40, 16, 40, 32, -armX, 2, arm, 12, 4, 0.24, rightShoulder);
+        _limbs[1] = BuildPart(pixels, 32, 48, 48, 48, armX, 2, arm, 12, 4, 0.23, leftShoulder);
+        _limbs[2] = BuildPart(pixels, 0, 16, 0, 32, -legX, -10, 4, 12, 4, 0.22, new Point3D(-legX, -4, 0));
+        _limbs[3] = BuildPart(pixels, 16, 48, 0, 48, legX, -10, 4, 12, 4, 0.21, new Point3D(legX, -4, 0));
         _armRoll[0] = AddJointRotation((Model3DGroup)_body.Children[2], new Vector3D(0, 0, 1), rightShoulder);
         _armRoll[1] = AddJointRotation((Model3DGroup)_body.Children[3], new Vector3D(0, 0, 1), leftShoulder);
         _body.Children.Add(_cape);
@@ -265,14 +266,15 @@ public sealed class SkinPreview : Grid
         if (texture == null || texture.PixelWidth != 64 || texture.PixelHeight != 32)
             return;
 
+        var pixels = ReadAtlas(texture);
         const double Left = -5, Right = 5, Top = 7.5, Bottom = -8.5, Front = -2.3, Back = -3.3;
         // The exterior cape artwork occupies (1,1)..(10,16).
-        AddFace(texture, 1, 1, 10, 16, new(Right, Top, Back), new(Right, Bottom, Back), new(Left, Top, Back), 0.01);
-        AddFace(texture, 12, 1, 10, 16, new(Left, Top, Front), new(Left, Bottom, Front), new(Right, Top, Front), 0.01);
-        AddFace(texture, 0, 1, 1, 16, new(Left, Top, Back), new(Left, Bottom, Back), new(Left, Top, Front), 0.01);
-        AddFace(texture, 11, 1, 1, 16, new(Right, Top, Front), new(Right, Bottom, Front), new(Right, Top, Back), 0.01);
-        AddFace(texture, 1, 0, 10, 1, new(Left, Top, Back), new(Left, Top, Front), new(Right, Top, Back), 0.01);
-        AddFace(texture, 11, 0, 10, 1, new(Left, Bottom, Front), new(Left, Bottom, Back), new(Right, Bottom, Front), 0.01, flipV: true);
+        AddFace(pixels, 1, 1, 10, 16, new(Right, Top, Back), new(Right, Bottom, Back), new(Left, Top, Back), 0.01);
+        AddFace(pixels, 12, 1, 10, 16, new(Left, Top, Front), new(Left, Bottom, Front), new(Right, Top, Front), 0.01);
+        AddFace(pixels, 0, 1, 1, 16, new(Left, Top, Back), new(Left, Bottom, Back), new(Left, Top, Front), 0.01);
+        AddFace(pixels, 11, 1, 1, 16, new(Right, Top, Front), new(Right, Bottom, Front), new(Right, Top, Back), 0.01);
+        AddFace(pixels, 1, 0, 10, 1, new(Left, Top, Back), new(Left, Top, Front), new(Right, Top, Back), 0.01);
+        AddFace(pixels, 11, 0, 10, 1, new(Left, Bottom, Front), new(Left, Bottom, Back), new(Right, Bottom, Front), 0.01, flipV: true);
 
         foreach (var entry in _pixelMeshes)
         {
@@ -373,11 +375,11 @@ public sealed class SkinPreview : Grid
         return rotation;
     }
 
-    private AxisAngleRotation3D BuildPart(BitmapSource texture, int u, int v, int layerU, int layerV, double x, double y, int width, int height, int depth, double inflation, Point3D pivot)
+    private AxisAngleRotation3D BuildPart(byte[] pixels, int u, int v, int layerU, int layerV, double x, double y, int width, int height, int depth, double inflation, Point3D pivot)
     {
-        AddPart(texture, u, v, x, y, width, height, depth);
+        AddPart(pixels, u, v, x, y, width, height, depth);
         if (_showOuterLayer)
-            AddPart(texture, layerU, layerV, x, y, width, height, depth, inflation);
+            AddPart(pixels, layerU, layerV, x, y, width, height, depth, inflation);
 
         var rotation = new AxisAngleRotation3D(new Vector3D(1, 0, 0), 0);
         var part = new Model3DGroup
@@ -408,25 +410,38 @@ public sealed class SkinPreview : Grid
     /// Maps the six rectangles in a Minecraft cuboid UV layout to outward-facing geometry.
     /// Inflation separates the optional clothing layer from the underlying skin.
     /// </summary>
-    private void AddPart(BitmapSource texture, int u, int v, double x, double y, int width, int height, int depth, double inflation = 0)
+    private void AddPart(byte[] pixels, int u, int v, double x, double y, int width, int height, int depth, double inflation = 0)
     {
         double l = x - width / 2d - inflation, r = x + width / 2d + inflation;
         double b = y - height / 2d - inflation, t = y + height / 2d + inflation;
         double back = -depth / 2d - inflation, front = depth / 2d + inflation;
 
-        AddFace(texture, u + depth, v + depth, width, height, new(l, t, front), new(l, b, front), new(r, t, front), inflation);
-        AddFace(texture, u + depth * 2 + width, v + depth, width, height, new(r, t, back), new(r, b, back), new(l, t, back), inflation);
-        AddFace(texture, u, v + depth, depth, height, new(l, t, back), new(l, b, back), new(l, t, front), inflation);
-        AddFace(texture, u + depth + width, v + depth, depth, height, new(r, t, front), new(r, b, front), new(r, t, back), inflation);
-        AddFace(texture, u + depth, v, width, depth, new(l, t, back), new(l,t,front), new(r, t, back), inflation);
-        AddFace(texture, u + depth + width, v, width, depth, new(l, b, front), new(l, b, back), new(r, b, front), inflation, flipV: true);
+        AddFace(pixels, u + depth, v + depth, width, height, new(l, t, front), new(l, b, front), new(r, t, front), inflation);
+        AddFace(pixels, u + depth * 2 + width, v + depth, width, height, new(r, t, back), new(r, b, back), new(l, t, back), inflation);
+        AddFace(pixels, u, v + depth, depth, height, new(l, t, back), new(l, b, back), new(l, t, front), inflation);
+        AddFace(pixels, u + depth + width, v + depth, depth, height, new(r, t, front), new(r, b, front), new(r, t, back), inflation);
+        AddFace(pixels, u + depth, v, width, depth, new(l, t, back), new(l,t,front), new(r, t, back), inflation);
+        AddFace(pixels, u + depth + width, v, width, depth, new(l, b, front), new(l, b, back), new(r, b, front), inflation, flipV: true);
     }
 
-    private void AddFace(BitmapSource texture, int u, int v, int width, int height, Point3D a, Point3D b, Point3D d, double inflation, bool flipV = false)
+    private const int AtlasWidth = 64;
+
+    /// <summary>
+    /// Reads the fixed-width BGRA atlas once, so face generation needs no
+    /// temporary cropped bitmaps or per-face pixel buffers.
+    /// </summary>
+    private static byte[] ReadAtlas(BitmapSource texture)
     {
-        var crop = SkinTexture.Crop(texture, u, v, width, height);
-        var pixels = new byte[width * height * 4];
-        crop.CopyPixels(pixels, width * 4, 0);
+        var source = texture.Format == PixelFormats.Bgra32 ? texture :
+            new FormatConvertedBitmap(texture, PixelFormats.Bgra32, null, 0);
+        int stride = AtlasWidth * 4;
+        var pixels = new byte[stride * source.PixelHeight];
+        source.CopyPixels(pixels, stride, 0);
+        return pixels;
+    }
+
+    private void AddFace(byte[] pixels, int u, int v, int width, int height, Point3D a, Point3D b, Point3D d, double inflation, bool flipV = false)
+    {
         // Each opaque texel becomes a flat quad. No texture filtering or transparent
         // depth sorting is involved, and equal colors share a single mesh.
         Vector3D horizontal = (d - a) / width;
@@ -438,7 +453,7 @@ public sealed class SkinPreview : Grid
             for (int column = 0; column < width; column++)
             {
                 int textureRow = flipV ? height - 1 - row : row;
-                int index = (textureRow * width + column) * 4;
+                int index = ((v + textureRow) * AtlasWidth + u + column) * 4;
                 if (inflation > 0 && pixels[index + 3] < 128)
                     continue;
 
